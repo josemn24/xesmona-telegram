@@ -5,14 +5,14 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 
 ## Catalogue
 
-| Game                 | Status      | Where it's played | Roadmap phase  | Bot levels                       | Page                                 |
-| -------------------- | ----------- | ----------------- | -------------- | -------------------------------- | ------------------------------------ |
-| Tic-tac-toe          | Implemented | Chat (inline kbd) | 1              | Easy, Normal, Hard (minimax)     | [tic-tac-toe.md](tic-tac-toe.md)     |
-| Four in a row        | Implemented | Mini App          | 2              | Easy, Normal, Hard (search)      | [four-in-a-row.md](four-in-a-row.md) |
-| Walls                | Planned     | Mini App          | 4 (2p), 6 (4p) | After the 2-player version works | [ideas.md](ideas.md#walls)           |
-| Dice game (original) | Planned     | Mini App          | 6              | To be decided                    | [ideas.md](ideas.md#dice-game)       |
-| Dots and boxes       | Idea        | Chat or Mini App  | Not scheduled  | To be decided                    | [ideas.md](ideas.md#dots-and-boxes)  |
-| Chess                | Backlog     | Mini App          | Not scheduled  | To be decided                    | [ideas.md](ideas.md#chess)           |
+| Game                 | Status      | Where it's played | Roadmap phase  | Bot levels                    | Page                                 |
+| -------------------- | ----------- | ----------------- | -------------- | ----------------------------- | ------------------------------------ |
+| Tic-tac-toe          | Implemented | Chat (inline kbd) | 1              | Easy, Normal, Hard (minimax)  | [tic-tac-toe.md](tic-tac-toe.md)     |
+| Four in a row        | Implemented | Mini App          | 2              | Easy, Normal, Hard (search)   | [four-in-a-row.md](four-in-a-row.md) |
+| Walls                | Planned     | Mini App          | 4 (2p), 6 (4p) | Easy, Normal, Hard (Phase 4b) | [walls.md](walls.md)                 |
+| Dice game (original) | Planned     | Mini App          | 6              | To be decided                 | [ideas.md](ideas.md#dice-game)       |
+| Dots and boxes       | Idea        | Chat or Mini App  | Not scheduled  | To be decided                 | [ideas.md](ideas.md#dots-and-boxes)  |
+| Chess                | Backlog     | Mini App          | Not scheduled  | To be decided                 | [ideas.md](ideas.md#chess)           |
 
 Status meanings: **Implemented** = playable end to end; **Planned** = has a roadmap phase;
 **Idea** = worth keeping, no decision yet; **Backlog** = accepted but unscheduled.

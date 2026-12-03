@@ -6,23 +6,8 @@ game is started, move it to its own page and mark it in the [catalogue](README.m
 
 ## Walls
 
-- **Status:** planned, Phase 4 (2 players) and Phase 6 (4 players)
-- **Where:** Mini App
-- **Why:** first game with a real engine of its own. It settles `GameEngine`: two kinds of move
-  (move pawn, place wall), limited resources (walls left) and a path-based win condition.
-- **Name:** own name and design. Don't use "Quoridor" (registered trademark).
-
-Rules as currently intended:
-
-- 9×9 board. Each player moves their pawn to the opposite side.
-- Instead of moving, a player may place a two-square wall to slow the opponent.
-- A wall can never cut off a player's last path to their goal; every placement is checked with a
-  path search.
-- Jumps over the adjacent pawn are part of Phase 4.
-
-Open questions: walls per player, exact jump rules when a wall is behind the pawn, how the Mini
-App previews a wall before confirming, and whether the bot uses search or a shortest-path
-heuristic (the bot comes after the 2-player version works, ADR 0005).
+Moved to its own page: [walls.md](walls.md). Its open questions (walls per player, jumps
+next to a wall, previewing a wall, the bot) are answered there.
 
 ## Dice game
 
