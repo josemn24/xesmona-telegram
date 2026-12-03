@@ -118,9 +118,11 @@ reply and saves both moves before editing the message once.
 3. **Reliability:** Telegram limits when editing messages, simultaneous taps, reconnection in
    the Mini App, abandoned and expired games, queues. Starts with the first deploy (Railway +
    Supabase Cloud, production only, [deploy.md](deploy.md)) so it's tested against real
-   webhooks. _In progress (2026-11-15): Docker/Railway setup, webhook timeout, render queue,
-   game expiry ([ADR 0010](adr/0010-message-renders-and-expiry.md)) and Mini App reconnect
-   (rejoin with backoff, refresh on resume) built. Still to do: the first deploy, the 429
+   webhooks. _In progress: Docker/Railway setup, webhook timeout, render queue, game expiry
+   ([ADR 0010](adr/0010-message-renders-and-expiry.md)) and Mini App reconnect (rejoin with
+   backoff, refresh on resume) built. First deploy done (2026-12-03): webhook healthy, and
+   tic-tac-toe and Four in a row played in a private chat against the Normal bot. Still to do in
+   production: a two-player Mini App game with live updates, group and inline play, the 429
    check in a real group, the reconnect check on devices._
 4. **Walls for 2 players:** wall placement, path validation, jumps. Settles `GameEngine`.
    Walls vs bot comes after the 2-player version works.

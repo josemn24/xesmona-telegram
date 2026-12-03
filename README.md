@@ -16,7 +16,7 @@ Xesmona Telegram bots and Mini Apps. Vision and architecture in
 corepack enable
 pnpm install
 cp .env.example .env   # fill in BOT_GAMES_TOKEN
-pnpm db:start          # local Supabase; copy its URL and service_role key into .env
+pnpm db:start          # local Supabase; copy its URL and secret key (SUPABASE_SECRET_KEY) into .env
 pnpm db:reset          # applies migrations and seed
 pnpm dev
 ```
@@ -60,8 +60,7 @@ cloudflared tunnel --url http://localhost:5173
 | `pnpm db:diff <name>`       | Generates a migration from `supabase/schemas/` |
 | `pnpm db:types`             | Generates TS types from the schema             |
 
-## Deployment (pending)
+## Deployment
 
-Railway: build `pnpm install --frozen-lockfile && pnpm build`, start
-`pnpm --filter @xesmona/server start`, with `BOT_MODE=webhook`, `PUBLIC_URL` and
-`BOT_<ID>_WEBHOOK_SECRET` set. Supabase Cloud in an EU region.
+Pushing to `main` deploys to production: one Railway service, built from the `Dockerfile`, and
+Supabase Cloud in the EU. Setup, migrations and checks are in [docs/deploy.md](docs/deploy.md).

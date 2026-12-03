@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+      <stop offset="0" stop-color="#2b3a9e"/>
+      <stop offset="1" stop-color="#0d1250"/>
+    </radialGradient>
+    <g id="x" stroke-linecap="round" stroke-width="52" fill="none">
+      <path d="M-62-62 62 62M62-62-62 62" stroke="#b92e3c" transform="translate(0 12)"/>
+      <path d="M-62-62 62 62M62-62-62 62" stroke="#f0505a"/>
+    </g>
+    <g id="disc">
+      <circle cy="14" r="88" fill="#d99400"/>
+      <circle r="88" fill="#ffcc2e"/>
+      <circle r="52" fill="none" stroke="#f2b210" stroke-width="16"/>
+    </g>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g transform="translate(512 512) rotate(-8)">
+    <rect x="-292" y="-264" width="584" height="584" rx="96" fill="#050830" opacity="0.35"/>
+    <rect x="-292" y="-292" width="584" height="598" rx="96" fill="#3fb98a"/>
+    <rect x="-292" y="-292" width="584" height="574" rx="96" fill="#6fe0ac"/>
+    <g fill="#f4f6ff">
+      <rect x="-248" y="-248" width="238" height="233" rx="44"/>
+      <rect x="10" y="-248" width="238" height="233" rx="44"/>
+      <rect x="-248" y="5" width="238" height="233" rx="44"/>
+      <rect x="10" y="5" width="238" height="233" rx="44"/>
+    </g>
+    <use href="#x" x="-129" y="-132"/>
+    <use href="#disc" x="129" y="-139"/>
+    <use href="#disc" x="-129" y="114"/>
+    <use href="#x" x="129" y="121"/>
+  </g>
+  <g stroke="#7ff0c8" stroke-width="22" stroke-linecap="round">
+    <path d="M790 212 818 164M826 250 878 224M740 192 746 146"/>
+  </g>
+</svg>
