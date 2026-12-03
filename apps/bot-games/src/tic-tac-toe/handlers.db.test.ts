@@ -1,0 +1,242 @@
+// Tic-tac-toe handlers end to end, with a stubbed Telegram API. The database tests run against
+// the local Supabase (`pnpm db:start`) and are skipped when it isn't configured.
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createClient } from '@supabase/supabase-js';
+import type { Database, Db } from '@xesmona/contracts';
+import { initialState, startingSeat } from '@xesmona/games/tic-tac-toe';
+import { Bot, GrammyError } from 'grammy';
+import type { Update, UserFromGetMe } from 'grammy/types';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { markRendered } from '../games/store';
+import { registerTicTacToe } from './handlers';
+import { fromHex, toHex } from './keyboard';
+import { createGame, findGame, saveGame, upsertUser, type Game } from './store';
+
+const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+const { SUPABASE_URL: url, SUPABASE_SECRET_KEY: key } = process.env;
+
+// Ids far from real Telegram ids, removed after the run.
+const ADA = { id: 9_000_000_051, is_bot: false as const, first_name: 'Ada' };
+const BEN = { id: 9_000_000_052, is_bot: false as const, first_name: 'Ben' };
+const CHAT = { id: -9_000_000_051, type: 'group' as const, title: 'Test' };
+
+// Only what the handlers read; the full getMe shape grows with every Bot API release.
+const botInfo = { id: 1, is_bot: true, first_name: 'Bot', username: 'test_bot' } as UserFromGetMe;
+
+let nextUpdateId = 1;
+// Message ids for this run, so leftovers of an aborted run can't collide.
+let nextMessageId = 1_000 + Math.floor(Math.random() * 1_000_000);
+
+const command = (from: typeof ADA, text: string) =>
+  ({
+    update_id: nextUpdateId++,
+    message: {
+      message_id: nextMessageId++,
+      date: 0,
+      chat: CHAT,
+      from,
+      text,
+      entities: [{ type: 'bot_command', offset: 0, length: text.length }],
+    },
+  }) as Update;
+
+const tap = (from: typeof ADA, data: string, messageId: number) =>
+  ({
+    update_id: nextUpdateId++,
+    callback_query: {
+      id: String(nextUpdateId),
+      from,
+      chat_instance: '1',
+      data,
+      message: { message_id: messageId, date: 0, chat: CHAT, text: 'game' },
+    },
+  }) as Update;
+
+type Call = { method: string; payload: Record<string, unknown> };
+
+function tooOld(method: string): never {
+  const description = 'Bad Request: query is too old and response timeout expired';
+  throw new GrammyError(
+    `Call to '${method}' failed!`,
+    { ok: false, error_code: 400, description },
+    method,
+    {},
+  );
+}
+
+/** The bot with tic-tac-toe registered and every Telegram call recorded; `fail` makes some throw. */
+function harness(db: Db, fail: string[] = []) {
+  const bot = new Bot('123:test', { botInfo });
+  const calls: Call[] = [];
+  bot.api.config.use(async (prev, method, payload) => {
+    calls.push({ method, payload: payload as Record<string, unknown> });
+    if (fail.includes(method)) tooOld(method);
+    const result =
+      method === 'sendMessage'
+        ? { message_id: nextMessageId++, date: 0, chat: CHAT, text: 'sent' }
+        : true;
+    return { ok: true, result } as unknown as Awaited<ReturnType<typeof prev>>;
+  });
+  registerTicTacToe(bot, db, 'games');
+  return { bot, calls: (method: string) => calls.filter((c) => c.method === method) };
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+describe('/play without a database', () => {
+  it('tells the user when the game cannot be created', async () => {
+    const down = {
+      from: () => {
+        throw new Error('database down');
+      },
+    } as unknown as Db;
+    const { bot, calls } = harness(down);
+    await expect(bot.handleUpdate(command(ADA, '/play'))).rejects.toThrow('database down');
+    expect(calls('sendMessage').map((c) => c.payload.text)).toEqual([
+      'Something went wrong, try again.',
+    ]);
+  });
+});
+
+describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {
+  // Created in a hook: `skipIf` still runs this callback, and createClient throws without a URL.
+  let db: Db;
+  beforeAll(async () => {
+    db = createClient<Database>(url ?? '', key ?? '', { auth: { persistSession: false } });
+    for (const user of [ADA, BEN]) await upsertUser(db, user);
+  });
+  const created: string[] = [];
+
+  afterAll(async () => {
+    await db.from('games').delete().in('id', created);
+    await db.from('telegram_users').delete().in('id', [ADA.id, BEN.id]);
+  });
+
+  /** A two-player game in progress, shown in a chat message. */
+  async function playing(): Promise<{ game: Game; messageId: number }> {
+    const game = await createGame(db, {
+      botId: 'games',
+      createdBy: ADA.id,
+      status: 'playing',
+      mode: 'pvp',
+      state: initialState(startingSeat('pvp', 0)),
+      players: [
+        { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+        { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
+      ],
+    });
+    if (!game) throw new Error('no game');
+    created.push(game.id);
+    const messageId = nextMessageId++;
+    await db.rpc('attach_message', {
+      p_game_id: game.id,
+      p_chat_id: CHAT.id,
+      p_message_id: messageId,
+    });
+    const attached = await findGame(db, game.id);
+    if (!attached) throw new Error('no game');
+    return { game: attached, messageId };
+  }
+
+  const mover = (game: Game) => (game.state.turn === 0 ? ADA : BEN);
+  const moveData = (game: Game, cell: number) => `ttt:${toHex(game.id)}:${cell}:${game.version}`;
+
+  /** A move saved without rendering, as when a handler stopped before its render. */
+  async function moveWithoutRender(game: Game, cell: number): Promise<Game> {
+    const saved = await saveGame(db, game, {
+      state: {
+        cells: game.state.cells.map((c, i) => (i === cell ? game.state.turn : c)),
+        turn: game.state.turn === 0 ? 1 : 0,
+      },
+      status: 'playing',
+      round: 0,
+      moves: [{ seat: game.state.turn, cell }],
+    });
+    if (!saved) throw new Error('stale');
+    return saved;
+  }
+
+  const pendingRenders = async (gameId: string) =>
+    (await db.from('message_renders').select('game_id').eq('game_id', gameId)).data ?? [];
+
+  it('renders a move even when answering the callback fails', async () => {
+    const { game, messageId } = await playing();
+    const { bot, calls } = harness(db, ['answerCallbackQuery']);
+    await bot.handleUpdate(tap(mover(game), moveData(game, 4), messageId));
+
+    expect(calls('editMessageText')).toHaveLength(1);
+    expect(calls('editMessageText')[0]?.payload).toMatchObject({
+      chat_id: CHAT.id,
+      message_id: messageId,
+    });
+    const after = await findGame(db, game.id);
+    expect(after?.version).toBe(game.version + 1);
+    expect(after?.renderedVersion).toBe(game.version + 1);
+  });
+
+  it('queues a redraw when a stale tap finds the message behind the game', async () => {
+    const { game, messageId } = await playing();
+    await moveWithoutRender(game, 0);
+    const { bot, calls } = harness(db);
+    // The message still shows the old version, so its buttons carry it.
+    await bot.handleUpdate(tap(mover(game), moveData(game, 4), messageId));
+
+    expect(calls('answerCallbackQuery')[0]?.payload.text).toBe('The board changed, try again.');
+    expect(calls('editMessageText')).toHaveLength(0);
+    expect(await pendingRenders(game.id)).toHaveLength(1);
+  });
+
+  it('does not queue a redraw when the message is up to date', async () => {
+    const { game, messageId } = await playing();
+    const moved = await moveWithoutRender(game, 0);
+    await markRendered(db, moved.id, moved.version);
+    const { bot, calls } = harness(db);
+    await bot.handleUpdate(tap(mover(game), moveData(game, 4), messageId));
+
+    expect(calls('answerCallbackQuery')[0]?.payload.text).toBe('The board changed, try again.');
+    expect(await pendingRenders(game.id)).toHaveLength(0);
+  });
+
+  it('attaches an invitation whose message id was not saved on the first tap', async () => {
+    // A database whose attach_message fails, as after a blip right after posting.
+    const flaky = new Proxy(db, {
+      get(target, property, receiver) {
+        if (property !== 'rpc') return Reflect.get(target, property, receiver);
+        return (fn: string, args: object) =>
+          fn === 'attach_message'
+            ? Promise.resolve({ data: null, error: { message: 'connection reset' } })
+            : target.rpc(fn as never, args as never);
+      },
+    });
+    const posting = harness(flaky);
+    await posting.bot.handleUpdate(command(ADA, '/play'));
+
+    const [invitation] = posting.calls('sendMessage');
+    const markup = invitation?.payload.reply_markup as {
+      inline_keyboard: { callback_data: string }[][];
+    };
+    const joinData = markup.inline_keyboard[0]?.[0]?.callback_data ?? '';
+    const gameId = fromHex(joinData.split(':')[1] ?? '');
+    created.push(gameId);
+    expect((await findGame(db, gameId))?.message).toBeNull();
+
+    // The invitation's message id, as the stub answered sendMessage.
+    const posted = nextMessageId - 1;
+    const { bot, calls } = harness(db);
+    await bot.handleUpdate(tap(BEN, joinData, posted));
+
+    expect(calls('editMessageText')[0]?.payload).toMatchObject({
+      chat_id: CHAT.id,
+      message_id: posted,
+    });
+    const joined = await findGame(db, gameId);
+    expect(joined?.status).toBe('playing');
+    expect(joined?.message).toEqual({ chatId: CHAT.id, messageId: posted, threadId: null });
+  });
+});
