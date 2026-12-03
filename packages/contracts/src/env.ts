@@ -9,7 +9,7 @@ export const serverEnvSchema = z
     PUBLIC_URL: z.url().optional(),
     BOT_MODE: z.enum(['polling', 'webhook']).default('polling'),
     SUPABASE_URL: z.url().optional(),
-    SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+    SUPABASE_SECRET_KEY: z.string().min(1).optional(),
     /** Public key the Mini Apps use for Supabase Realtime (`supabase status`: Publishable). */
     SUPABASE_PUBLISHABLE_KEY: z.string().min(1).optional(),
     /** Secret that signs the Mini App players' Supabase JWTs (ADR 0009). Server only. */

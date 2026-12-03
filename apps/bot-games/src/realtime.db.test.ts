@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const envFile = fileURLToPath(new URL('../../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
-const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key } = process.env;
+const { SUPABASE_URL: url, SUPABASE_SECRET_KEY: key } = process.env;
 const isLocal = !!url && /^http:\/\/(127\.0\.0\.1|localhost):/.test(url);
 // The Supabase CLI's fixed local JWT secret (`supabase status -o env`, JWT_SECRET).
 const jwtSecret =

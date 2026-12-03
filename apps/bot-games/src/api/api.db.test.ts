@@ -21,7 +21,7 @@ import { gamesApi } from '.';
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
-const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key } = process.env;
+const { SUPABASE_URL: url, SUPABASE_SECRET_KEY: key } = process.env;
 
 const TOKEN = '123456:TEST-token_for-unit-tests';
 const MINIAPP_URL = 'https://t.me/test_bot/games';

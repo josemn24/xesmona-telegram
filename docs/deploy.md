@@ -22,7 +22,7 @@ Local development stays on long polling with a test bot (see the README and `.en
 
 3. From the dashboard (Project Settings → API keys / JWT), collect:
    - the project URL → `SUPABASE_URL`
-   - a secret key (or the legacy `service_role` key) → `SUPABASE_SERVICE_ROLE_KEY`
+   - a secret key (or the legacy `service_role` key) → `SUPABASE_SECRET_KEY`
    - the publishable key → `SUPABASE_PUBLISHABLE_KEY`
    - the **legacy JWT secret** → `SUPABASE_JWT_SECRET`
 
@@ -48,18 +48,18 @@ Use a different bot from the local test bot.
 2. Generate a public domain for the service.
 3. Set the variables:
 
-   | Variable                    | Value                                                         |
-   | --------------------------- | ------------------------------------------------------------- |
-   | `NODE_ENV`                  | `production`                                                  |
-   | `BOT_MODE`                  | `webhook`                                                     |
-   | `PUBLIC_URL`                | `https://<railway-domain>`                                    |
-   | `SUPABASE_URL`              | from step 1                                                   |
-   | `SUPABASE_SERVICE_ROLE_KEY` | from step 1                                                   |
-   | `SUPABASE_PUBLISHABLE_KEY`  | from step 1                                                   |
-   | `SUPABASE_JWT_SECRET`       | from step 1                                                   |
-   | `BOT_GAMES_TOKEN`           | production bot token                                          |
-   | `BOT_GAMES_WEBHOOK_SECRET`  | random, 16–256 chars `[A-Za-z0-9_-]` (`openssl rand -hex 32`) |
-   | `BOT_GAMES_MINIAPP_URL`     | direct link from step 2                                       |
+   | Variable                   | Value                                                         |
+   | -------------------------- | ------------------------------------------------------------- |
+   | `NODE_ENV`                 | `production`                                                  |
+   | `BOT_MODE`                 | `webhook`                                                     |
+   | `PUBLIC_URL`               | `https://<railway-domain>`                                    |
+   | `SUPABASE_URL`             | from step 1                                                   |
+   | `SUPABASE_SECRET_KEY`      | from step 1                                                   |
+   | `SUPABASE_PUBLISHABLE_KEY` | from step 1                                                   |
+   | `SUPABASE_JWT_SECRET`      | from step 1                                                   |
+   | `BOT_GAMES_TOKEN`          | production bot token                                          |
+   | `BOT_GAMES_WEBHOOK_SECRET` | random, 16–256 chars `[A-Za-z0-9_-]` (`openssl rand -hex 32`) |
+   | `BOT_GAMES_MINIAPP_URL`    | direct link from step 2                                       |
 
    Railway sets `PORT`. On start the server registers each bot's webhook at
    `PUBLIC_URL/webhook/<id>`.

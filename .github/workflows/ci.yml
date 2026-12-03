@@ -77,7 +77,7 @@ jobs:
           set -a; . ./supabase.env; set +a
           {
             echo "SUPABASE_URL=$API_URL"
-            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "SUPABASE_SECRET_KEY=$SERVICE_ROLE_KEY"
             echo "SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
             echo "SUPABASE_JWT_SECRET=$JWT_SECRET"
           } > .env

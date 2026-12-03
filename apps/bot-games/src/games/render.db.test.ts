@@ -31,7 +31,7 @@ import {
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
-const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key } = process.env;
+const { SUPABASE_URL: url, SUPABASE_SECRET_KEY: key } = process.env;
 
 // Ids far from real Telegram ids, removed after the run.
 const ADA = { id: 9_000_000_041, first_name: 'Ada' };
