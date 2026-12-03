@@ -20,6 +20,11 @@ Local development stays on long polling with a test bot (see the README and `.en
    `db push` never runs `seed.sql`. Data every environment needs (the `games` bot row) is in a
    hand-written migration.
 
+   `supabase link` writes the cloud project's service versions to `supabase/.temp/`, and
+   `pnpm db:start` then uses them. If it fails to pull one of those images (seen with CLI 2.84.2
+   and `postgrest:v17.1`), move the matching file aside (`supabase/.temp/rest-version`) and start
+   again.
+
 3. From the dashboard (Project Settings → API keys / JWT), collect:
    - the project URL → `SUPABASE_URL`
    - a secret key (or the legacy `service_role` key) → `SUPABASE_SECRET_KEY`
@@ -45,8 +50,17 @@ Use a different bot from the local test bot.
 
 1. Create a project from this GitHub repository. `railway.json` selects the `Dockerfile` build,
    the `/health` healthcheck and one replica.
-2. Generate a public domain for the service.
-3. Set the variables:
+2. Keep **one service**. Railway detects the monorepo and may propose one per package: keep
+   `@xesmona/server` and delete the others (the server loads the bots and serves the Mini Apps).
+   In its settings, before the first deploy:
+   - Root Directory: the repository root.
+   - Custom Build Command, Custom Start Command and Watch Paths: empty. The detected `pnpm`
+     start command fails (``The executable `pnpm` could not be found``) because the final image
+     runs `node` directly, and a watch path of `apps/server` would skip changes elsewhere.
+   - Region: EU West, close to the database.
+   - Serverless: off, because the server runs background workers.
+3. Generate a public domain for the service.
+4. Set the variables and apply the changes:
 
    | Variable                   | Value                                                         |
    | -------------------------- | ------------------------------------------------------------- |
