@@ -6,10 +6,15 @@ import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import type { Api, Bot, CallbackQueryContext, Context } from 'grammy';
 import type { InlineQueryResult } from 'grammy/types';
 import { LEVEL_BY_CODE, fromHex } from '../games/callback';
+import {
+  answerAfterCommit,
+  attachFromCallback,
+  postInvitation,
+  redrawIfBehind,
+} from '../games/messages';
 import { renderCallbackMessage, renderGame } from '../games/render';
 import {
   BOT_PLAYER_NAME,
-  attachMessage,
   createGame,
   displayName,
   findGame,
@@ -115,40 +120,54 @@ export function registerFourInARow(
 
   /** Shows a started game: players and the link that opens it in the Mini App. */
   async function showGame(ctx: CallbackCtx, game: Game<State>, url: string) {
-    await ctx.answerCallbackQuery();
+    await answerAfterCommit(ctx);
     await renderGameMessage(ctx.api, db, game, url);
   }
 
+  /** A tap on an old version; redraws the message if it fell behind the game. */
+  async function stale(ctx: CallbackCtx, game: Game<State>) {
+    await redrawIfBehind(db, game);
+    return toast(ctx, MESSAGES.stale);
+  }
+
+  /** The game of an invitation button, with its message attached if it never was. */
+  async function findInvitation(ctx: CallbackCtx) {
+    const game = await find(fromHex(match(ctx, 1)));
+    return game && attachFromCallback(db, ctx, game);
+  }
+
   bot.command('four', async (ctx) => {
-    if (!ctx.from) return;
+    const from = ctx.from;
+    if (!from) return;
     if (!miniAppUrl) return void (await ctx.reply(NO_MINI_APP));
-    await upsertUser(db, ctx.from);
-    const game = await createGame<State>(db, {
-      botId,
-      gameType: GAME_TYPE,
-      createdBy: ctx.from.id,
-      status: 'waiting',
-      state: initial('pvp'),
-      players: [
-        { seat: 0, kind: 'human', telegramUserId: ctx.from.id, displayName: displayName(ctx.from) },
-      ],
-    });
-    if (!game) throw new Error('create_game returned no game');
-    const thread = ctx.msg?.is_topic_message ? ctx.msg.message_thread_id : undefined;
-    const message = await ctx.reply(invitationText(displayName(ctx.from)), {
-      reply_markup: invitationKeyboard(game),
-      ...(thread !== undefined && { message_thread_id: thread }),
-    });
-    await attachMessage(db, game.id, message.chat.id, message.message_id, thread);
+    await postInvitation(
+      ctx,
+      db,
+      MESSAGES.error,
+      async () => {
+        await upsertUser(db, from);
+        return createGame<State>(db, {
+          botId,
+          gameType: GAME_TYPE,
+          createdBy: from.id,
+          status: 'waiting',
+          state: initial('pvp'),
+          players: [
+            { seat: 0, kind: 'human', telegramUserId: from.id, displayName: displayName(from) },
+          ],
+        });
+      },
+      (game) => ({ text: invitationText(displayName(from)), keyboard: invitationKeyboard(game) }),
+    );
   });
 
   // Join a /four invitation.
   onCallback(/^c4j:([0-9a-f]{32}):(\d+)$/, async (ctx, url) => {
-    const game = await find(fromHex(match(ctx, 1)));
+    const game = await findInvitation(ctx);
     if (!game) return toast(ctx, MESSAGES.gone);
     if (game.status !== 'waiting') return toast(ctx, MESSAGES.started);
     if (ctx.from.id === game.createdBy) return alert(ctx, MESSAGES.ownGame);
-    if (Number(match(ctx, 2)) !== game.version) return toast(ctx, MESSAGES.stale);
+    if (Number(match(ctx, 2)) !== game.version) return stale(ctx, game);
     await upsertUser(db, ctx.from);
     const joined = await joinGame(db, game, ctx.from, initial('pvp'));
     if (!joined) return toast(ctx, MESSAGES.started);
@@ -157,11 +176,11 @@ export function registerFourInARow(
 
   // "Play vs bot" on a /four invitation: show the levels.
   onCallback(/^c4b:([0-9a-f]{32}):(\d+)$/, async (ctx) => {
-    const game = await find(fromHex(match(ctx, 1)));
+    const game = await findInvitation(ctx);
     if (!game) return toast(ctx, MESSAGES.gone);
     if (game.status !== 'waiting') return toast(ctx, MESSAGES.started);
     if (ctx.from.id !== game.createdBy) return alert(ctx, MESSAGES.onlyCreator);
-    if (Number(match(ctx, 2)) !== game.version) return toast(ctx, MESSAGES.stale);
+    if (Number(match(ctx, 2)) !== game.version) return stale(ctx, game);
     await ctx.answerCallbackQuery();
     await renderCallbackMessage(ctx, {
       text: levelText(game.players[0]?.displayName ?? '?'),
@@ -171,12 +190,12 @@ export function registerFourInARow(
 
   // Level chosen on a /four invitation: start vs bot.
   onCallback(/^c4l:([0-9a-f]{32}):([enh]):(\d+)$/, async (ctx, url) => {
-    const game = await find(fromHex(match(ctx, 1)));
+    const game = await findInvitation(ctx);
     const level = LEVEL_BY_CODE[match(ctx, 2)];
     if (!game || !level) return toast(ctx, MESSAGES.gone);
     if (game.status !== 'waiting') return toast(ctx, MESSAGES.started);
     if (ctx.from.id !== game.createdBy) return alert(ctx, MESSAGES.onlyCreator);
-    if (Number(match(ctx, 3)) !== game.version) return toast(ctx, MESSAGES.stale);
+    if (Number(match(ctx, 3)) !== game.version) return stale(ctx, game);
     const started = await startVsBot(db, game, level, initial('vs_bot'));
     if (!started) return toast(ctx, MESSAGES.started);
     await showGame(ctx, started, url);
@@ -186,9 +205,8 @@ export function registerFourInARow(
   onCallback(/^c4i:([jbenh]):(\d+)$/, async (ctx, url) => {
     const inlineMessageId = ctx.callbackQuery.inline_message_id;
     if (!inlineMessageId) return toast(ctx, MESSAGES.gone);
-    if (await findGameByInlineMessage(db, GAME_TYPE, botId, inlineMessageId)) {
-      return toast(ctx, MESSAGES.stale);
-    }
+    const existing = await findGameByInlineMessage<State>(db, GAME_TYPE, botId, inlineMessageId);
+    if (existing) return stale(ctx, existing);
     const action = match(ctx, 1);
     const creatorId = Number(match(ctx, 2));
     const isCreator = ctx.from.id === creatorId;
@@ -261,7 +279,7 @@ export function registerFourInARow(
     if (game.status !== 'finished' && game.status !== 'expired') {
       return toast(ctx, MESSAGES.notOver);
     }
-    if (Number(match(ctx, 2)) !== game.version) return toast(ctx, MESSAGES.stale);
+    if (Number(match(ctx, 2)) !== game.version) return stale(ctx, game);
     const round = game.round + 1;
     const saved = await saveGame(db, game, {
       state: initial(game.mode ?? 'pvp', round),
