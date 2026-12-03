@@ -1,4 +1,5 @@
-// Runs against the local Supabase (`pnpm db:start`); skipped when it isn't configured (CI).
+// Runs against the local Supabase (`pnpm db:start`, and the `db` job in CI); skipped when it
+// isn't configured.
 // Checks supabase/schemas/30_realtime.sql: only a game's players receive its broadcasts.
 import { createHmac } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -113,10 +114,12 @@ describe.skipIf(!url || !key)('game realtime (local database)', () => {
         expect(outsiderStatus).not.toBe('SUBSCRIBED');
 
         // `SUBSCRIBED` only means the join was accepted: on a freshly started Realtime (CI) the
-        // listener for database broadcasts may not be attached yet and the first message is
-        // lost. Save new versions until one reaches the player.
+        // listener for database broadcasts is attached later, and messages sent before that are
+        // lost. Locally it took 8-16 s after a cold start; Realtime gives no "ready" signal, so
+        // save a new version every second until one reaches the player, for up to 40 s.
+        const giveUpAt = Date.now() + 40_000;
         let version = 0;
-        for (let attempt = 0; attempt < 5 && received.player?.length === 0; attempt++) {
+        while (received.player?.length === 0 && Date.now() < giveUpAt) {
           const { data, error } = await db.rpc('save_game', {
             p_game_id: gameId,
             p_expected_version: version,
@@ -126,11 +129,11 @@ describe.skipIf(!url || !key)('game realtime (local database)', () => {
             p_moves: [{ seat: 0, move: { column: 3 } }],
           });
           if (error) throw error;
+          expect(data?.version).toBe(version + 1);
           version = data?.version ?? -1;
-          expect(version).toBe(attempt + 1);
 
-          const deadline = Date.now() + 2000;
-          while (received.player?.length === 0 && Date.now() < deadline) {
+          const nextSave = Date.now() + 1000;
+          while (received.player?.length === 0 && Date.now() < nextSave) {
             await new Promise((resolve) => setTimeout(resolve, 100));
           }
         }
@@ -151,6 +154,6 @@ describe.skipIf(!url || !key)('game realtime (local database)', () => {
         await Promise.all(clients.map((client) => client.removeAllChannels()));
       }
     },
-    15_000,
+    60_000,
   );
 });
