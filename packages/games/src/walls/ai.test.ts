@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import { BOT_LEVELS, pick, type BotLevel, type Seat } from '../engine';
+import { createAi, HARD_BUDGET_MS } from './ai';
+import type { Move, State } from './engine';
+import { WALL_RACE_VARIANT, WALLS_VARIANT, type WallsVariant } from './index';
+
+/** Small seeded random source (mulberry32), so every run plays the same games. */
+function seeded(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Hard's search at a fixed depth, so results don't depend on the machine's speed. */
+const HARD_TEST_DEPTH = 2;
+const MAX_PLIES = 400;
+
+type Player = (state: State, seat: Seat, rng: () => number) => Move;
+
+function players({ board, rules }: WallsVariant): Record<BotLevel, Player> {
+  const ai = createAi(board, rules);
+  return {
+    easy: (state, seat, rng) => ai.chooseMove(state, seat, 'easy', rng),
+    normal: (state, seat, rng) => ai.chooseMove(state, seat, 'normal', rng),
+    hard: (state, seat, rng) => ai.searchMove(state, seat, { maxDepth: HARD_TEST_DEPTH, rng }),
+  };
+}
+
+/** Plays one game between two bots; every move must be legal. Returns the winner's seat. */
+function playGame(
+  { rules }: WallsVariant,
+  bots: readonly [Player, Player],
+  starting: Seat,
+  rng: () => number,
+  onMove?: (before: State, after: State, move: Move) => void,
+): Seat {
+  let state = rules.initialState(starting);
+  for (let ply = 0; ply < MAX_PLIES; ply++) {
+    const outcome = rules.outcome(state);
+    if (outcome && outcome !== 'draw') return outcome.winner;
+    const seat = state.turn;
+    const move = bots[seat](state, seat, rng);
+    const result = rules.applyMove(state, seat, move);
+    if (!result.ok)
+      throw new Error(`ply ${ply}: illegal ${JSON.stringify(move)}: ${result.reason}`);
+    onMove?.(state, result.state, move);
+    state = result.state;
+  }
+  throw new Error('game too long');
+}
+
+/** A crowded mid-game board: 18 seeded walls, as in the rules' performance test. */
+function crowded({ rules }: WallsVariant, pawns: [number, number]): State {
+  const rng = seeded(7);
+  let state: State = { ...rules.initialState(0), pawns };
+  while (state.wallsLeft[0] + state.wallsLeft[1] > 2) {
+    const walls = rules.legalMoves(state).filter((move) => move.kind === 'wall');
+    const result = rules.applyMove(state, state.turn, pick(walls, rng));
+    if (!result.ok) throw new Error(result.reason);
+    state = result.state;
+  }
+  return state;
+}
+
+describe.each([
+  { name: 'walls', variant: WALLS_VARIANT, crowdedPawns: [49, 31] as [number, number] },
+  { name: 'wall race', variant: WALL_RACE_VARIANT, crowdedPawns: [49, 51] as [number, number] },
+])('$name bot', ({ variant, crowdedPawns }) => {
+  const { board, rules } = variant;
+  const ai = createAi(board, rules);
+  const bots = players(variant);
+  const state = (fields: Partial<State>): State => ({ ...rules.initialState(0), ...fields });
+  const distance = (s: State, seat: Seat) =>
+    board.distanceToGoal(board.blockedMask(s.walls), s.pawns[seat], board.goalRow(seat)) ?? 0;
+
+  it('plays only legal moves at every level, in either seat, and games end', () => {
+    const rng = seeded(20261204);
+    for (const a of BOT_LEVELS) {
+      for (const b of BOT_LEVELS) {
+        for (const starting of [0, 1] as const) {
+          expect([0, 1]).toContain(playGame(variant, [bots[a], bots[b]], starting, rng));
+        }
+      }
+    }
+  }, 120_000);
+
+  it('takes a one-step win at every level', () => {
+    // Seat 0's pawn one row from the top; seat 1's far from its goal.
+    const near = state({ pawns: [10, board.starts[1]] });
+    for (const level of BOT_LEVELS) {
+      const move = ai.chooseMove(near, 0, level, seeded(1));
+      if (level === 'easy') expect(move.kind).toBe('pawn');
+      else expect(move).toEqual({ kind: 'pawn', to: 1 });
+    }
+  });
+
+  it('walls an opponent one step from its goal (Normal and Hard)', () => {
+    // Seat 1 to move, at its start; seat 0's pawn one row from the top.
+    const threat = state({ pawns: [10, board.starts[1]], turn: 1 });
+    for (const level of ['normal', 'hard'] as const) {
+      const move = ai.chooseMove(threat, 1, level, seeded(2));
+      expect(move.kind, level).toBe('wall');
+      const after = rules.applyMove(threat, 1, move);
+      expect(after.ok && distance(after.state, 0)).toBeGreaterThan(1);
+    }
+  });
+
+  it('only moves its pawn on Easy once its walls are gone', () => {
+    const rng = seeded(3);
+    const noWalls = state({ wallsLeft: [0, 10] });
+    for (let i = 0; i < 50; i++) expect(ai.chooseMove(noWalls, 0, 'easy', rng).kind).toBe('pawn');
+  });
+
+  it('never places a wall on Normal that slows itself more than the opponent', () => {
+    const rng = seeded(4);
+    let walls = 0;
+    const check = (before: State, after: State, move: Move) => {
+      if (move.kind !== 'wall') return;
+      walls++;
+      const seat = before.turn;
+      const opponent = seat === 0 ? 1 : 0;
+      const gain = distance(after, opponent) - distance(before, opponent);
+      const cost = distance(after, seat) - distance(before, seat);
+      expect(gain).toBeGreaterThanOrEqual(cost);
+    };
+    for (let game = 0; game < 6; game++) {
+      playGame(variant, [bots.normal, bots.normal], (game % 2) as Seat, rng, check);
+    }
+    expect(walls).toBeGreaterThan(0);
+  });
+
+  it('wins most games on Hard against Easy, and holds its own against Normal', () => {
+    const rng = seeded(5);
+    const score = (opponent: Player, games: number) => {
+      let won = 0;
+      for (let game = 0; game < games; game++) {
+        // Hard plays seat 0 and seat 1 in turn, and each starts half the games.
+        const hardSeat = (game % 2) as Seat;
+        const seats: [Player, Player] =
+          hardSeat === 0 ? [bots.hard, opponent] : [opponent, bots.hard];
+        if (playGame(variant, seats, ((game >> 1) % 2) as Seat, rng) === hardSeat) won++;
+      }
+      return won;
+    };
+    expect(score(bots.easy, 8)).toBeGreaterThanOrEqual(7);
+    expect(score(bots.normal, 8)).toBeGreaterThanOrEqual(4);
+  }, 120_000);
+
+  it('chooses a Hard move on a crowded board within its time budget', () => {
+    const crowdedState = crowded(variant, crowdedPawns);
+    const started = Date.now();
+    const move = ai.chooseMove(crowdedState, crowdedState.turn, 'hard', seeded(6));
+    const elapsed = Date.now() - started;
+    expect(rules.applyMove(crowdedState, crowdedState.turn, move).ok).toBe(true);
+    // Loose bound so slow CI runners don't flake; the measured figure is in the failure message.
+    expect(elapsed, `${elapsed.toFixed(0)} ms`).toBeLessThan(HARD_BUDGET_MS + 250);
+  });
+});

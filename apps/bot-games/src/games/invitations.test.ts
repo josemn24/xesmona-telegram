@@ -165,9 +165,19 @@ describe('inline results', () => {
         description: 'Played in the Mini App; anyone in this chat can join',
       },
       {
+        id: 'wl-vs-bot',
+        title: 'Play Walls vs the bot',
+        description: 'Easy, Normal or Hard',
+      },
+      {
         id: 'wr-challenge',
         title: 'Challenge someone to Wall Race',
         description: 'Played in the Mini App; anyone in this chat can join',
+      },
+      {
+        id: 'wr-vs-bot',
+        title: 'Play Wall Race vs the bot',
+        description: 'Easy, Normal or Hard',
       },
       {
         id: 'rp-challenge',
@@ -180,8 +190,7 @@ describe('inline results', () => {
         description: 'Against the bot',
       },
     ]);
-    // Walls and Wall Race have no bot yet, so no "vs the bot" results.
-    expect(results).toHaveLength(8);
+    expect(results).toHaveLength(10);
   });
 
   it('leave out a Mini App game when there is no Mini App', () => {
@@ -242,13 +251,23 @@ describe('Walls', () => {
     expect(CHAT_GAMES).toContain(wallsGame);
     expect(MINIAPP_GAMES.map((engine) => engine.type)).toContain('walls');
     expect(startLine(wallsGame)).toBe('/walls: Walls in the Mini App');
-    expect(invitationText(wallsGame, 'Ada')).toBe("Ada wants to play Walls. Who's in?");
+    expect(invitationText(wallsGame, 'Ada')).toBe(
+      "Ada wants to play Walls. Who's in?\n\nOr play against the bot.",
+    );
   });
 
-  it('has no bot, so its invitation only offers "Join"', () => {
+  it('offers "Join" and "Play vs bot" with the three levels', () => {
     const invitation = gameFor(wallsGame, { status: 'waiting', version: 7 });
-    expect(buttons(invitationKeyboard(wallsGame, invitation))).toEqual([`wlj:${HEX}:7`]);
-    expect(buttons(inlineInvitationKeyboard(wallsGame, 42))).toEqual(['wli:j:42']);
+    expect(buttons(invitationKeyboard(wallsGame, invitation))).toEqual([
+      `wlj:${HEX}:7`,
+      `wlb:${HEX}:7`,
+    ]);
+    expect(buttons(levelKeyboard(wallsGame, invitation))).toEqual([
+      `wll:${HEX}:e:7`,
+      `wll:${HEX}:n:7`,
+      `wll:${HEX}:h:7`,
+    ]);
+    expect(buttons(inlineInvitationKeyboard(wallsGame, 42))).toEqual(['wli:j:42', 'wli:b:42']);
   });
 
   it('shows the players and a link to the Mini App while playing', () => {
@@ -279,13 +298,23 @@ describe('Wall Race', () => {
     expect(CHAT_GAMES).toContain(wallRaceGame);
     expect(MINIAPP_GAMES.map((engine) => engine.type)).toContain('wall-race');
     expect(startLine(wallRaceGame)).toBe('/wallsrace: Wall Race in the Mini App');
-    expect(invitationText(wallRaceGame, 'Ada')).toBe("Ada wants to play Wall Race. Who's in?");
+    expect(invitationText(wallRaceGame, 'Ada')).toBe(
+      "Ada wants to play Wall Race. Who's in?\n\nOr play against the bot.",
+    );
   });
 
-  it('has no bot, so its invitation only offers "Join"', () => {
+  it('offers "Join" and "Play vs bot" with the three levels', () => {
     const invitation = gameFor(wallRaceGame, { status: 'waiting', version: 7 });
-    expect(buttons(invitationKeyboard(wallRaceGame, invitation))).toEqual([`wrj:${HEX}:7`]);
-    expect(buttons(inlineInvitationKeyboard(wallRaceGame, 42))).toEqual(['wri:j:42']);
+    expect(buttons(invitationKeyboard(wallRaceGame, invitation))).toEqual([
+      `wrj:${HEX}:7`,
+      `wrb:${HEX}:7`,
+    ]);
+    expect(buttons(levelKeyboard(wallRaceGame, invitation))).toEqual([
+      `wrl:${HEX}:e:7`,
+      `wrl:${HEX}:n:7`,
+      `wrl:${HEX}:h:7`,
+    ]);
+    expect(buttons(inlineInvitationKeyboard(wallRaceGame, 42))).toEqual(['wri:j:42', 'wri:b:42']);
   });
 
   it("uses Walls' texts with its own name and result", () => {

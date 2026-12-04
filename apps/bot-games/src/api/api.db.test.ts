@@ -290,6 +290,31 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toMatchObject({ gameType: 'walls', you: 0 });
     });
+
+    it('vs bot saves the move and the bot reply as two versions', async () => {
+      const game = await createGame<WallsState>(db, {
+        botId: 'games',
+        gameType: walls.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'vs_bot',
+        botLevel: 'hard',
+        state: walls.initialState(0),
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME },
+        ],
+      });
+      if (!game) throw new Error('no game');
+      created.push(game.id);
+      const res = await wallsMove(game.id, ADA, { version: 0, move: { to: 67 } });
+      expect(res.status).toBe(200);
+      const snapshot = (await res.json()) as GameSnapshot<WallsState>;
+      expect(snapshot).toMatchObject({ version: 2, state: { turn: 0 } });
+      expect(snapshot.state.pawns[0]).toBe(67);
+      const { data: moves } = await db.from('game_moves').select('seat').eq('game_id', game.id);
+      expect(moves?.map((m) => m.seat).sort()).toEqual([0, 1]);
+    });
   });
 
   describe('wall race', () => {

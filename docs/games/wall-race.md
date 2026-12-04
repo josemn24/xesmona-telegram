@@ -1,7 +1,7 @@
 # Wall Race
 
-- **Status:** built (2026-12-04), not released yet: Phase 4b. Built before the Walls bot, which moves to 4c and
-  then covers both games.
+- **Status:** implemented for 2 players (Phase 4b, released 2026-12-04). Built before the Walls
+  bot, which moves to 4c and then covers both games.
 - **Where:** Mini App, opened from an invitation in the chat, like Walls.
 - **Engine:** `packages/games/src/walls/`, the Walls engine with a second board layout
   ([ADR 0013](../adr/0013-walls-board-layouts.md)), exported as `wallRace` with
@@ -81,13 +81,12 @@ goal row, the path check for both pawns to the same row, a wall that only blocks
 placing it, a pawn right behind the other jumping two rows, winning on the top row for each seat,
 `legalMoves` agreeing with `applyMove`, and seeded random playouts on 9×11.
 
-## Bot (Phase 4c)
+## Bot
 
-None at first, like Walls: no `chooseMove`, so invitations don't offer "Play vs bot". The Walls
-bot ([walls.md](walls.md#bot-phase-4c-after-2-player-works)) is written against the layout, so
-the same Easy, Normal and Hard play both games: its score, `opponentPath − ownPath`, already
-captures "a wall that costs them more than me". Its time budget is checked on the 99-square
-board.
+Built in Phase 4c, not released yet. The Walls bot ([walls.md](walls.md#bot)) is written against
+the layout, so the same Easy, Normal and Hard play both games: its score, `opponentPath −
+ownPath`, already captures "a wall that costs them more than me". Its tests and time budget run
+on the 99-square board too.
 
 ## In the chat
 
@@ -120,6 +119,11 @@ Built on `feature/wall-race` (2026-12-04) and checked in the local browser (mock
 signed dev sessions, 375 × 812 and 375 × 640): both pawns on the bottom row, one finish line,
 nobody's board turned, a pawn move and a wall on the bottom anchors saved, the two-row jump
 behind the other pawn, no page scroll. Walls looks as before (seat 1's board turned, two goal
-lines). **Still to do:** the test bot in Telegram, then the release in
-[plans/phase-4b-wall-race.md](../plans/phase-4b-wall-race.md#e-wall-race-screen-and-release),
-and checking that 31 px squares are usable on a short phone.
+lines).
+
+Released (2026-12-04): `feature/wall-race` merged to `main` (PR #5) and the `game_type`
+migration pushed to production. **Still to do:** BotFather `/setcommands` with `/wallsrace`, the
+checklist in
+[plans/phase-4b-wall-race.md](../plans/phase-4b-wall-race.md#e-wall-race-screen-and-release)
+in production on iOS, Android and macOS, and checking that 31 px squares are usable on a short
+phone.

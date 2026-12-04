@@ -299,6 +299,9 @@ by one, Android and macOS._
 
 ### H. Walls vs bot (Phase 4c)
 
+_Superseded by [plans/phase-4c-walls-bot.md](phase-4c-walls-bot.md), which covers Walls and
+Wall Race together. Kept as first written._
+
 - `packages/games/src/walls/ai.ts`: Easy, Normal and Hard as in [walls.md](../games/walls.md);
   `chooseMove` added to the engine object. That alone makes the bot show "Play vs bot" and the
   level picker for Walls (from C).

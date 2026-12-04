@@ -131,11 +131,15 @@ reply and saves both moves before editing the message once.
    [games/walls.md](games/walls.md) and [ADR 0012](adr/0012-second-mini-app-game.md); plan in
    [plans/phase-4-walls.md](plans/phase-4-walls.md). Released (2026-12-04): 2-player Walls in
    production, played in a group with two accounts on iOS. Still to try: the rest of the
-   release checklist, Android and macOS. Next, before the bot: **4b, Wall Race**, a variant on a
-   9×11 board where both pawns start at the bottom and race to the top
+   release checklist, Android and macOS. **4b, Wall Race**, a variant on a 9×11 board where both
+   pawns start at the bottom and race to the top
    ([games/wall-race.md](games/wall-race.md), [ADR 0013](adr/0013-walls-board-layouts.md), plan in
-   [plans/phase-4b-wall-race.md](plans/phase-4b-wall-race.md)); then **4c, the bot** for both
-   games._
+   [plans/phase-4b-wall-race.md](plans/phase-4b-wall-race.md)): released (2026-12-04), merged
+   to `main` with its migration pushed; still to do: `/setcommands` and the checklist in
+   production. **4c, the bot** for both games
+   ([plans/phase-4c-walls-bot.md](plans/phase-4c-walls-bot.md)): code done (2026-12-04) on
+   `feature/walls-bot`, Easy, Normal and Hard for Walls and Wall Race; still to do: the check in
+   Telegram with the test bot, then the release._
 5. **Second bot or module (e.g. polls, or single-player puzzles in their own bot,
    [ADR 0011](adr/0011-separate-bot-for-single-player-games.md)):** the module SDK is
    extracted.
