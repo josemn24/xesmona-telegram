@@ -291,6 +291,12 @@ pawn taps, a wall dragged and saved, a crossing wall refused with its notice, se
 board, and no page scroll at 375×812 and 375×640. Not yet checked: the test bot in Telegram on
 devices (the checklist above), the merge to `main`, BotFather `/setcommands`._
 
+_Released (2026-12-04): `feature/walls` merged to `main`. The first games in production failed
+with "Something went wrong" because the `game_type` migration hadn't been pushed (deploy step 1
+in [deploy.md](../deploy.md) was skipped); after `supabase db push`, Walls was played in a group
+with two accounts on iOS and works. Still to check from the checklist: the remaining items one
+by one, Android and macOS._
+
 ### H. Walls vs bot (Phase 4b)
 
 - `packages/games/src/walls/ai.ts`: Easy, Normal and Hard as in [walls.md](../games/walls.md);

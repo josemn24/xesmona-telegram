@@ -128,7 +128,9 @@ reply and saves both moves before editing the message once.
 4. **Walls for 2 players:** wall placement, path validation, jumps. Settles `GameEngine`.
    Walls vs bot comes after the 2-player version works. _Designed (2026-12-03):
    [games/walls.md](games/walls.md) and [ADR 0012](adr/0012-second-mini-app-game.md); plan in
-   [plans/phase-4-walls.md](plans/phase-4-walls.md)._
+   [plans/phase-4-walls.md](plans/phase-4-walls.md). Released (2026-12-04): 2-player Walls in
+   production, played in a group with two accounts on iOS. Still to try: the rest of the
+   release checklist, Android and macOS; then the bot (4b)._
 5. **Second bot or module (e.g. polls, or single-player puzzles in their own bot,
    [ADR 0011](adr/0011-separate-bot-for-single-player-games.md)):** the module SDK is
    extracted.
