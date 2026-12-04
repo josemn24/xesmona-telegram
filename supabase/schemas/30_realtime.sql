@@ -52,11 +52,17 @@ end;
 $$;
 
 -- Every state change bumps `version`; updates that don't (e.g. attach_message) aren't news
--- for the players.
+-- for the players. Rock, paper, scissors is never broadcast: its state holds the first
+-- player's hand, hidden from the other player until both have chosen (ADR 0014), and any
+-- player with a Mini App session could subscribe to the game's topic. It's played only in the
+-- chat, so nothing listens for it anyway.
 create trigger games_broadcast_change
   after update on public.games
   for each row
-  when (new.version is distinct from old.version)
+  when (
+    new.version is distinct from old.version
+    and new.game_type <> 'rock-paper-scissors'
+  )
   execute function public.broadcast_game_change();
 
 -- Only the game's players may receive its broadcasts. No insert policy: clients never

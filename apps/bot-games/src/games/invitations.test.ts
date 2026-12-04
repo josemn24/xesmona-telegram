@@ -5,6 +5,7 @@ import type { InlineKeyboard } from 'grammy';
 import { describe, expect, it } from 'vitest';
 import { CHAT_GAMES, MINIAPP_GAMES } from '../catalog';
 import { fourInARowGame } from '../four-in-a-row/game';
+import { rockPaperScissorsGame } from '../rock-paper-scissors/game';
 import { ticTacToeGame } from '../tic-tac-toe/game';
 import { wallRaceGame } from '../wall-race/game';
 import { wallsGame } from '../walls/game';
@@ -178,8 +179,18 @@ describe('inline results', () => {
         title: 'Play Wall Race vs the bot',
         description: 'Easy, Normal or Hard',
       },
+      {
+        id: 'rp-challenge',
+        title: 'Challenge someone to rock, paper, scissors',
+        description: 'Anyone in this chat can join',
+      },
+      {
+        id: 'rp-vs-bot',
+        title: 'Play rock, paper, scissors vs the bot',
+        description: 'Against the bot',
+      },
     ]);
-    expect(results).toHaveLength(8);
+    expect(results).toHaveLength(10);
   });
 
   it('leave out a Mini App game when there is no Mini App', () => {
@@ -203,6 +214,30 @@ describe('a game without a bot', () => {
     expect(invitationText(noBot, 'Ada')).toBe("Ada wants to play tic-tac-toe. Who's in?");
     expect(ownGameText(noBot)).toBe('You created this game: wait for someone to join.');
     expect(startLine(noBot)).toBe('/play: tic-tac-toe here');
+  });
+});
+
+describe('a game with one bot level', () => {
+  const oneLevel: ChatGame<TurnState> = { ...ticTacToeGame, botLevels: ['easy'] };
+
+  it('starts inline vs bot with a single button and offers only that level', () => {
+    const invitation = gameFor(oneLevel, { status: 'waiting', version: 7 });
+    expect(buttons(invitationKeyboard(oneLevel, invitation))).toEqual([
+      `ttj:${HEX}:7`,
+      `ttb:${HEX}:7`,
+    ]);
+    expect(buttons(levelKeyboard(oneLevel, invitation))).toEqual([`ttl:${HEX}:e:7`]);
+    const start = inlineLevelKeyboard(oneLevel, 42);
+    expect(buttons(start)).toEqual(['tti:e:42']);
+    expect(start.inline_keyboard[0]?.[0]?.text).toBe('🤖 Start');
+  });
+
+  it('does not ask for a level', () => {
+    expect(levelText(oneLevel, 'Ada')).toBe('Ada is playing tic-tac-toe vs the bot.');
+    expect(inlineResults(oneLevel, undefined, 'Ada', 42)[1]).toMatchObject({
+      id: 'tt-vs-bot',
+      description: 'Against the bot',
+    });
   });
 });
 
@@ -291,6 +326,47 @@ describe('Wall Race', () => {
     );
     expect(over.text).toBe('Wall Race\n⚫ Ben vs ⚪ Ada · round 2\n\n🏁 Ada wins the race!');
     expect(buttons(over.keyboard)).toEqual([`wrr:${HEX}:9`, `${MINIAPP_URL}?startapp=${HEX}`]);
+  });
+});
+
+describe('Rock, paper, scissors', () => {
+  const BOT = { seat: 1, kind: 'bot', telegramUserId: null, displayName: '🤖 Bot' } as const;
+  const view = chatView<TurnState>(rockPaperScissorsGame, undefined) ?? fail();
+  const rps = (state: object, fields: Partial<Game<TurnState>> = {}) =>
+    gameFor(rockPaperScissorsGame, {
+      players: [ADA, BOT],
+      round: 0,
+      version: 3,
+      ...fields,
+      state: { ...rockPaperScissorsGame.engine.initialState(0), ...state },
+    });
+
+  it('is played in the chat with a single bot level', () => {
+    expect(CHAT_GAMES).toContain(rockPaperScissorsGame);
+    expect(MINIAPP_GAMES.map((engine) => engine.type)).not.toContain('rock-paper-scissors');
+    expect(startLine(rockPaperScissorsGame)).toBe(
+      '/rps: rock, paper, scissors here, against a friend or against me',
+    );
+  });
+
+  it('carries the throw number, not the version, on its hand buttons', () => {
+    const playing = view(rps({ attempt: 2 }));
+    expect(buttons(playing.keyboard)).toEqual([
+      `rpm:${HEX}:0:2`,
+      `rpm:${HEX}:1:2`,
+      `rpm:${HEX}:2:2`,
+    ]);
+  });
+
+  it('shows the bot winning, and a rematch once over or expired', () => {
+    const over = view(rps({ hands: ['scissors', 'rock'] }, { status: 'finished' }));
+    expect(over.text).toBe('✊✋✌️ Ada vs 🤖 Bot\n\nAda ✌️ vs ✊ 🤖 Bot\nThe bot wins! 🤖');
+    expect(buttons(over.keyboard)).toEqual([`rpr:${HEX}:3`]);
+    const expired = view(rps({}, { status: 'expired' }));
+    expect(expired.text).toBe(
+      '✊✋✌️ Ada vs 🤖 Bot\n\nThis game expired: nobody played for a week.',
+    );
+    expect(buttons(expired.keyboard)).toEqual([`rpr:${HEX}:3`]);
   });
 });
 

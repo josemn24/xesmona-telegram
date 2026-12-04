@@ -7,7 +7,11 @@ interface Described {
   command: string;
   engine: { chooseMove?: unknown };
   play: { miniApp: boolean };
+  /** One level means there is nothing to pick (`ChatGame.botLevels`). */
+  botLevels?: readonly unknown[];
 }
+
+const oneLevel = (game: Described) => game.botLevels?.length === 1;
 
 const withBot = (game: Described) => game.engine.chooseMove !== undefined;
 
@@ -32,7 +36,7 @@ export const invitationText = (game: Described, player: string) =>
   (withBot(game) ? '\n\nOr play against the bot.' : '');
 
 export const levelText = (game: Described, player: string) =>
-  `${player} is playing ${game.name} vs the bot.\nPick a level:`;
+  `${player} is playing ${game.name} vs the bot.` + (oneLevel(game) ? '' : '\nPick a level:');
 
 export const expiredInvitationText = (game: Described) =>
   `This ${game.name} invitation expired: nobody joined. Send /${game.command} for a new one.`;
@@ -54,5 +58,5 @@ export const inlineTexts = (game: Described) => ({
     ? 'Played in the Mini App; anyone in this chat can join'
     : 'Anyone in this chat can join',
   vsBotTitle: `Play ${game.name} vs the bot`,
-  vsBotDescription: 'Easy, Normal or Hard',
+  vsBotDescription: oneLevel(game) ? 'Against the bot' : 'Easy, Normal or Hard',
 });

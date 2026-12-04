@@ -5,15 +5,21 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 
 ## Catalogue
 
-| Game                 | Status      | Where it's played | Roadmap phase  | Bot levels                    | Page                                 |
-| -------------------- | ----------- | ----------------- | -------------- | ----------------------------- | ------------------------------------ |
-| Tic-tac-toe          | Implemented | Chat (inline kbd) | 1              | Easy, Normal, Hard (minimax)  | [tic-tac-toe.md](tic-tac-toe.md)     |
-| Four in a row        | Implemented | Mini App          | 2              | Easy, Normal, Hard (search)   | [four-in-a-row.md](four-in-a-row.md) |
-| Walls                | Implemented | Mini App          | 4 (2p), 6 (4p) | Easy, Normal, Hard (Phase 4c) | [walls.md](walls.md)                 |
-| Wall Race            | Implemented | Mini App          | 4b             | Easy, Normal, Hard (Phase 4c) | [wall-race.md](wall-race.md)         |
-| Dice game (original) | Planned     | Mini App          | 6              | To be decided                 | [ideas.md](ideas.md#dice-game)       |
-| Dots and boxes       | Idea        | Chat or Mini App  | Not scheduled  | To be decided                 | [ideas.md](ideas.md#dots-and-boxes)  |
-| Chess                | Backlog     | Mini App          | Not scheduled  | To be decided                 | [ideas.md](ideas.md#chess)           |
+| Game                  | Status      | Where it's played | Roadmap phase  | Bot levels                       | Page                                             |
+| --------------------- | ----------- | ----------------- | -------------- | -------------------------------- | ------------------------------------------------ |
+| Tic-tac-toe           | Implemented | Chat (inline kbd) | 1              | Easy, Normal, Hard (minimax)     | [tic-tac-toe.md](tic-tac-toe.md)                 |
+| Four in a row         | Implemented | Mini App          | 2              | Easy, Normal, Hard (search)      | [four-in-a-row.md](four-in-a-row.md)             |
+| Walls                 | Implemented | Mini App          | 4 (2p), 6 (4p) | Easy, Normal, Hard (Phase 4c)    | [walls.md](walls.md)                             |
+| Wall Race             | Implemented | Mini App          | 4b             | Easy, Normal, Hard (Phase 4c)    | [wall-race.md](wall-race.md)                     |
+| Rock, paper, scissors | Implemented | Chat (inline kbd) | Outside phases | Single level (random)            | [rock-paper-scissors.md](rock-paper-scissors.md) |
+| Dice game (original)  | Planned     | Mini App          | 6              | To be decided                    | [ideas.md](ideas.md#dice-game)                   |
+| Dots and boxes        | Idea        | Chat or Mini App  | Not scheduled  | To be decided                    | [ideas.md](ideas.md#dots-and-boxes)              |
+| Checkers              | Idea        | Mini App          | Not scheduled  | Easy, Normal, Hard (alpha-beta)  | [ideas.md](ideas.md#checkers)                    |
+| Battleship-style game | Idea        | Mini App          | Not scheduled  | Easy, Normal, Hard (probability) | [ideas.md](ideas.md#battleship-style-game)       |
+| Five in a row         | Idea        | Mini App          | Not scheduled  | To be decided                    | [ideas.md](ideas.md#five-in-a-row)               |
+| Mills                 | Idea        | Mini App          | Not scheduled  | Minimax                          | [ideas.md](ideas.md#mills)                       |
+| Hex                   | Idea        | Mini App          | Not scheduled  | To be decided (MCTS for Hard)    | [ideas.md](ideas.md#hex)                         |
+| Chess                 | Backlog     | Mini App          | Not scheduled  | To be decided                    | [ideas.md](ideas.md#chess)                       |
 
 Status meanings: **Implemented** = playable end to end; **Planned** = has a roadmap phase;
 **Idea** = worth keeping, no decision yet; **Backlog** = accepted but unscheduled.
@@ -41,7 +47,7 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
   [ADR 0010](../adr/0010-message-renders-and-expiry.md), because of Telegram's rate limits
   ([ADR 0008](../adr/0008-telegram-rate-limits.md)).
 - **Naming.** Use generic or original names. Avoid trademarks: "Connect Four", "Quoridor",
-  "Barricade".
+  "Barricade", "Battleship".
 
 ## Choosing the delivery for a new game
 

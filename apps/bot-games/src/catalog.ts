@@ -6,6 +6,7 @@ import { fourInARowGame } from './four-in-a-row/game';
 import { chatView, type ChatGame } from './games/invitations';
 import type { GameViews } from './games/render';
 import type { Game } from './games/store';
+import { rockPaperScissorsGame } from './rock-paper-scissors/game';
 import { ticTacToeGame } from './tic-tac-toe/game';
 import { wallRaceGame } from './wall-race/game';
 import { wallsGame } from './walls/game';
@@ -15,6 +16,7 @@ export const CHAT_GAMES: readonly ChatGame<TurnState>[] = [
   fourInARowGame,
   wallsGame,
   wallRaceGame,
+  rockPaperScissorsGame,
 ];
 
 /** Games played in the Mini App: each gets its routes at /api/games/<type>. */

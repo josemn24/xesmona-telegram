@@ -1,7 +1,6 @@
 # Planned games and ideas
 
-Games not built yet. **Walls** and the **dice game** have a roadmap phase; the rest are
-proposals. Nothing here is a final rule set: it records intent so decisions aren't lost. When a
+Games not built yet. The **dice game** has a roadmap phase; the rest are proposals. Nothing here is a final rule set: it records intent so decisions aren't lost. When a
 game is started, move it to its own page and mark it in the [catalogue](README.md).
 
 ## Walls
@@ -21,12 +20,92 @@ next to a wall, previewing a wall, the bot) are answered there.
 ## Dots and boxes
 
 - **Status:** idea
-- **Where:** chat (small grids fit an inline keyboard) or Mini App (nicer for larger grids)
+- **Where:** chat for small boards, Mini App for larger ones. A 3×3-box board is a 7×7 grid of
+  dots, lines and boxes, which fits an inline keyboard (at most 8 buttons per row). A 4×4-box
+  board needs 9×9, so 4×4 and up (e.g. 5×5) go to the Mini App.
+- **Why it's worth it:** real strategy (chain control, not giving away the third side of a
+  box), so the three bot levels are meaningful. Generic name, no trademark issue.
 - A player who completes a box moves again, so turns are not strictly alternating. The engine
   contract assumes `turn` changes after each move, so this is a useful stress test for
   `GameEngine`.
-- Bot: Normal = take any box that completes, avoid giving the third side; Hard = chain-counting
-  or search.
+- Bot: Easy = random lines; Normal = take any box that completes, avoid giving the third side;
+  Hard = chain-counting or search.
+
+## Rock, paper, scissors
+
+Moved to its own page: [rock-paper-scissors.md](rock-paper-scissors.md). The odds and evens
+variant, the same simultaneous-choice mechanic with 0–5 fingers and the parity of the sum,
+stays an idea: it fits better as a mode of that game, or as a way to decide who starts other
+duels, than as a game of its own.
+
+## Checkers
+
+- **Status:** idea. The strongest candidate among the grid games below.
+- **Where:** Mini App. The 8×8 board fits an inline keyboard (64 buttons), but a move takes
+  two taps (piece, then target): in chat that means extra message edits, and in a group the
+  opponent would see the selection.
+- **Why it's worth it:** very well known, especially in Spain, and a real bot is cheap.
+- **Rules to decide first:** Spanish and international draughts differ: whether a capture is
+  mandatory, whether the capture that takes the most pieces is mandatory, and whether kings
+  move several squares (flying kings). Spanish rules fit the expected audience.
+- **Engine:** a multi-capture is one move, so the move encoding becomes a sequence of squares.
+  Mandatory capture filters `legalMoves`, and it needs draw rules.
+- **Bot:** minimax with alpha-beta pruning gives three real levels with little effort.
+- **Cost:** medium.
+
+## Battleship-style game
+
+- **Status:** idea. The most popular of these, and the most expensive.
+- **Where:** Mini App.
+- **Name:** "Battleship" is a Hasbro trademark. "Hundir la flota" is the generic Spanish name;
+  use it or an original one.
+- **Hidden information:** today clients get the whole game state through Realtime, which would
+  show the opponent's fleet. It needs per-seat views: the server sends each seat only what it
+  may see. This is an architecture change, not only an engine change.
+- **Simultaneous setup:** both players place their fleet at the same time, the same mechanic
+  as [Rock, paper, scissors](rock-paper-scissors.md), already built
+  ([ADR 0014](../adr/0014-simultaneous-hidden-moves.md)). Per-seat views are the step left.
+- **Bot:** Easy = random shots; Normal = hunt and target (after a hit, shoot around it);
+  Hard = shoot where a ship is most likely (probability density).
+- **Cost:** high.
+
+## Five in a row
+
+- **Status:** idea
+- **Where:** Mini App. 15×15 is tight on a phone; 13×13 is more comfortable.
+- **Rules:** five stones in a row on a grid (the game is known as gomoku). Minimal rules and a
+  trivial engine; much of Four in a row's board can be reused.
+- **Drawbacks:** another "N in a row" game after Tic-tac-toe and Four in a row. In free-style
+  rules the first player has a large advantage: accept it or add a balancing rule.
+- **Bot:** a decent bot is easy (threat detection); a strong one is hard, since there are many
+  candidate moves.
+- **Cost:** low.
+
+## Mills
+
+- **Status:** idea
+- **Where:** Mini App. Its 24 points fit a 7×7 grid, so it could fit chat, but a move takes
+  several taps (from, to, and maybe the piece to remove).
+- **Rules:** nine men's morris, "molinos" in Spanish. Three phases: place, move, and fly when
+  a player has three pieces left.
+- **Engine:** compound moves: closing a mill removes an opponent's piece in the same turn. It's
+  close to the extra turn in Dots and boxes, but inside a single move.
+- **Bot:** minimax works well. The game is solved: perfect play draws.
+- **Drawbacks:** better known by older players, so less pull in groups, and it adds little
+  that Checkers doesn't.
+- **Cost:** medium.
+
+## Hex
+
+- **Status:** idea. Elegant, but the least appealing to the expected audience.
+- **Where:** Mini App, with a hexagonal grid.
+- **Rules:** connect your two sides of an 11×11 rhombus. There are no draws and the strategy is
+  deep. It needs the swap rule (after the first move, the second player may take it over),
+  which is one more move type in the engine.
+- **Drawbacks:** few people know it; a group would need it explained.
+- **Bot:** Easy and Normal are simple; a good Hard needs Monte Carlo tree search (MCTS).
+- **Detail:** checking a win is a path search, as in Walls (`paths.ts`).
+- **Cost:** medium.
 
 ## Chess
 
@@ -42,10 +121,7 @@ next to a wall, previewing a wall, the bot) are answered there.
 
 Add one line each; promote to a section when someone commits to it.
 
-- Checkers / draughts: small rules, a good second use of a grid.
 - Reversi: grid game with large board changes per move; stresses move size and animation.
-- Battleship-style game: hidden information per player. Needs per-seat state views, which the
-  current engine contract doesn't have.
 - Hangman or word games: single secret, may suit chat.
 
 ## Single-player puzzles
@@ -60,10 +136,15 @@ Add one line each; promote to a section when someone commits to it.
 
 ## What new games teach the engine
 
-| Game           | Stresses in `GameEngine`                         |
-| -------------- | ------------------------------------------------ |
-| Walls          | Several move types, resources, path validation   |
-| Dice game      | Randomness stored with the move                  |
-| Dots and boxes | Extra turn after a scoring move                  |
-| Battleship     | Hidden state, per-seat views                     |
-| Chess          | Large state, rich move encoding, many draw rules |
+| Game                  | Stresses in `GameEngine`                         |
+| --------------------- | ------------------------------------------------ |
+| Walls                 | Several move types, resources, path validation   |
+| Dice game             | Randomness stored with the move                  |
+| Dots and boxes        | Extra turn after a scoring move                  |
+| Rock, paper, scissors | Simultaneous, hidden moves                       |
+| Checkers              | Multi-capture moves, mandatory capture           |
+| Battleship            | Hidden state, per-seat views                     |
+| Five in a row         | Large board (search cost for the bot)            |
+| Mills                 | Phases, compound moves                           |
+| Hex                   | Hexagonal grid, swap rule                        |
+| Chess                 | Large state, rich move encoding, many draw rules |

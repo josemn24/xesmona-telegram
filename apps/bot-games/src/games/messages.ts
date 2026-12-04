@@ -11,10 +11,12 @@ import { attachMessage, enqueueRender, type Game } from './store';
  * skip the render that follows: the message would keep the old buttons and every tap on them
  * would be stale.
  */
-export async function answerAfterCommit(ctx: Context): Promise<void> {
-  await ctx.answerCallbackQuery().catch((error: unknown) => {
-    console.warn('[games] could not answer callback', error);
-  });
+export async function answerAfterCommit(ctx: Context, text?: string): Promise<void> {
+  await ctx
+    .answerCallbackQuery(text === undefined ? undefined : { text })
+    .catch((error: unknown) => {
+      console.warn('[games] could not answer callback', error);
+    });
 }
 
 /**
