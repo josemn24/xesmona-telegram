@@ -21,12 +21,38 @@ next to a wall, previewing a wall, the bot) are answered there.
 ## Dots and boxes
 
 - **Status:** idea
-- **Where:** chat (small grids fit an inline keyboard) or Mini App (nicer for larger grids)
+- **Where:** chat for small boards, Mini App for larger ones. A 3×3-box board is a 7×7 grid of
+  dots, lines and boxes, which fits an inline keyboard (at most 8 buttons per row). A 4×4-box
+  board needs 9×9, so 4×4 and up (e.g. 5×5) go to the Mini App.
+- **Why it's worth it:** real strategy (chain control, not giving away the third side of a
+  box), so the three bot levels are meaningful. Generic name, no trademark issue.
 - A player who completes a box moves again, so turns are not strictly alternating. The engine
   contract assumes `turn` changes after each move, so this is a useful stress test for
   `GameEngine`.
-- Bot: Normal = take any box that completes, avoid giving the third side; Hard = chain-counting
-  or search.
+- Bot: Easy = random lines; Normal = take any box that completes, avoid giving the third side;
+  Hard = chain-counting or search.
+
+## Rock, paper, scissors
+
+- **Status:** idea
+- **Where:** chat (three buttons)
+- **Why it's worth it:** very cheap and social: a quick best of 3 or 5 in a group. As a game
+  it's thin (random play is optimal), so its value is the social use and what it teaches the
+  engine.
+- **Simultaneous, hidden moves:** both players choose at the same time and neither may see
+  the other's choice before choosing. No current game has this. In chat it's simple: the choice
+  travels in `callback_data`, which the opponent doesn't see. The server stores it, and the
+  message only shows "✅ <player> has chosen" until both have chosen, then reveals both. The
+  engine contract assumes alternating turns and a public state, so this needs either a
+  "both seats to move" turn or a per-seat hidden choice. It's a small first step towards the
+  hidden state that Battleship needs.
+- **Bot:** Easy = uniform random. Hard = exploit human patterns (frequency or a Markov model
+  over the player's last moves), since people don't play randomly. The bot must choose without
+  seeing the human's choice for that round; the server enforces it.
+- **Variant, odds and evens:** the same simultaneous-choice mechanic. One player is odd, the
+  other even, both show 0–5 fingers, and the parity of the sum decides. It's almost pure chance,
+  so it fits better as a mode of this game, or as a way to decide who starts other duels, than
+  as a game of its own.
 
 ## Chess
 
@@ -60,10 +86,11 @@ Add one line each; promote to a section when someone commits to it.
 
 ## What new games teach the engine
 
-| Game           | Stresses in `GameEngine`                         |
-| -------------- | ------------------------------------------------ |
-| Walls          | Several move types, resources, path validation   |
-| Dice game      | Randomness stored with the move                  |
-| Dots and boxes | Extra turn after a scoring move                  |
-| Battleship     | Hidden state, per-seat views                     |
-| Chess          | Large state, rich move encoding, many draw rules |
+| Game                  | Stresses in `GameEngine`                         |
+| --------------------- | ------------------------------------------------ |
+| Walls                 | Several move types, resources, path validation   |
+| Dice game             | Randomness stored with the move                  |
+| Dots and boxes        | Extra turn after a scoring move                  |
+| Rock, paper, scissors | Simultaneous, hidden moves                       |
+| Battleship            | Hidden state, per-seat views                     |
+| Chess                 | Large state, rich move encoding, many draw rules |
