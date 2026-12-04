@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { initialState } from '@xesmona/games/tic-tac-toe';
+import { initialState, ticTacToe, type State } from '@xesmona/games/tic-tac-toe';
 import {
   BOT_PLAYER_NAME,
   createGame,
@@ -12,8 +12,9 @@ import {
   joinGame,
   saveGame,
   upsertUser,
+  type CreateGameInput,
   type Game,
-} from './store';
+} from '../games/store';
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -32,9 +33,10 @@ describe.skipIf(!url || !key)('tic-tac-toe store (local database)', () => {
   });
   const created: string[] = [];
 
-  async function newGame(input: Partial<Parameters<typeof createGame>[1]> = {}): Promise<Game> {
-    const game = await createGame(db, {
+  async function newGame(input: Partial<CreateGameInput<State>> = {}): Promise<Game<State>> {
+    const game = await createGame<State>(db, {
       botId: 'games',
+      gameType: ticTacToe.type,
       createdBy: ADA.id,
       status: 'waiting',
       state: initialState(0),
@@ -71,8 +73,8 @@ describe.skipIf(!url || !key)('tic-tac-toe store (local database)', () => {
         status: 'playing',
         round: 0,
         moves: [
-          { seat: 0, cell },
-          { seat: 1, cell: 8 },
+          { seat: 0, move: ticTacToe.encodeMove(cell) },
+          { seat: 1, move: ticTacToe.encodeMove(8) },
         ],
       });
     const results = await Promise.all([save(0), save(1)]);
@@ -97,7 +99,7 @@ describe.skipIf(!url || !key)('tic-tac-toe store (local database)', () => {
       joinGame(db, game, CY, initialState(0)),
     ]);
     expect(results.filter(Boolean)).toHaveLength(1);
-    const joined = await findGame(db, game.id);
+    const joined = await findGame<State>(db, ticTacToe.type, game.id);
     expect(joined?.status).toBe('playing');
     expect(joined?.players).toHaveLength(2);
   });
