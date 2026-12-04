@@ -1,9 +1,10 @@
 // User-facing texts (English for now; i18n will use Telegram's language_code).
 import { BOT_LEVEL_NAMES, startingSeat, type Seat } from '@xesmona/games';
 import type { State } from '@xesmona/games/four-in-a-row';
+import { miniAppGameKeyboard } from '../games/invitations';
 import type { GameView } from '../games/render';
 import type { Game } from '../games/store';
-import { gameKeyboard } from './keyboard';
+import { PREFIX } from './keyboard';
 
 /** The seat that starts the round plays red. */
 export const discOf = (seat: Seat, starting: Seat) => (seat === starting ? '🔴' : '🟡');
@@ -35,5 +36,5 @@ export function gameText(game: Game<State>): string {
 
 /** The message of a started game: players, then the result, and the Mini App link. */
 export function gameView(game: Game<State>, miniAppUrl: string): GameView {
-  return { text: gameText(game), keyboard: gameKeyboard(game, miniAppUrl) };
+  return { text: gameText(game), keyboard: miniAppGameKeyboard(PREFIX, game, miniAppUrl) };
 }
