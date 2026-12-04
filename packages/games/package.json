@@ -8,6 +8,7 @@
     "./tic-tac-toe": "./src/tic-tac-toe/index.ts",
     "./four-in-a-row": "./src/four-in-a-row/index.ts",
     "./walls": "./src/walls/index.ts",
+    "./rock-paper-scissors": "./src/rock-paper-scissors/index.ts",
     "./api": "./src/api.ts"
   },
   "scripts": {
