@@ -34,15 +34,20 @@ moves in `game_moves`), the render queue and expiry (ADR 0010), the Realtime tri
 
 - **Refactor first, with no behaviour change, and prove it.** Each refactor PR keeps the
   existing tests' assertions as they are. Four in a row and tic-tac-toe are played again in
-  Telegram after the refactor is deployed and before Walls is wired in.
+  Telegram (test bot) after the refactor and before Walls is wired in.
 - **Extract from the two cases that exist.** Tic-tac-toe and Four in a row already share the
   invitation lifecycle and the turn logic: that's two real cases (principle 4), so they're
   extracted now. Walls is the first game written against the shared code, not the reason for it.
 - **Nothing new in `packages/`.** Shared bot code stays in `apps/bot-games/src/games/`, shared
   Mini App code in `apps/miniapp-games/src/games/`. The module SDK is still Phase 5.
-- **Small PRs, deployed one at a time.** Walls only becomes visible to users (the `/walls`
-  command and the inline entry) in the last PR of Phase 4a, so nothing half-built is reachable
-  and no feature flag is needed.
+- **Small PRs into one integration branch, `feature/walls`.** Each step (B, C1, C2…) is its
+  own branch and PR into `feature/walls`, which is merged to `main` once, when Phase 4a is done.
+  Railway deploys on push to `main` ([deploy.md](../deploy.md)), so production keeps today's
+  code until then. Checks in Telegram during the phase run against the **test bot** through a
+  tunnel (as for the drag spike), with a local database. `main` is merged into
+  `feature/walls` whenever it moves, so the final merge stays small.
+- **Nothing half-built is reachable.** Walls only becomes visible to users (the `/walls`
+  command and the inline entry) in the last PR of Phase 4a, so no feature flag is needed.
 
 ## Phases
 
@@ -51,11 +56,11 @@ A  Baseline and drag spike
 B  Engine contract and shared helpers   (packages/games)
 C  Bot: shared game core                (apps/bot-games)       needs B
 D  Mini App: shared game shell          (apps/miniapp-games)   needs B; C for the lookup route
-   → deploy, replay tic-tac-toe and Four in a row in Telegram
+   → replay tic-tac-toe and Four in a row in Telegram (test bot)
 E  Walls engine                         (packages/games)       needs B only: can run alongside C and D
 F  Walls backend and database           (supabase, bot-games)  needs C, E
 G  Walls Mini App and release           (miniapp-games)        needs D, F
-   → Phase 4a done: 2-player Walls in production
+   → merge feature/walls to main and deploy; Phase 4a done: 2-player Walls in production
 H  Walls vs bot                         (packages/games)       needs G
    → Phase 4b done
 ```
@@ -157,8 +162,10 @@ outcome)` with tests.
   format doesn't change.
 - `four-in-a-row/` keeps only `Board.tsx` and a thin `FourInARowScreen.tsx`.
 
-**Then:** deploy B–D and replay tic-tac-toe and Four in a row in Telegram (two players inline
-and in a group, vs bot, rematch, reconnect). This is the gate before any Walls code is wired in.
+**Then:** with B–D merged into `feature/walls`, replay tic-tac-toe and Four in a row in
+Telegram with the test bot (two players inline and in a group, vs bot, rematch, reconnect).
+This is the gate before any Walls code is wired in. Production replays them again after the
+final merge.
 
 ### E. Walls engine
 
@@ -207,9 +214,12 @@ spike in A.
   not, from `canPlaceWall`), haptics, drop or cancel.
 - `WallsScreen.tsx`: `GameShell` with walls-left bars in the player headers.
 - Register the screen for `'walls'` in `App.tsx`.
-- **Release PR:** add Walls to the bot's game list (command, inline entry, `/start` text).
-  Update BotFather's command list (`/setcommands`) with `/walls`.
-- **Check in Telegram** with two accounts: inline in a private chat and in a group, `/walls` in
+- **Release PR** (into `feature/walls`): add Walls to the bot's game list (command, inline
+  entry, `/start` text).
+- **Check in Telegram with the test bot**, then **merge `feature/walls` to `main`** (the
+  `game_type` migration from F reaches production with it), update BotFather's command list
+  (`/setcommands`) with `/walls`, and check again in production. The checklist, with two
+  accounts: inline in a private chat and in a group, `/walls` in
   a group, a full game to a win, an illegal wall attempt, a jump, rematch, reconnect after
   backgrounding, on iOS, Android and macOS.
 
