@@ -3,9 +3,10 @@
 import type { TurnState } from '@xesmona/games';
 import type { InlineKeyboard } from 'grammy';
 import { describe, expect, it } from 'vitest';
-import { CHAT_GAMES } from '../catalog';
+import { ALL_GAMES, CHAT_GAMES, MINIAPP_GAMES } from '../catalog';
 import { fourInARowGame } from '../four-in-a-row/game';
 import { ticTacToeGame } from '../tic-tac-toe/game';
+import { wallsGame } from '../walls/game';
 import { CALLBACK_DATA_MAX_BYTES } from './callback';
 import { gameOf, ticTacToeWithoutBot } from './fixtures';
 import {
@@ -65,7 +66,7 @@ describe('callback data', () => {
     ).toEqual([`c4r:${HEX}:9`, `${MINIAPP_URL}?startapp=${HEX}`]);
   });
 
-  it.each(CHAT_GAMES.map((game) => [game.engine.type, game] as const))(
+  it.each(ALL_GAMES.map((game) => [game.engine.type, game] as const))(
     '%s stays within 64 bytes at the largest version and user id',
     (_type, game) => {
       const version = 2_147_483_647;
@@ -180,6 +181,41 @@ describe('a game without a bot', () => {
     expect(invitationText(noBot, 'Ada')).toBe("Ada wants to play tic-tac-toe. Who's in?");
     expect(ownGameText(noBot)).toBe('You created this game: wait for someone to join.');
     expect(startLine(noBot)).toBe('/play: tic-tac-toe here');
+  });
+});
+
+describe('Walls, before its release', () => {
+  const BEN = { seat: 1, kind: 'human', telegramUserId: 2, displayName: 'Ben' } as const;
+  const view = chatView<TurnState>(wallsGame, MINIAPP_URL) ?? fail();
+  const walls = (fields: Partial<Game<TurnState>>) =>
+    gameFor(wallsGame, { players: [ADA, BEN], round: 0, ...fields });
+
+  it('is served by the Mini App API but not offered in chats', () => {
+    expect(MINIAPP_GAMES.map((engine) => engine.type)).toContain('walls');
+    expect(CHAT_GAMES).not.toContain(wallsGame);
+  });
+
+  it('has no bot, so its invitation only offers "Join"', () => {
+    const invitation = gameFor(wallsGame, { status: 'waiting', version: 7 });
+    expect(buttons(invitationKeyboard(wallsGame, invitation))).toEqual([`wlj:${HEX}:7`]);
+    expect(buttons(inlineInvitationKeyboard(wallsGame, 42))).toEqual(['wli:j:42']);
+  });
+
+  it('shows the players and a link to the Mini App while playing', () => {
+    const playing = view(walls({ status: 'playing' }));
+    expect(playing.text).toBe('Walls\n⚪ Ada vs ⚫ Ben\n\nThe game is on: open it to play.');
+    expect(buttons(playing.keyboard)).toEqual([`${MINIAPP_URL}?startapp=${HEX}`]);
+  });
+
+  it('shows the winner, a rematch and the board once over', () => {
+    const over = view(
+      walls({ status: 'finished', result: 'win', winnerSeat: 1, round: 1, version: 9 }),
+    );
+    expect(over.text).toBe('Walls\n⚫ Ben vs ⚪ Ada · round 2\n\n🏁 Ben wins!');
+    expect(buttons(over.keyboard)).toEqual([`wlr:${HEX}:9`, `${MINIAPP_URL}?startapp=${HEX}`]);
+    expect(view(walls({ status: 'expired' })).text).toBe(
+      'Walls\n⚪ Ada vs ⚫ Ben\n\nThis game expired: nobody played for a week.',
+    );
   });
 });
 

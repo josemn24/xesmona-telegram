@@ -129,6 +129,25 @@ export function inlineLevelKeyboard(game: Buttons, creatorId: number): InlineKey
 export const rematchData = (prefix: string, game: Game<unknown>) =>
   callbackData(`${prefix}r`, gameIdToHex(game.id), game.version);
 
+/** Direct link that opens a game in the Mini App (`startapp` = game id, ADR 0007). */
+export const miniAppGameLink = (miniAppUrl: string, gameId: string) =>
+  `${miniAppUrl}?startapp=${gameIdToHex(gameId)}`;
+
+/** A started Mini App game: open it in the Mini App; once finished or expired, also a rematch. */
+export function miniAppGameKeyboard(
+  prefix: string,
+  game: Game<unknown>,
+  miniAppUrl: string,
+): InlineKeyboard {
+  const keyboard = new InlineKeyboard();
+  const over = game.status === 'finished' || game.status === 'expired';
+  if (over) keyboard.text('🔁 Rematch', rematchData(prefix, game)).row();
+  return keyboard.url(
+    over ? '🎮 See the board' : '🎮 Open game',
+    miniAppGameLink(miniAppUrl, game.id),
+  );
+}
+
 // --- Messages ---------------------------------------------------------------------------
 
 /**

@@ -243,6 +243,19 @@ in walls.md, and asserted on every ply of the playouts); and the playouts are 30
   (`invalid_move`), a stale version (409), a win that queues exactly one render of the
   invitation.
 
+_Done (2026-12-04): migration `walls_game_type` (only the `game_type` check changes; the
+generated types don't). `apps/bot-games/src/walls/` has the prefix, texts and `wallsGame`.
+`src/catalog.ts` now has `CHAT_GAMES` (offered in chats) and `UNRELEASED_GAMES` (Walls), joined
+in `ALL_GAMES`, which feeds `MINIAPP_GAMES` and the render worker's views: the API serves
+`/api/games/walls/*` and the lookup finds Walls games, while `/walls`, the inline entry and the
+`/start` line wait for G, which moves Walls into `CHAT_GAMES`. Four in a row's started-game
+keyboard and Mini App link became `miniAppGameKeyboard` and `miniAppGameLink` in
+`games/invitations.ts`, shared with Walls. The result text has no move count ("🏁 Ana wins!"):
+the chat view can't count a round's moves. Tests: Walls API db tests (pawn, wall, illegal and
+malformed moves, stale version, outsider, a win that edits the message once, lookup), Walls
+texts and buttons, `wl*` callback data under 64 bytes, and a guard that Walls isn't in
+`CHAT_GAMES` yet._
+
 ### G. Walls Mini App and release
 
 `apps/miniapp-games/src/walls/`. Interaction as in [walls.md](../games/walls.md), adjusted by the

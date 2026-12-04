@@ -3,7 +3,7 @@
 - **Status:** planned, Phase 4 (2 players). 4 players in Phase 6.
 - **Where:** Mini App, opened from an invitation in the chat, like Four in a row.
 - **Engine:** `packages/games/src/walls/` (built in Phase 4 step E; no bot yet)
-- **Bot handlers (to build):** `apps/bot-games/src/walls/`
+- **Bot handlers:** `apps/bot-games/src/walls/` (built in Phase 4 step F; not offered in chats until G)
 - **Mini App (to build):** `apps/miniapp-games/src/walls/`
 - **Decisions:** [ADR 0005](../adr/0005-play-vs-bot.md),
   [ADR 0007](../adr/0007-opening-mini-apps-from-chats.md),
@@ -131,7 +131,7 @@ picks vs bot); the message is edited once when the game ends, with the result an
 button. Callback prefix `wl` (`wlj`, `wlb`, `wll`, `wli`, `wlr`), mirroring `c4*`. `/start`
 lists `/walls`.
 
-Result text: who won and in how many moves, e.g. "🏁 @ana wins Walls in 23 moves".
+Result text: who won, e.g. "🏁 Ana wins!" (no move count: the chat view has no per-round count, and Walls has no draws).
 
 ## In the Mini App
 
