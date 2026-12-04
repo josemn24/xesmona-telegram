@@ -13,7 +13,8 @@ export interface LogEntry {
 const COUNTERS = [
   'pointercancel',
   'lostpointercapture',
-  'scroll',
+  'dragScroll',
+  'pageScroll',
   'visibilitychange',
   'viewport',
   'moves',
@@ -24,6 +25,8 @@ type Counts = Record<Counter, number>;
 const zero = (): Counts =>
   Object.fromEntries(COUNTERS.map((name) => [name, 0])) as unknown as Counts;
 const MAX_ENTRIES = 20;
+/** Counters that are expected to go up. */
+const NEUTRAL = new Set<Counter>(['moves', 'pageScroll']);
 
 export function useSpikeLog() {
   const [entries, setEntries] = useState<LogEntry[]>([]);
@@ -31,6 +34,9 @@ export function useSpikeLog() {
   const nextId = useRef(0);
   // Times are relative to the first event after a clear.
   const start = useRef<number | null>(null);
+  // Set by the drag screen, so a scroll during a drag (bad) is told apart from scrolling the
+  // page to read the log (fine).
+  const dragging = useRef(false);
 
   const count = useCallback((counter: Counter) => {
     setCounts((current) => ({ ...current, [counter]: current[counter] + 1 }));
@@ -58,7 +64,12 @@ export function useSpikeLog() {
     let lastY = window.scrollY;
     const onScroll = () => {
       if (window.scrollY === lastY) return;
-      log(`window scroll ${lastY} → ${window.scrollY}`, { bad: true, counter: 'scroll' });
+      if (dragging.current)
+        log(`window scroll during drag ${lastY} → ${window.scrollY}`, {
+          bad: true,
+          counter: 'dragScroll',
+        });
+      else count('pageScroll');
       lastY = window.scrollY;
     };
     const onVisibility = () =>
@@ -72,7 +83,7 @@ export function useSpikeLog() {
       window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [log]);
+  }, [log, count]);
 
   const height = useSignal(viewport.height);
   const lastHeight = useRef<number | null>(null);
@@ -83,7 +94,11 @@ export function useSpikeLog() {
     log(`viewport height ${previous} → ${height}`, { counter: 'viewport' });
   }, [height, log]);
 
-  return { entries, counts, log, count, clear };
+  const setDragging = useCallback((value: boolean) => {
+    dragging.current = value;
+  }, []);
+
+  return { entries, counts, log, count, clear, setDragging };
 }
 
 function platform() {
@@ -110,12 +125,9 @@ export function EventLog({ entries, counts }: EventLogProps) {
         {platform()} · viewport {height}px · {expanded ? 'expanded' : 'compact'} ·{' '}
         {navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh|Windows|Linux)/)?.[0] ?? '?'}
       </p>
-      <p className="mt-1">
+      <p className="mt-1 flex flex-wrap gap-x-2">
         {COUNTERS.map((name) => (
-          <span
-            key={name}
-            className={`mr-2 ${counts[name] > 0 && name !== 'moves' ? 'text-red-500' : ''}`}
-          >
+          <span key={name} className={counts[name] > 0 && !NEUTRAL.has(name) ? 'text-red-500' : ''}>
             {name}={counts[name]}
           </span>
         ))}

@@ -56,7 +56,7 @@ const anchorName = (at: number | null) => {
 };
 
 export function DragSpike() {
-  const { entries, counts, log, count, clear } = useSpikeLog();
+  const { entries, counts, log, count, clear, setDragging } = useSpikeLog();
   const [walls, setWalls] = useState<Wall[]>([]);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [offset, setOffset] = useState<number>(40);
@@ -68,6 +68,7 @@ export function DragSpike() {
 
   const update = (next: Drag | null) => {
     dragRef.current = next;
+    setDragging(next !== null);
     setDrag(next);
   };
 
