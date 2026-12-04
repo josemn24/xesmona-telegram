@@ -15,6 +15,8 @@ interface GameShellProps<State extends TurnState> {
   channel: ChannelStatus;
   /** The colour of a seat's pieces, shown next to its name. */
   seatColor: (seat: Seat) => string;
+  /** Extra detail after a player's name (Walls: the walls left). */
+  seatDetail?: (seat: Seat) => ReactNode;
   /** The board. */
   children: ReactNode;
 }
@@ -26,6 +28,7 @@ export function GameShell<State extends TurnState>({
   notice,
   channel,
   seatColor,
+  seatDetail,
   children,
 }: GameShellProps<State>) {
   const starting = startingSeat(snapshot.mode ?? 'pvp', snapshot.round);
@@ -47,6 +50,7 @@ export function GameShell<State extends TurnState>({
               aria-hidden
             />
             <span className="truncate">{playerName(snapshot, seat)}</span>
+            {seatDetail?.(seat)}
           </span>
         ))}
       </header>
