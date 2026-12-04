@@ -1,6 +1,6 @@
 # ADR 0013: Wall Race as a board layout of the Walls engine
 
-- Status: proposed (2026-12-04)
+- Status: accepted (2026-12-04; proposed 2026-12-04)
 - Builds on: ADR 0012 (what Walls changes in the shared game code)
 
 ## Context

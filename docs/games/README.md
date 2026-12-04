@@ -10,7 +10,7 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 | Tic-tac-toe          | Implemented | Chat (inline kbd) | 1              | Easy, Normal, Hard (minimax)  | [tic-tac-toe.md](tic-tac-toe.md)     |
 | Four in a row        | Implemented | Mini App          | 2              | Easy, Normal, Hard (search)   | [four-in-a-row.md](four-in-a-row.md) |
 | Walls                | Implemented | Mini App          | 4 (2p), 6 (4p) | Easy, Normal, Hard (Phase 4c) | [walls.md](walls.md)                 |
-| Wall Race            | Planned     | Mini App          | 4b             | Easy, Normal, Hard (Phase 4c) | [wall-race.md](wall-race.md)         |
+| Wall Race            | Implemented | Mini App          | 4b             | Easy, Normal, Hard (Phase 4c) | [wall-race.md](wall-race.md)         |
 | Dice game (original) | Planned     | Mini App          | 6              | To be decided                 | [ideas.md](ideas.md#dice-game)       |
 | Dots and boxes       | Idea        | Chat or Mini App  | Not scheduled  | To be decided                 | [ideas.md](ideas.md#dots-and-boxes)  |
 | Chess                | Backlog     | Mini App          | Not scheduled  | To be decided                 | [ideas.md](ideas.md#chess)           |

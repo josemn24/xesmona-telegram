@@ -4,7 +4,7 @@ How to get from 2-player Walls in production to Wall Race in Telegram. The game 
 [games/wall-race.md](../games/wall-race.md); the engine decision in
 [ADR 0013](../adr/0013-walls-board-layouts.md).
 
-Status: proposed (2026-12-04). Built before the Walls bot, which becomes Phase 4c and covers both
+Status: released (2026-12-04), production checklist pending. Built before the Walls bot, which becomes Phase 4c and covers both
 games.
 
 ## Principles
@@ -117,6 +117,11 @@ Still to do: the release below._
   a full race to a win, an illegal wall, the two-row jump behind the leader, rematch (the other
   player starts), reconnect after backgrounding, on iOS, Android and macOS; and one Walls game,
   to confirm it's unchanged.
+
+_Released (2026-12-04): `feature/wall-race` merged to `main` (PR #5) and `supabase db push`
+applied `20261204151526_wall_race_game_type.sql` to production. This time the merge landed
+before the migration was pushed, against the order above. Still to do: BotFather
+`/setcommands` and the checklist in production._
 
 **Done when:** that checklist passes in production. Update the roadmap, the catalogue (Wall Race:
 implemented) and ADR 0013 (accepted).
