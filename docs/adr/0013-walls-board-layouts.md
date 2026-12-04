@@ -39,7 +39,7 @@ Option 2, with Wall Race as its own game type.
   `{ v }`.
 - **Refactor first, no behaviour change.** The layout lands with every Walls test unchanged and
   passing, including the seeded playouts, before any Wall Race code.
-- **Own game type, command and callback prefix:** `wall-race`, `/race`, `wr`. A new value in the
+- **Own game type, command and callback prefix:** `wall-race`, `/wallsrace`, `wr`. A new value in the
   `games.game_type` check, as every game so far.
 - **Mini App:** the Walls board, tray and drag take the layout and whether the view turns for
   seat 1 (Walls yes, Wall Race no). A Wall Race screen registers under `'wall-race'` in

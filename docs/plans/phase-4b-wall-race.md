@@ -91,7 +91,7 @@ playouts included.
 - `supabase/schemas/10_games.sql`: add `'wall-race'` to the `game_type` check; `pnpm db:diff
 wall_race_game_type`, review the SQL, `pnpm db:reset`, `pnpm db:types`.
 - `apps/bot-games/src/wall-race/`: `game.ts` (`ChatGame` with `wallRace`, name "Wall Race",
-  command `race`, prefix `wr`), `keyboard.ts`. Texts reuse Walls' `gameText` with the game's name
+  command `wallsrace`, prefix `wr`), `keyboard.ts`. Texts reuse Walls' `gameText` with the game's name
   and result line passed in, rather than a copy.
 - Add Wall Race to `CHAT_GAMES` directly: nothing on `feature/wall-race` reaches production
   before the merge, so the unreleased list Walls used in its step F isn't needed.
@@ -99,7 +99,7 @@ wall_race_game_type`, review the SQL, `pnpm db:reset`, `pnpm db:types`.
   outsider, a win that edits the message once, lookup), `wr*` callback data under 64 bytes.
 
 _Code done (2026-12-04), steps A–D and E's screen: the layout refactor (Walls' tests unchanged),
-the `WALL_RACE` engine, the layout-aware board, the `wall-race` game type, `/race` and the
+the `WALL_RACE` engine, the layout-aware board, the `wall-race` game type, `/wallsrace` and the
 `WallRaceScreen`. Checked in the local browser; see [wall-race.md](../games/wall-race.md#verified-and-pending).
 Still to do: the release below._
 
@@ -111,9 +111,9 @@ Still to do: the release below._
   entry, `/start` line).
 - **Check in Telegram with the test bot**, then release in this order: `supabase db push`
   (the `game_type` migration) **before** the merge, then merge `feature/wall-race` to `main`,
-  BotFather `/setcommands` with `/race`, and check again in production. Walls' first release
+  BotFather `/setcommands` with `/wallsrace`, and check again in production. Walls' first release
   failed because the migration went after the code.
-- **Checklist**, with two accounts: inline in a private chat and in a group, `/race` in a group,
+- **Checklist**, with two accounts: inline in a private chat and in a group, `/wallsrace` in a group,
   a full race to a win, an illegal wall, the two-row jump behind the leader, rematch (the other
   player starts), reconnect after backgrounding, on iOS, Android and macOS; and one Walls game,
   to confirm it's unchanged.

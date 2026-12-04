@@ -8,7 +8,7 @@ import { PREFIX } from './keyboard';
 export const wallRaceGame: ChatGame<State> = {
   engine: wallRace,
   name: 'Wall Race',
-  command: 'race',
+  command: 'wallsrace',
   prefix: PREFIX,
   play: {
     miniApp: true,

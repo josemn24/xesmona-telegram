@@ -6,7 +6,7 @@
 - **Engine:** `packages/games/src/walls/`, the Walls engine with a second board layout
   ([ADR 0013](../adr/0013-walls-board-layouts.md)), exported as `wallRace` with
   `type: 'wall-race'`.
-- **Bot handlers:** `apps/bot-games/src/wall-race/` (prefix `wr`, command `/race`).
+- **Bot handlers:** `apps/bot-games/src/wall-race/` (prefix `wr`, command `/wallsrace`).
 - **Mini App:** the Walls board and wall tray, drawn for a 9×11 board with no 180° turn.
 - **Plan:** [plans/phase-4b-wall-race.md](../plans/phase-4b-wall-race.md).
 
@@ -91,9 +91,11 @@ board.
 
 ## In the chat
 
-As Walls: `/race` in a group or the Wall Race entry in inline mode posts an invitation with a
-direct link to the Mini App, a second player joins, and the message is edited once when the game
-ends. Callback prefix `wr` (`wrj`, `wrb`, `wrl`, `wri`, `wrr`). `/start` lists `/race`.
+As Walls: `/wallsrace` in a group or the Wall Race entry in inline mode posts an invitation with
+a direct link to the Mini App, a second player joins, and the message is edited once when the
+game ends. Callback prefix `wr` (`wrj`, `wrb`, `wrl`, `wri`, `wrr`). `/start` lists
+`/wallsrace`. Not `/walls-race`: Telegram commands allow only `a`–`z`, `0`–`9` and `_`. Not
+`/race` either: `/wallsrace` sits next to `/walls` in the command list and names the game.
 
 Texts: header "Wall Race", pawns ⚪ and ⚫ as in Walls, result "🏁 Ana wins the race!".
 

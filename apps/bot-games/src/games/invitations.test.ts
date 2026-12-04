@@ -243,7 +243,7 @@ describe('Wall Race', () => {
   it('is offered in chats and served by the Mini App API', () => {
     expect(CHAT_GAMES).toContain(wallRaceGame);
     expect(MINIAPP_GAMES.map((engine) => engine.type)).toContain('wall-race');
-    expect(startLine(wallRaceGame)).toBe('/race: Wall Race in the Mini App');
+    expect(startLine(wallRaceGame)).toBe('/wallsrace: Wall Race in the Mini App');
     expect(invitationText(wallRaceGame, 'Ada')).toBe("Ada wants to play Wall Race. Who's in?");
   });
 
