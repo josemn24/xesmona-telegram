@@ -76,6 +76,9 @@ drag and drop inside Telegram's webview is the one technical unknown in Walls.
   - Is a 40 px ghost offset right for a thumb?
   - Results go to `docs/spikes/`, and `walls.md` is updated if the interaction changes. The
     spike code is not merged.
+  - _Done (2026-12-04): [spikes/walls-drag-results.md](../spikes/walls-drag-results.md). All
+    three answered yes on iOS, macOS and Telegram Desktop; the interaction stands. Android and
+    Windows not tested (no device)._
 
 **Done when:** the Phase 3 checklist is complete or its gaps are written down, and the spike
 answers are recorded.

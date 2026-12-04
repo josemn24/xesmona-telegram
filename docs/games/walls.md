@@ -171,6 +171,12 @@ Implementation notes:
   to the nearest groove point and clamp to anchors 0–7 on both axes.
 - The board is SVG like Four in a row's: squares, grooves, walls and pawns as elements, with
   Motion for the pawn move and the wall dropping into place.
+- The screen fits the viewport with no page scroll, so the board never slides under Telegram's
+  header (the expanded iOS viewport can be as short as ~740 px).
+- Confirmed on iOS, macOS and Telegram Desktop by the drag spike
+  ([spikes/walls-drag-results.md](../spikes/walls-drag-results.md)): pointer capture holds, a
+  drag doesn't scroll or close the Mini App, and 40 px is the right ghost offset. Android and
+  Windows not tested yet.
 
 ## Build order
 
