@@ -161,6 +161,14 @@ without changed assertions.
 **Tests:** the existing db tests are the safety net. Add a test that callback data built for each
 registered game stays under 64 bytes at the largest version, and a test for the lookup route.
 
+_C3 done (2026-12-04): `games/invitations.ts` (`ChatGame`, keyboards, `chatView`,
+`inlineResults`, `registerInvitations`) and `games/texts.ts`; each game keeps its started-game
+message in `<game>/game.ts`, and tic-tac-toe its move callback. `src/catalog.ts` lists the
+games (`CHAT_GAMES`) and `index.ts` is built from it. Three deliberate changes: a rematch tap
+on a running game checks the version first, then answers "The game is still on." in both
+games; stale taps on invitation buttons say "The game changed" (tic-tac-toe's move buttons keep
+"The board changed"); tic-tac-toe's inline result ids are `tt-challenge` and `tt-vs-bot`._
+
 ### D. Mini App: shared game shell
 
 `apps/miniapp-games` only. One or two PRs.
