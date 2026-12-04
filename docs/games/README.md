@@ -13,7 +13,7 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 | Wall Race             | Planned     | Mini App          | 4b             | Easy, Normal, Hard (Phase 4c)    | [wall-race.md](wall-race.md)               |
 | Dice game (original)  | Planned     | Mini App          | 6              | To be decided                    | [ideas.md](ideas.md#dice-game)             |
 | Dots and boxes        | Idea        | Chat or Mini App  | Not scheduled  | To be decided                    | [ideas.md](ideas.md#dots-and-boxes)        |
-| Rock, paper, scissors | Idea        | Chat (inline kbd) | Not scheduled  | Easy (random), Hard (patterns)   | [ideas.md](ideas.md#rock-paper-scissors)   |
+| Rock, paper, scissors | Idea        | Chat (inline kbd) | Not scheduled  | Single level (random)            | [ideas.md](ideas.md#rock-paper-scissors)   |
 | Checkers              | Idea        | Mini App          | Not scheduled  | Easy, Normal, Hard (alpha-beta)  | [ideas.md](ideas.md#checkers)              |
 | Battleship-style game | Idea        | Mini App          | Not scheduled  | Easy, Normal, Hard (probability) | [ideas.md](ideas.md#battleship-style-game) |
 | Five in a row         | Idea        | Mini App          | Not scheduled  | To be decided                    | [ideas.md](ideas.md#five-in-a-row)         |
