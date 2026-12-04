@@ -9,6 +9,18 @@
   --color-tg-button: var(--tg-theme-button-color, #3390ec);
   --color-tg-button-text: var(--tg-theme-button-text-color, #ffffff);
   --color-tg-secondary: var(--tg-theme-secondary-bg-color, #f4f4f5);
+  /* Surfaces on the page background, mixed from the text colour so they always show: some
+     themes (iOS dark) send the same black as bg and secondary bg. */
+  --color-tg-surface: color-mix(
+    in srgb,
+    var(--tg-theme-text-color, #000000) 7%,
+    var(--tg-theme-bg-color, #ffffff)
+  );
+  --color-tg-surface-strong: color-mix(
+    in srgb,
+    var(--tg-theme-text-color, #000000) 14%,
+    var(--tg-theme-bg-color, #ffffff)
+  );
 }
 
 html,

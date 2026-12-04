@@ -41,11 +41,12 @@ export function GameShell<State extends TurnState>({
           <span
             key={seat}
             className={`flex min-w-0 items-center gap-2 rounded-full px-3 py-1 ${
-              seat === turn && outcome === null ? 'bg-tg-secondary font-semibold' : ''
+              seat === turn && outcome === null ? 'bg-tg-surface font-semibold' : ''
             }`}
           >
             <span
-              className="size-3 shrink-0 rounded-full"
+              // The outline keeps a dot that matches the background visible.
+              className="ring-tg-hint/60 size-3 shrink-0 rounded-full ring-1"
               style={{ background: seatColor(seat) }}
               aria-hidden
             />
