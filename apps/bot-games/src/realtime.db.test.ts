@@ -156,4 +156,87 @@ describe.skipIf(!url || !key)('game realtime (local database)', () => {
     },
     60_000,
   );
+
+  // Runs after the test above, so Realtime is already delivering database broadcasts.
+  it.skipIf(!isLocal)(
+    "never broadcasts rock, paper, scissors, whose state hides a player's hand",
+    async () => {
+      const { data: rps, error } = await db.rpc('create_game', {
+        p_bot_id: 'games',
+        p_game_type: 'rock-paper-scissors',
+        p_created_by: ADA,
+        p_status: 'playing',
+        p_state: { hands: [null, null] },
+        p_mode: 'vs_bot',
+        p_bot_level: 'easy',
+        p_players: [
+          { seat: 0, kind: 'human', telegram_user_id: ADA, display_name: 'Ada' },
+          { seat: 1, kind: 'bot', display_name: 'Bot' },
+        ],
+      });
+      if (error) throw error;
+      if (!rps) throw new Error('no game');
+
+      const clients: SupabaseClient[] = [];
+      const received: Record<string, unknown[]> = { rps: [], control: [] };
+      try {
+        /** One client per channel, as the Mini App has (one game per client). */
+        async function join(topicId: string, name: string): Promise<string> {
+          const client = createClient(url ?? '', publishableKey, {
+            auth: { persistSession: false },
+          });
+          clients.push(client);
+          await client.realtime.setAuth(signJwt(ADA));
+          return new Promise((resolve) => {
+            client
+              .channel(`game:${topicId}`, { config: { private: true } })
+              .on('broadcast', { event: 'game' }, ({ payload }) => received[name]?.push(payload))
+              .subscribe((status) => {
+                if (status !== 'CLOSED') resolve(status);
+              });
+          });
+        }
+        expect(await join(rps.id, 'rps')).toBe('SUBSCRIBED');
+        expect(await join(gameId, 'control')).toBe('SUBSCRIBED');
+
+        // Save the hidden hand first, then a change to the control game: broadcasts go out in
+        // commit order, so once the control's arrives a rock, paper, scissors one would have too.
+        const hand = await db.rpc('save_game', {
+          p_game_id: rps.id,
+          p_expected_version: 0,
+          p_state: { hands: ['rock', null] },
+          p_status: 'playing',
+          p_round: 0,
+          p_moves: [{ seat: 0, move: { hand: 0 } }],
+        });
+        if (hand.error) throw hand.error;
+        const { data: control } = await db
+          .from('games')
+          .select('version')
+          .eq('id', gameId)
+          .single();
+        const version = control?.version ?? 0;
+        const save = await db.rpc('save_game', {
+          p_game_id: gameId,
+          p_expected_version: version,
+          p_state: { test: version + 1 },
+          p_status: 'playing',
+          p_round: 0,
+          p_moves: [{ seat: 0, move: { column: 3 } }],
+        });
+        if (save.error) throw save.error;
+
+        const giveUpAt = Date.now() + 10_000;
+        while (received.control?.length === 0 && Date.now() < giveUpAt) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        expect(received.control).toHaveLength(1);
+        expect(received.rps).toEqual([]);
+      } finally {
+        await Promise.all(clients.map((client) => client.removeAllChannels()));
+        await db.from('games').delete().eq('id', rps.id);
+      }
+    },
+    20_000,
+  );
 });
