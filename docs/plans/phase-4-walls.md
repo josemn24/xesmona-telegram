@@ -281,6 +281,16 @@ spike in A.
 **Done when:** that checklist passes in production. Phase 4a is done; update the roadmap, the
 catalogue (Walls: implemented, 2 players) and ADR 0012 (accepted).
 
+_Code done (2026-12-04), Telegram checks still to do: `apps/miniapp-games/src/walls/` has
+`geometry.ts` and `placement.ts` (pure, tested), `useWallDrag.ts` (the spike's pointer handling),
+`Board.tsx`, `WallTray.tsx` and `WallsScreen.tsx`, a chunk of its own (≈10 KB). `GameShell`
+gained an optional `seatDetail` for the walls left. Pawn colours are light for seat 0 and dark
+for seat 1, matching the chat's ⚪/⚫. The release commit moves Walls into `CHAT_GAMES` and drops
+`UNRELEASED_GAMES`. Checked in the local browser (mouse, mocked Telegram, signed dev sessions):
+pawn taps, a wall dragged and saved, a crossing wall refused with its notice, seat 1's turned
+board, and no page scroll at 375×812 and 375×640. Not yet checked: the test bot in Telegram on
+devices (the checklist above), the merge to `main`, BotFather `/setcommands`._
+
 ### H. Walls vs bot (Phase 4b)
 
 - `packages/games/src/walls/ai.ts`: Easy, Normal and Hard as in [walls.md](../games/walls.md);

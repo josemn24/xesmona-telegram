@@ -3,8 +3,8 @@
 - **Status:** planned, Phase 4 (2 players). 4 players in Phase 6.
 - **Where:** Mini App, opened from an invitation in the chat, like Four in a row.
 - **Engine:** `packages/games/src/walls/` (built in Phase 4 step E; no bot yet)
-- **Bot handlers:** `apps/bot-games/src/walls/` (built in Phase 4 step F; not offered in chats until G)
-- **Mini App (to build):** `apps/miniapp-games/src/walls/`
+- **Bot handlers:** `apps/bot-games/src/walls/` (built in Phase 4 step F; offered in chats from step G)
+- **Mini App:** `apps/miniapp-games/src/walls/` (built in Phase 4 step G; pawns light for seat 0, dark for seat 1)
 - **Decisions:** [ADR 0005](../adr/0005-play-vs-bot.md),
   [ADR 0007](../adr/0007-opening-mini-apps-from-chats.md),
   [ADR 0009](../adr/0009-mini-app-sessions-and-realtime.md),

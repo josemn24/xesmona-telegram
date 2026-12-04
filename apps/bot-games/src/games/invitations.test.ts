@@ -3,7 +3,7 @@
 import type { TurnState } from '@xesmona/games';
 import type { InlineKeyboard } from 'grammy';
 import { describe, expect, it } from 'vitest';
-import { ALL_GAMES, CHAT_GAMES, MINIAPP_GAMES } from '../catalog';
+import { CHAT_GAMES, MINIAPP_GAMES } from '../catalog';
 import { fourInARowGame } from '../four-in-a-row/game';
 import { ticTacToeGame } from '../tic-tac-toe/game';
 import { wallsGame } from '../walls/game';
@@ -66,7 +66,7 @@ describe('callback data', () => {
     ).toEqual([`c4r:${HEX}:9`, `${MINIAPP_URL}?startapp=${HEX}`]);
   });
 
-  it.each(ALL_GAMES.map((game) => [game.engine.type, game] as const))(
+  it.each(CHAT_GAMES.map((game) => [game.engine.type, game] as const))(
     '%s stays within 64 bytes at the largest version and user id',
     (_type, game) => {
       const version = 2_147_483_647;
@@ -157,7 +157,14 @@ describe('inline results', () => {
         title: 'Play Four in a row vs the bot',
         description: 'Easy, Normal or Hard',
       },
+      {
+        id: 'wl-challenge',
+        title: 'Challenge someone to Walls',
+        description: 'Played in the Mini App; anyone in this chat can join',
+      },
     ]);
+    // Walls has no bot yet, so no "vs the bot" result.
+    expect(results).toHaveLength(5);
   });
 
   it('leave out a Mini App game when there is no Mini App', () => {
@@ -184,15 +191,17 @@ describe('a game without a bot', () => {
   });
 });
 
-describe('Walls, before its release', () => {
+describe('Walls', () => {
   const BEN = { seat: 1, kind: 'human', telegramUserId: 2, displayName: 'Ben' } as const;
   const view = chatView<TurnState>(wallsGame, MINIAPP_URL) ?? fail();
   const walls = (fields: Partial<Game<TurnState>>) =>
     gameFor(wallsGame, { players: [ADA, BEN], round: 0, ...fields });
 
-  it('is served by the Mini App API but not offered in chats', () => {
+  it('is offered in chats and served by the Mini App API', () => {
+    expect(CHAT_GAMES).toContain(wallsGame);
     expect(MINIAPP_GAMES.map((engine) => engine.type)).toContain('walls');
-    expect(CHAT_GAMES).not.toContain(wallsGame);
+    expect(startLine(wallsGame)).toBe('/walls: Walls in the Mini App');
+    expect(invitationText(wallsGame, 'Ada')).toBe("Ada wants to play Walls. Who's in?");
   });
 
   it('has no bot, so its invitation only offers "Join"', () => {
