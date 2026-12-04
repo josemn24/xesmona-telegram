@@ -10,7 +10,7 @@ export { chooseMove } from './ai';
 const moveSchema = z.object({ cell: z.number().int().min(0).max(8) });
 
 /** Tic-tac-toe as a GameEngine. A move is the cell index (0–8), stored as `{ cell }`. */
-export const ticTacToe: GameEngine<State, number, MoveError> = {
+export const ticTacToe = {
   type: 'tic-tac-toe',
   initialState,
   parseMove: (input) => moveSchema.safeParse(input).data?.cell,
@@ -19,4 +19,4 @@ export const ticTacToe: GameEngine<State, number, MoveError> = {
   outcome,
   legalMoves,
   chooseMove,
-};
+} satisfies GameEngine<State, number, MoveError>;

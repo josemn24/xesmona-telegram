@@ -1,10 +1,8 @@
-import { startingSeat, type Seat } from '@xesmona/games';
+import { BOT_LEVEL_NAMES, startingSeat, type Seat } from '@xesmona/games';
 import { fourInARow } from '@xesmona/games/four-in-a-row';
 import { hapticFeedback, miniApp } from '@tma.js/sdk-react';
 import { Board, DISC_COLORS } from './Board';
 import { useGame } from './useGame';
-
-const LEVEL_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' } as const;
 
 function tap() {
   if (hapticFeedback.impactOccurred.isAvailable()) hapticFeedback.impactOccurred('light');
@@ -30,7 +28,7 @@ export function GameScreen({ gameId }: { gameId: string }) {
     const p = player(seat);
     if (!p) return '…';
     if (p.kind === 'bot') {
-      return `Bot${snapshot.botLevel ? ` (${LEVEL_NAMES[snapshot.botLevel]})` : ''}`;
+      return `Bot${snapshot.botLevel ? ` (${BOT_LEVEL_NAMES[snapshot.botLevel]})` : ''}`;
     }
     return seat === snapshot.you ? `${p.displayName} (you)` : p.displayName;
   };

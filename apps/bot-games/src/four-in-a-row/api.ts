@@ -3,7 +3,12 @@
 // (ADR 0005). The Realtime broadcast comes from the database (supabase/schemas/30_realtime.sql).
 import type { Db } from '@xesmona/contracts';
 import { other, type Seat } from '@xesmona/games';
-import type { ApiErrorCode, GameSnapshot, MoveRequest } from '@xesmona/games/api';
+import {
+  isGameId,
+  type ApiErrorCode,
+  type GameSnapshot,
+  type MoveRequest,
+} from '@xesmona/games/api';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import type { Api } from 'grammy';
 import { Hono } from 'hono';
@@ -11,8 +16,6 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AuthEnv } from '../api/auth';
 import { findGame, humanSeat, saveGame, type Game, type SavedMove } from '../games/store';
 import { renderGameMessage } from './handlers';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function toSnapshot(game: Game<State>, userId: number): GameSnapshot<State> {
   return {
@@ -83,7 +86,7 @@ export async function playMove(
 export function fourInARowApi(db: Db, api: Api, miniAppUrl: string | undefined) {
   const app = new Hono<AuthEnv>();
   const load = (id: string) =>
-    UUID.test(id) ? findGame<State>(db, fourInARow.type, id) : undefined;
+    isGameId(id) ? findGame<State>(db, fourInARow.type, id) : undefined;
 
   app.get('/:id', async (c) => {
     const game = await load(c.req.param('id'));

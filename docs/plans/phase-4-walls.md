@@ -102,6 +102,11 @@ answers are recorded.
 
 **Tests:** existing engine tests unchanged; small tests for the hex helpers.
 
+_Done (2026-12-04): `chooseMove` is optional and the engines use `satisfies GameEngine`, so their
+own `chooseMove` stays required. `BOT_LEVEL_NAMES`, `gameIdToHex`, `gameIdFromHex`, `isGameId`
+and `isGameIdHex` are shared. `GameLookup` is an alias of `GameSnapshot<unknown>`, which already
+carries `gameType`._
+
 ### C. Bot: shared game core
 
 `apps/bot-games` only, no database changes. Three PRs in this order, each keeping

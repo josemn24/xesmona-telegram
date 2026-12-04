@@ -20,9 +20,10 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
 ## What every game shares
 
 - **Engine contract** (`GameEngine` in [packages/games/src/engine.ts](../../packages/games/src/engine.ts)):
-  `initialState`, `parseMove`, `encodeMove`, `applyMove`, `outcome`, `legalMoves` and
-  `chooseMove`. Engines are pure: no React, grammY or Supabase. The contract is v1 and is
-  settled with Walls (principle 4 in the overview).
+  `initialState`, `parseMove`, `encodeMove`, `applyMove`, `outcome`, `legalMoves` and an
+  optional `chooseMove`: an engine without it has no bot. Engines are pure: no React, grammY or
+  Supabase. The contract is v2 and is settled for 2-player games
+  ([ADR 0012](../adr/0012-second-mini-app-game.md)).
 - **Two seats.** Seat 0 and seat 1. Two players take turns starting each round; vs bot the human
   always starts ([ADR 0005](../adr/0005-play-vs-bot.md)).
 - **Server authority.** Every move is validated, versioned and saved in a transaction. A stale

@@ -1,5 +1,5 @@
-// Shapes of the games API between the server and the Mini Apps (ADR 0009). Types only, so the
-// Mini Apps don't depend on the server's packages.
+// Shapes of the games API between the server and the Mini Apps (ADR 0009). Types and tiny pure
+// helpers with no dependencies, so the Mini Apps don't depend on the server's packages.
 import type { BotLevel, Mode, Seat } from './engine';
 
 export interface SessionResponse {
@@ -34,6 +34,9 @@ export interface GameSnapshot<State> {
   you: Seat | null;
 }
 
+/** `GET /api/games/lookup/:id`: any game type; the Mini App picks its screen by `gameType`. */
+export type GameLookup = GameSnapshot<unknown>;
+
 /** Payload of the Realtime `game` broadcast (supabase/schemas/30_realtime.sql). */
 export interface GameBroadcast<State> {
   version: number;
@@ -64,3 +67,18 @@ export type ApiErrorCode =
   | 'invalid_move'
   | 'not_your_turn'
   | 'realtime_unavailable';
+
+/** A game id as Postgres returns it: a lowercase UUID with dashes. */
+const GAME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** A game id in callback_data and `startapp`: 32 lowercase hex chars (ADR 0006, ADR 0007). */
+const GAME_ID_HEX = /^[0-9a-f]{32}$/;
+
+export const isGameId = (id: string) => GAME_ID.test(id);
+export const isGameIdHex = (hex: string) => GAME_ID_HEX.test(hex);
+
+/** Game ids travel as 32 hex chars (a UUID without dashes), also in `startapp` (ADR 0007). */
+export const gameIdToHex = (id: string) => id.replaceAll('-', '');
+
+export function gameIdFromHex(hex: string): string {
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}

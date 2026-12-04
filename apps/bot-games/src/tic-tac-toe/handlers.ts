@@ -3,6 +3,7 @@
 import type { Db } from '@xesmona/contracts';
 import type { Bot, CallbackQueryContext, Context } from 'grammy';
 import type { InlineQueryResult } from 'grammy/types';
+import { gameIdFromHex } from '@xesmona/games/api';
 import {
   applyMove,
   chooseMove,
@@ -16,7 +17,6 @@ import {
 } from '@xesmona/games/tic-tac-toe';
 import {
   LEVEL_BY_CODE,
-  fromHex,
   inlineInvitationKeyboard,
   inlineLevelKeyboard,
   invitationKeyboard,
@@ -125,7 +125,7 @@ export function registerTicTacToe(bot: Bot, db: Db, botId: string) {
 
   /** The game of an invitation button, with its message attached if it never was. */
   async function findInvitation(ctx: CallbackCtx) {
-    const game = await findGame(db, fromHex(match(ctx, 1)));
+    const game = await findGame(db, gameIdFromHex(match(ctx, 1)));
     return game && attachFromCallback(db, ctx, game);
   }
 
@@ -270,7 +270,7 @@ export function registerTicTacToe(bot: Bot, db: Db, botId: string) {
   // --- Playing -----------------------------------------------------------------
 
   onCallback(/^ttt:([0-9a-f]{32}):(\d):(\d+)$/, async (ctx) => {
-    const game = await findGame(db, fromHex(match(ctx, 1)));
+    const game = await findGame(db, gameIdFromHex(match(ctx, 1)));
     if (!game) return toast(ctx, MESSAGES.gone);
     const seat = humanSeat(game, ctx.from.id);
     // Alert (modal) for outsiders, toast for players (ADR 0006).
@@ -307,7 +307,7 @@ export function registerTicTacToe(bot: Bot, db: Db, botId: string) {
   });
 
   onCallback(/^ttr:([0-9a-f]{32}):(\d+)$/, async (ctx) => {
-    const game = await findGame(db, fromHex(match(ctx, 1)));
+    const game = await findGame(db, gameIdFromHex(match(ctx, 1)));
     if (!game) return toast(ctx, MESSAGES.gone);
     if (humanSeat(game, ctx.from.id) === undefined) return alert(ctx, MESSAGES.notPlayer);
     if (Number(match(ctx, 2)) !== game.version) return stale(ctx, game);

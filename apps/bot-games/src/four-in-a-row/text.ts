@@ -1,8 +1,7 @@
 // User-facing texts (English for now; i18n will use Telegram's language_code).
-import { startingSeat, type Seat } from '@xesmona/games';
+import { BOT_LEVEL_NAMES, startingSeat, type Seat } from '@xesmona/games';
 import type { State } from '@xesmona/games/four-in-a-row';
 import { InlineKeyboard } from 'grammy';
-import { LEVEL_NAMES } from '../games/callback';
 import type { GameView } from '../games/render';
 import type { Game } from '../games/store';
 import { gameKeyboard, invitationKeyboard } from './keyboard';
@@ -28,7 +27,8 @@ export function gameText(game: Game<State>): string {
   const label = (seat: Seat) => {
     const player = game.players.find((p) => p.seat === seat);
     const name = player?.displayName ?? '…';
-    const level = player?.kind === 'bot' && game.botLevel ? ` (${LEVEL_NAMES[game.botLevel]})` : '';
+    const level =
+      player?.kind === 'bot' && game.botLevel ? ` (${BOT_LEVEL_NAMES[game.botLevel]})` : '';
     return `${discOf(seat, starting)} ${name}${level}`;
   };
   const round = game.round > 0 ? ` · round ${game.round + 1}` : '';

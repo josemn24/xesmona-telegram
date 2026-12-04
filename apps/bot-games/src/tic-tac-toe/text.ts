@@ -1,7 +1,7 @@
 // User-facing texts (English for now; i18n will use Telegram's language_code).
+import { BOT_LEVEL_NAMES } from '@xesmona/games';
 import { markOf, outcome, startingSeat, type Seat } from '@xesmona/games/tic-tac-toe';
 import { InlineKeyboard } from 'grammy';
-import { LEVEL_NAMES } from '../games/callback';
 import type { GameView } from '../games/render';
 import { MARK_EMOJI, boardKeyboard, invitationKeyboard } from './keyboard';
 import type { Game } from './store';
@@ -20,7 +20,8 @@ export function boardText(game: Game): string {
   const label = (seat: Seat) => {
     const player = game.players.find((p) => p.seat === seat);
     const name = player?.displayName ?? '…';
-    const level = player?.kind === 'bot' && game.botLevel ? ` (${LEVEL_NAMES[game.botLevel]})` : '';
+    const level =
+      player?.kind === 'bot' && game.botLevel ? ` (${BOT_LEVEL_NAMES[game.botLevel]})` : '';
     return `${MARK_EMOJI[markOf(seat, starting)]} ${name}${level}`;
   };
   const round = game.round > 0 ? ` · round ${game.round + 1}` : '';

@@ -4,13 +4,13 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import type { Database, Db } from '@xesmona/contracts';
+import { gameIdFromHex, gameIdToHex } from '@xesmona/games/api';
 import { initialState, startingSeat } from '@xesmona/games/tic-tac-toe';
 import { Bot, GrammyError } from 'grammy';
 import type { Update, UserFromGetMe } from 'grammy/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { markRendered } from '../games/store';
 import { registerTicTacToe } from './handlers';
-import { fromHex, toHex } from './keyboard';
 import { createGame, findGame, saveGame, upsertUser, type Game } from './store';
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
@@ -145,7 +145,8 @@ describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {
   }
 
   const mover = (game: Game) => (game.state.turn === 0 ? ADA : BEN);
-  const moveData = (game: Game, cell: number) => `ttt:${toHex(game.id)}:${cell}:${game.version}`;
+  const moveData = (game: Game, cell: number) =>
+    `ttt:${gameIdToHex(game.id)}:${cell}:${game.version}`;
 
   /** A move saved without rendering, as when a handler stopped before its render. */
   async function moveWithoutRender(game: Game, cell: number): Promise<Game> {
@@ -222,7 +223,7 @@ describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {
       inline_keyboard: { callback_data: string }[][];
     };
     const joinData = markup.inline_keyboard[0]?.[0]?.callback_data ?? '';
-    const gameId = fromHex(joinData.split(':')[1] ?? '');
+    const gameId = gameIdFromHex(joinData.split(':')[1] ?? '');
     created.push(gameId);
     expect((await findGame(db, gameId))?.message).toBeNull();
 

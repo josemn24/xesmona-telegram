@@ -14,22 +14,10 @@ export function callbackData(...parts: (string | number)[]): string {
   return data;
 }
 
-/** Game ids travel as 32 hex chars (a UUID without dashes), also in `startapp` (ADR 0007). */
-export const toHex = (id: string) => id.replaceAll('-', '');
-
-export function fromHex(hex: string): string {
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
 export const LEVEL_CODES: Record<BotLevel, string> = { easy: 'e', normal: 'n', hard: 'h' };
 export const LEVEL_BY_CODE: Record<string, BotLevel> = { e: 'easy', n: 'normal', h: 'hard' };
 export const LEVEL_LABELS: Record<BotLevel, string> = {
   easy: '🙂 Easy',
   normal: '😐 Normal',
   hard: '😈 Hard',
-};
-export const LEVEL_NAMES: Record<BotLevel, string> = {
-  easy: 'Easy',
-  normal: 'Normal',
-  hard: 'Hard',
 };

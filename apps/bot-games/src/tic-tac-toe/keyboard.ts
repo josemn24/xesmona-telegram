@@ -1,7 +1,8 @@
 // Inline keyboards and callback_data (format in ADR 0006).
 import { InlineKeyboard } from 'grammy';
+import { gameIdToHex } from '@xesmona/games/api';
 import { BOT_LEVELS, markOf, outcome, startingSeat } from '@xesmona/games/tic-tac-toe';
-import { LEVEL_CODES, LEVEL_LABELS, callbackData, toHex } from '../games/callback';
+import { LEVEL_CODES, LEVEL_LABELS, callbackData } from '../games/callback';
 import type { Game } from './store';
 
 export {
@@ -9,15 +10,13 @@ export {
   LEVEL_BY_CODE,
   LEVEL_CODES,
   callbackData,
-  fromHex,
-  toHex,
 } from '../games/callback';
 
 export const MARK_EMOJI = { X: '❌', O: '⭕' } as const;
 
 /** Waiting invitation from /play. */
 export function invitationKeyboard(game: Game): InlineKeyboard {
-  const id = toHex(game.id);
+  const id = gameIdToHex(game.id);
   return new InlineKeyboard()
     .text('✋ Join', callbackData('ttj', id, game.version))
     .text('🤖 Play vs bot', callbackData('ttb', id, game.version));
@@ -28,7 +27,7 @@ export function levelKeyboard(game: Game): InlineKeyboard {
   for (const level of BOT_LEVELS) {
     keyboard.text(
       LEVEL_LABELS[level],
-      callbackData('ttl', toHex(game.id), LEVEL_CODES[level], game.version),
+      callbackData('ttl', gameIdToHex(game.id), LEVEL_CODES[level], game.version),
     );
   }
   return keyboard;
@@ -57,11 +56,11 @@ export function boardKeyboard(game: Game): InlineKeyboard {
   const keyboard = new InlineKeyboard();
   game.state.cells.forEach((seat, cell) => {
     const label = seat === null ? '·' : MARK_EMOJI[markOf(seat, starting)];
-    keyboard.text(label, callbackData('ttt', toHex(game.id), cell, game.version));
+    keyboard.text(label, callbackData('ttt', gameIdToHex(game.id), cell, game.version));
     if (cell % 3 === 2) keyboard.row();
   });
   if (outcome(game.state) || game.status === 'expired') {
-    keyboard.text('🔁 Rematch', callbackData('ttr', toHex(game.id), game.version));
+    keyboard.text('🔁 Rematch', callbackData('ttr', gameIdToHex(game.id), game.version));
   }
   return keyboard;
 }

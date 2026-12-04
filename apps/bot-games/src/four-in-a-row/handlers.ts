@@ -2,10 +2,11 @@
 // happen in the Mini App (./api.ts). Decisions in ADR 0005–0008.
 import type { Db } from '@xesmona/contracts';
 import { startingSeat } from '@xesmona/games';
+import { gameIdFromHex } from '@xesmona/games/api';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import type { Api, Bot, CallbackQueryContext, Context } from 'grammy';
 import type { InlineQueryResult } from 'grammy/types';
-import { LEVEL_BY_CODE, fromHex } from '../games/callback';
+import { LEVEL_BY_CODE } from '../games/callback';
 import {
   answerAfterCommit,
   attachFromCallback,
@@ -132,7 +133,7 @@ export function registerFourInARow(
 
   /** The game of an invitation button, with its message attached if it never was. */
   async function findInvitation(ctx: CallbackCtx) {
-    const game = await find(fromHex(match(ctx, 1)));
+    const game = await find(gameIdFromHex(match(ctx, 1)));
     return game && attachFromCallback(db, ctx, game);
   }
 
@@ -273,7 +274,7 @@ export function registerFourInARow(
 
   // Rematch on a finished game: a new round with the same players, in the same message.
   onCallback(/^c4r:([0-9a-f]{32}):(\d+)$/, async (ctx, url) => {
-    const game = await find(fromHex(match(ctx, 1)));
+    const game = await find(gameIdFromHex(match(ctx, 1)));
     if (!game) return toast(ctx, MESSAGES.gone);
     if (humanSeat(game, ctx.from.id) === undefined) return alert(ctx, MESSAGES.notPlayer);
     if (game.status !== 'finished' && game.status !== 'expired') {

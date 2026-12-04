@@ -24,7 +24,7 @@ const moveSchema = z.object({
 });
 
 /** Four in a row as a GameEngine. A move is the column (0–6), stored as `{ column }`. */
-export const fourInARow: GameEngine<State, number, MoveError> = {
+export const fourInARow = {
   type: 'four-in-a-row',
   initialState,
   parseMove: (input) => moveSchema.safeParse(input).data?.column,
@@ -33,4 +33,4 @@ export const fourInARow: GameEngine<State, number, MoveError> = {
   outcome,
   legalMoves,
   chooseMove,
-};
+} satisfies GameEngine<State, number, MoveError>;

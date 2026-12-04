@@ -1,16 +1,14 @@
 import { initData, useSignal } from '@tma.js/sdk-react';
+import { gameIdFromHex, isGameIdHex } from '@xesmona/games/api';
 import { GameScreen } from './four-in-a-row/GameScreen';
-
-/** `startapp` carries the game id as 32 hex chars (ADR 0007). */
-const GAME_ID = /^[0-9a-f]{32}$/;
-
-const fromHex = (hex: string) =>
-  `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 
 export function App() {
   const startParam = useSignal(initData.startParam);
 
-  if (startParam && GAME_ID.test(startParam)) return <GameScreen gameId={fromHex(startParam)} />;
+  // `startapp` carries the game id as 32 hex chars (ADR 0007).
+  if (startParam && isGameIdHex(startParam)) {
+    return <GameScreen gameId={gameIdFromHex(startParam)} />;
+  }
 
   // Opened without a game (e.g. from the bot's private chat: no start_param, ADR 0007).
   return (
