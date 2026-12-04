@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { CHAT_GAMES, MINIAPP_GAMES } from '../catalog';
 import { fourInARowGame } from '../four-in-a-row/game';
 import { ticTacToeGame } from '../tic-tac-toe/game';
+import { wallRaceGame } from '../wall-race/game';
 import { wallsGame } from '../walls/game';
 import { CALLBACK_DATA_MAX_BYTES } from './callback';
 import { gameOf, ticTacToeWithoutBot } from './fixtures';
@@ -162,9 +163,14 @@ describe('inline results', () => {
         title: 'Challenge someone to Walls',
         description: 'Played in the Mini App; anyone in this chat can join',
       },
+      {
+        id: 'wr-challenge',
+        title: 'Challenge someone to Wall Race',
+        description: 'Played in the Mini App; anyone in this chat can join',
+      },
     ]);
-    // Walls has no bot yet, so no "vs the bot" result.
-    expect(results).toHaveLength(5);
+    // Walls and Wall Race have no bot yet, so no "vs the bot" results.
+    expect(results).toHaveLength(6);
   });
 
   it('leave out a Mini App game when there is no Mini App', () => {
@@ -225,6 +231,37 @@ describe('Walls', () => {
     expect(view(walls({ status: 'expired' })).text).toBe(
       'Walls\n⚪ Ada vs ⚫ Ben\n\nThis game expired: nobody played for a week.',
     );
+  });
+});
+
+describe('Wall Race', () => {
+  const BEN = { seat: 1, kind: 'human', telegramUserId: 2, displayName: 'Ben' } as const;
+  const view = chatView<TurnState>(wallRaceGame, MINIAPP_URL) ?? fail();
+  const race = (fields: Partial<Game<TurnState>>) =>
+    gameFor(wallRaceGame, { players: [ADA, BEN], round: 0, ...fields });
+
+  it('is offered in chats and served by the Mini App API', () => {
+    expect(CHAT_GAMES).toContain(wallRaceGame);
+    expect(MINIAPP_GAMES.map((engine) => engine.type)).toContain('wall-race');
+    expect(startLine(wallRaceGame)).toBe('/wallsrace: Wall Race in the Mini App');
+    expect(invitationText(wallRaceGame, 'Ada')).toBe("Ada wants to play Wall Race. Who's in?");
+  });
+
+  it('has no bot, so its invitation only offers "Join"', () => {
+    const invitation = gameFor(wallRaceGame, { status: 'waiting', version: 7 });
+    expect(buttons(invitationKeyboard(wallRaceGame, invitation))).toEqual([`wrj:${HEX}:7`]);
+    expect(buttons(inlineInvitationKeyboard(wallRaceGame, 42))).toEqual(['wri:j:42']);
+  });
+
+  it("uses Walls' texts with its own name and result", () => {
+    expect(view(race({ status: 'playing' })).text).toBe(
+      'Wall Race\n⚪ Ada vs ⚫ Ben\n\nThe game is on: open it to play.',
+    );
+    const over = view(
+      race({ status: 'finished', result: 'win', winnerSeat: 0, round: 1, version: 9 }),
+    );
+    expect(over.text).toBe('Wall Race\n⚫ Ben vs ⚪ Ada · round 2\n\n🏁 Ada wins the race!');
+    expect(buttons(over.keyboard)).toEqual([`wrr:${HEX}:9`, `${MINIAPP_URL}?startapp=${HEX}`]);
   });
 });
 

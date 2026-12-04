@@ -2,10 +2,11 @@
 // a DOM. The server checks every move again; these only spare a round trip.
 import type { Seat } from '@xesmona/games';
 import {
-  wallError,
+  WALLS_RULES,
   type Move,
   type MoveError,
   type Orientation,
+  type Rules,
   type State,
 } from '@xesmona/games/walls';
 
@@ -21,15 +22,16 @@ export const OFF_BOARD = 'Drop the wall on the board.';
 
 export type DropResult = { place: Move } | { notice: string };
 
-/** `at` is null when the wall was dropped off the board. */
+/** `at` is null when the wall was dropped off the board. `rules` are the game's (Walls by default). */
 export function dropResult(
   state: State,
   seat: Seat,
   orientation: Orientation,
   at: number | null,
+  rules: Rules = WALLS_RULES,
 ): DropResult {
   if (at === null) return { notice: OFF_BOARD };
-  const error = wallError(state, seat, orientation, at);
+  const error = rules.wallError(state, seat, orientation, at);
   if (error) return { notice: MOVE_ERRORS[error] ?? "That wall can't go there." };
   return { place: { kind: 'wall', orientation, at } };
 }

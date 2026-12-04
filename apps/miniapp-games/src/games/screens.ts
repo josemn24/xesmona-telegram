@@ -9,6 +9,7 @@ export type GameScreen = ComponentType<{ snapshot: GameLookup }>;
 export const SCREENS: Record<string, () => Promise<{ default: GameScreen }>> = {
   'four-in-a-row': () => import('../four-in-a-row/FourInARowScreen'),
   walls: () => import('../walls/WallsScreen'),
+  'wall-race': () => import('../walls/WallRaceScreen'),
 };
 
 /** The loader of a game type's screen; undefined for a type this build doesn't know. */

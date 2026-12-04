@@ -8,7 +8,7 @@ import type { Database } from '@xesmona/contracts';
 import type { GameLookup, GameSnapshot, SessionResponse } from '@xesmona/games/api';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { ticTacToe } from '@xesmona/games/tic-tac-toe';
-import { walls, type State as WallsState } from '@xesmona/games/walls';
+import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
 import { signInitData } from '@xesmona/telegram-auth/testing';
 import type { Bot } from 'grammy';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -289,6 +289,75 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       const res = await app.request(`/lookup/${game.id}`, { headers: auth(ADA) });
       expect(res.status).toBe(200);
       expect(await res.json()).toMatchObject({ gameType: 'walls', you: 0 });
+    });
+  });
+
+  describe('wall race', () => {
+    const raceMove = (gameId: string, user: typeof ADA, body: unknown) =>
+      app.request(`/wall-race/${gameId}/moves`, {
+        method: 'POST',
+        headers: { ...auth(user), 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+    async function raceGame(state: Partial<WallsState> = {}) {
+      const game = await createGame<WallsState>(db, {
+        botId: 'games',
+        gameType: wallRace.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'pvp',
+        state: { ...wallRace.initialState(0), ...state },
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
+        ],
+      });
+      if (!game) throw new Error('no game');
+      created.push(game.id);
+      return game;
+    }
+
+    it('plays on the 9×11 board: a pawn move and a wall on the bottom anchors', async () => {
+      const game = await raceGame();
+      const pawn = await raceMove(game.id, ADA, { version: 0, move: { to: 83 } });
+      expect(pawn.status).toBe(200);
+      expect(await pawn.json()).toMatchObject({
+        version: 1,
+        state: { pawns: [83, 96], turn: 1 },
+      });
+
+      const wall = await raceMove(game.id, BEN, { version: 1, move: { h: 79 } });
+      expect(wall.status).toBe(200);
+      expect(((await wall.json()) as GameSnapshot<WallsState>).state).toMatchObject({
+        walls: { h: [79], v: [] },
+        wallsLeft: [10, 9],
+      });
+    });
+
+    it('refuses moves off the board and stale versions', async () => {
+      const game = await raceGame();
+      for (const move of [{ h: 80 }, { to: 99 }, { to: 74 }]) {
+        const res = await raceMove(game.id, ADA, { version: 0, move });
+        expect(res.status, JSON.stringify(move)).toBe(422);
+      }
+      expect((await raceMove(game.id, ADA, { version: 2, move: { to: 83 } })).status).toBe(409);
+    });
+
+    it('edits the chat message once, when a pawn reaches the top row', async () => {
+      const game = await raceGame({ pawns: [83, 15], turn: 1 });
+      await attachMessage(db, game.id, -100123, 44);
+      const res = await raceMove(game.id, BEN, { version: 0, move: { to: 6 } });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ status: 'finished', winnerSeat: 1 });
+      expect(editMessageText).toHaveBeenCalledTimes(1);
+      expect(String(editMessageText.mock.calls[0]?.[2])).toContain('🏁 Ben wins the race!');
+    });
+
+    it('is found by the lookup', async () => {
+      const game = await raceGame();
+      const res = await app.request(`/lookup/${game.id}`, { headers: auth(BEN) });
+      expect(await res.json()).toMatchObject({ gameType: 'wall-race', you: 1 });
     });
   });
 

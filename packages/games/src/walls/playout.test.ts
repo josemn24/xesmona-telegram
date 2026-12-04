@@ -1,25 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { pick, type Seat } from '../engine';
-import {
-  applyMove,
-  canPlaceWall,
-  initialState,
-  legalMoves,
-  outcome,
-  pawnTargets,
-  type Move,
-  type State,
-} from './engine';
-import {
-  ANCHORS,
-  ANCHOR_COUNT,
-  SQUARES,
-  WALLS_PER_PLAYER,
-  blockedMask,
-  goalRow,
-  hasPath,
-  shortestPath,
-} from './paths';
+import { canPlaceWall, type Move, type State } from './engine';
+import { WALL_RACE_VARIANT, WALLS_VARIANT, type WallsVariant } from './index';
+import { ANCHOR_COUNT, WALLS_PER_PLAYER } from './paths';
+
+const { applyMove, initialState, legalMoves } = WALLS_VARIANT.rules;
 
 /** Small seeded random source (mulberry32), so every run plays the same games. */
 function seeded(seed: number): () => number {
@@ -36,73 +21,89 @@ const key = (move: Move) =>
   move.kind === 'pawn' ? `p${move.to}` : `${move.orientation}${move.at}`;
 
 /** Half the time a random legal move, otherwise a step along a shortest path, so games end. */
-function nextMove(state: State, legal: Move[], rng: () => number): Move {
+function nextMove(
+  { board, rules }: WallsVariant,
+  state: State,
+  legal: Move[],
+  rng: () => number,
+): Move {
   if (rng() < 0.5) return pick(legal, rng);
-  const path = shortestPath(blockedMask(state.walls), state.pawns[state.turn], goalRow(state.turn));
-  const targets = pawnTargets(state, state.turn);
+  const path = board.shortestPath(
+    board.blockedMask(state.walls),
+    state.pawns[state.turn],
+    board.goalRow(state.turn),
+  );
+  const targets = rules.pawnTargets(state, state.turn);
   const along = path?.[1];
   const to = along !== undefined && targets.includes(along) ? along : pick(targets, rng);
   return { kind: 'pawn', to };
 }
 
-function expectInvariants(state: State) {
+function expectInvariants({ board, rules }: WallsVariant, state: State) {
   const { h, v } = state.walls;
+  const columns = board.anchorColumns;
   expect(h).toEqual([...h].sort((a, b) => a - b));
   expect(v).toEqual([...v].sort((a, b) => a - b));
   for (const at of h) {
     expect(v).not.toContain(at);
-    if (at % ANCHORS < ANCHORS - 1) expect(h).not.toContain(at + 1);
+    if (at % columns < columns - 1) expect(h).not.toContain(at + 1);
   }
-  for (const at of v) expect(v).not.toContain(at + ANCHORS);
+  for (const at of v) expect(v).not.toContain(at + columns);
 
   expect(state.wallsLeft[0]).toBeGreaterThanOrEqual(0);
   expect(state.wallsLeft[1]).toBeGreaterThanOrEqual(0);
   expect(h.length + v.length + state.wallsLeft[0] + state.wallsLeft[1]).toBe(2 * WALLS_PER_PLAYER);
 
-  const mask = blockedMask(state.walls);
+  const mask = board.blockedMask(state.walls);
   for (const seat of [0, 1] as const)
-    expect(hasPath(mask, state.pawns[seat], goalRow(seat))).toBe(true);
+    expect(board.hasPath(mask, state.pawns[seat], board.goalRow(seat))).toBe(true);
   expect(state.pawns[0]).not.toBe(state.pawns[1]);
   // The player to move always has a pawn move, so the engine never needs to pass a turn.
-  if (!outcome(state)) expect(pawnTargets(state, state.turn).length).toBeGreaterThan(0);
+  if (!rules.outcome(state)) expect(rules.pawnTargets(state, state.turn).length).toBeGreaterThan(0);
 }
 
 /** Every pawn square and every wall: accepted by applyMove exactly when legalMoves lists it. */
-function expectLegalMovesAgree(state: State, legal: Move[]) {
+function expectLegalMovesAgree({ board, rules }: WallsVariant, state: State, legal: Move[]) {
   const listed = new Set(legal.map(key));
   const candidates: Move[] = [];
-  for (let to = 0; to < SQUARES; to++) candidates.push({ kind: 'pawn', to });
+  for (let to = 0; to < board.squares; to++) candidates.push({ kind: 'pawn', to });
   for (const orientation of ['h', 'v'] as const) {
-    for (let at = 0; at < ANCHOR_COUNT; at++) candidates.push({ kind: 'wall', orientation, at });
+    for (let at = 0; at < board.anchorCount; at++) {
+      candidates.push({ kind: 'wall', orientation, at });
+    }
   }
   for (const move of candidates) {
-    expect(applyMove(state, state.turn, move).ok, key(move)).toBe(listed.has(key(move)));
+    expect(rules.applyMove(state, state.turn, move).ok, key(move)).toBe(listed.has(key(move)));
   }
 }
 
-const GAMES = 300;
 const FULL_CHECK_GAMES = 40;
 const MAX_PLIES = 1000;
 
-describe('walls random playouts', () => {
-  it(`plays ${GAMES} seeded games that keep every rule and end`, () => {
+// Wall Race's board is bigger, so fewer games keep the suite quick.
+describe.each([
+  { name: 'walls', variant: WALLS_VARIANT, games: 300 },
+  { name: 'wall race', variant: WALL_RACE_VARIANT, games: 150 },
+])('$name random playouts', ({ variant, games }) => {
+  const { rules } = variant;
+  it(`plays ${games} seeded games that keep every rule and end`, () => {
     const rng = seeded(20261204);
-    for (let game = 0; game < GAMES; game++) {
-      let state = initialState((game % 2) as Seat);
+    for (let game = 0; game < games; game++) {
+      let state = rules.initialState((game % 2) as Seat);
       let plies = 0;
-      while (!outcome(state)) {
+      while (!rules.outcome(state)) {
         expect(plies, `game ${game} too long`).toBeLessThan(MAX_PLIES);
-        const legal = legalMoves(state);
-        if (game < FULL_CHECK_GAMES) expectLegalMovesAgree(state, legal);
-        const move = nextMove(state, legal, rng);
-        const result = applyMove(state, state.turn, move);
+        const legal = rules.legalMoves(state);
+        if (game < FULL_CHECK_GAMES) expectLegalMovesAgree(variant, state, legal);
+        const move = nextMove(variant, state, legal, rng);
+        const result = rules.applyMove(state, state.turn, move);
         if (!result.ok)
           throw new Error(`game ${game}, ply ${plies}: ${key(move)} ${result.reason}`);
         state = result.state;
-        expectInvariants(state);
+        expectInvariants(variant, state);
         plies++;
       }
-      expect(legalMoves(state)).toEqual([]);
+      expect(rules.legalMoves(state)).toEqual([]);
     }
   }, 120_000);
 });

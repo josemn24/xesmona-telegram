@@ -62,7 +62,7 @@ F  Walls backend and database           (supabase, bot-games)  needs C, E
 G  Walls Mini App and release           (miniapp-games)        needs D, F
    → merge feature/walls to main and deploy; Phase 4a done: 2-player Walls in production
 H  Walls vs bot                         (packages/games)       needs G
-   → Phase 4b done
+   → Phase 4c done (Wall Race, Phase 4b, comes first: plans/phase-4b-wall-race.md)
 ```
 
 ### A. Baseline and drag spike
@@ -291,7 +291,13 @@ pawn taps, a wall dragged and saved, a crossing wall refused with its notice, se
 board, and no page scroll at 375×812 and 375×640. Not yet checked: the test bot in Telegram on
 devices (the checklist above), the merge to `main`, BotFather `/setcommands`._
 
-### H. Walls vs bot (Phase 4b)
+_Released (2026-12-04): `feature/walls` merged to `main`. The first games in production failed
+with "Something went wrong" because the `game_type` migration hadn't been pushed (deploy step 1
+in [deploy.md](../deploy.md) was skipped); after `supabase db push`, Walls was played in a group
+with two accounts on iOS and works. Still to check from the checklist: the remaining items one
+by one, Android and macOS._
+
+### H. Walls vs bot (Phase 4c)
 
 - `packages/games/src/walls/ai.ts`: Easy, Normal and Hard as in [walls.md](../games/walls.md);
   `chooseMove` added to the engine object. That alone makes the bot show "Play vs bot" and the
