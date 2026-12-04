@@ -1,9 +1,10 @@
 # Walls
 
-- **Status:** implemented for 2 players (Phase 4a, released 2026-12-04); bot in Phase 4c, 4
-  players in Phase 6. Variant on a 9×11 board: [Wall Race](wall-race.md) (Phase 4b).
+- **Status:** implemented for 2 players (Phase 4a, released 2026-12-04); bot built in Phase 4c
+  (not released yet); 4 players in Phase 6. Variant on a 9×11 board: [Wall Race](wall-race.md)
+  (Phase 4b).
 - **Where:** Mini App, opened from an invitation in the chat, like Four in a row.
-- **Engine:** `packages/games/src/walls/` (built in Phase 4 step E; no bot yet)
+- **Engine:** `packages/games/src/walls/` (built in Phase 4 step E; bot in `ai.ts`, Phase 4c)
 - **Bot handlers:** `apps/bot-games/src/walls/` (built in Phase 4 step F; offered in chats from step G)
 - **Mini App:** `apps/miniapp-games/src/walls/` (built in Phase 4 step G; pawns light for seat 0, dark for seat 1)
 - **Decisions:** [ADR 0005](../adr/0005-play-vs-bot.md),
@@ -109,26 +110,35 @@ jumps when the straight one is blocked, overlaps and crossings, the path check f
 (including a wall that only blocks the player placing it), running out of walls, winning on
 each goal row, and `legalMoves` agreeing with `applyMove` on random positions.
 
-## Bot (Phase 4c, after 2-player works)
+## Bot
 
-Every evaluation uses the shortest-path length of each pawn to its goal (BFS on 81 squares,
-cheap enough to run thousands of times per move).
+Built in Phase 4c (`packages/games/src/walls/ai.ts`), one bot for every board: Walls and
+[Wall Race](wall-race.md) share it. Every evaluation uses the shortest-path length of each pawn
+to its goal (BFS on 81 or 99 squares, cheap enough to run thousands of times per move).
 
-| Level  | Behaviour                                                                                                                                       |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Easy   | Moves along a shortest path; one turn in five places a random legal wall while it has walls                                                     |
-| Normal | One ply: tries every pawn move and the walls next to the opponent's shortest path, keeps the best `opponentPath − ownPath` (ties random)        |
-| Hard   | Alpha-beta search on the same score with walls limited to those touching either shortest path, deepening until a time budget (`HARD_BUDGET_MS`) |
+**Score**, from one player's side: `opponentPath − ownPath`, plus half a step for whoever moves
+next (with equal paths, the player to move wins a pure race), plus 0.1 per wall in hand over the
+opponent's (so a wall is placed only when it gains something). A pawn one step from its goal
+with the move counts as a win.
 
-Hard runs inside the move request like Four in a row's, so the budget keeps it under a few
-hundred milliseconds. Until 4c, the engine has no `chooseMove` and invitations don't offer
-"Play vs bot" for Walls (ADR 0012).
+**Candidate walls** are the ones that cut a step of a shortest path: a few dozen instead of all
+128 or 160 anchors in both orientations.
+
+| Level  | Behaviour                                                                                                                                                                                                              |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Easy   | Steps along a shortest path (ties random); one turn in five places a random legal wall while it has walls                                                                                                              |
+| Normal | One ply: every pawn move and the walls across the opponent's shortest path, keeps the best score (ties random). Takes a win on the spot. Behind in the race, it prefers a wall that is as good as a step, not the step |
+| Hard   | Negamax with alpha-beta on the score, walls limited to those across either shortest path, iterative deepening until `HARD_BUDGET_MS` (250 ms). Always finishes depth 2, so it never plays below Normal                 |
+
+Hard runs inside the move request like Four in a row's. Measured locally, it reaches depth 4 in
+the budget on both boards and wins most games against Normal and nearly all against Easy (the
+tests check both at a fixed depth, so CI doesn't depend on the machine's speed).
 
 ## In the chat
 
 Same flow as Four in a row: `/walls` in a group or the Walls entry in inline mode posts an
-invitation with a direct link to the Mini App; a second player joins (or, from 4c, the creator
-picks vs bot); the message is edited once when the game ends, with the result and a rematch
+invitation with a direct link to the Mini App; a second player joins (or the creator picks
+"Play vs bot" and a level); the message is edited once when the game ends, with the result and a rematch
 button. Callback prefix `wl` (`wlj`, `wlb`, `wll`, `wli`, `wlr`), mirroring `c4*`. `/start`
 lists `/walls`.
 
