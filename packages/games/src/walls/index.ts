@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { GameEngine } from '../engine';
 import { createRules, type Move, type MoveError, type Rules, type State } from './engine';
 import { createNotation, type Notation } from './notation';
-import { WALLS_BOARD, type Board } from './paths';
+import { WALL_RACE_BOARD, WALLS_BOARD, type Board } from './paths';
 
 export * from './engine';
 export * from './paths';
@@ -63,3 +63,7 @@ export function wallsVariant<Type extends string>(type: Type, board: Board): Wal
 
 export const WALLS_VARIANT = wallsVariant('walls', WALLS_BOARD);
 export const walls = WALLS_VARIANT.engine;
+
+/** Wall Race (docs/games/wall-race.md): Walls' rules on a 9×13 board, both pawns racing up. */
+export const WALL_RACE_VARIANT = wallsVariant('wall-race', WALL_RACE_BOARD);
+export const wallRace = WALL_RACE_VARIANT.engine;
