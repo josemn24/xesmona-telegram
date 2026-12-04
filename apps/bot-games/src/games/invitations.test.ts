@@ -197,6 +197,30 @@ describe('a game without a bot', () => {
   });
 });
 
+describe('a game with one bot level', () => {
+  const oneLevel: ChatGame<TurnState> = { ...ticTacToeGame, botLevels: ['easy'] };
+
+  it('starts inline vs bot with a single button and offers only that level', () => {
+    const invitation = gameFor(oneLevel, { status: 'waiting', version: 7 });
+    expect(buttons(invitationKeyboard(oneLevel, invitation))).toEqual([
+      `ttj:${HEX}:7`,
+      `ttb:${HEX}:7`,
+    ]);
+    expect(buttons(levelKeyboard(oneLevel, invitation))).toEqual([`ttl:${HEX}:e:7`]);
+    const start = inlineLevelKeyboard(oneLevel, 42);
+    expect(buttons(start)).toEqual(['tti:e:42']);
+    expect(start.inline_keyboard[0]?.[0]?.text).toBe('🤖 Start');
+  });
+
+  it('does not ask for a level', () => {
+    expect(levelText(oneLevel, 'Ada')).toBe('Ada is playing tic-tac-toe vs the bot.');
+    expect(inlineResults(oneLevel, undefined, 'Ada', 42)[1]).toMatchObject({
+      id: 'tt-vs-bot',
+      description: 'Against the bot',
+    });
+  });
+});
+
 describe('Walls', () => {
   const BEN = { seat: 1, kind: 'human', telegramUserId: 2, displayName: 'Ben' } as const;
   const view = chatView<TurnState>(wallsGame, MINIAPP_URL) ?? fail();

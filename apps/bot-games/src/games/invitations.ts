@@ -5,6 +5,7 @@ import type { Db } from '@xesmona/contracts';
 import {
   BOT_LEVELS,
   startingSeat,
+  type BotLevel,
   type GameEngine,
   type Mode,
   type TurnState,
@@ -62,15 +63,27 @@ export interface ChatGame<State extends TurnState> {
   play:
     | { miniApp: false; view(game: Game<State>): GameView }
     | { miniApp: true; view(game: Game<State>, miniAppUrl: string): GameView };
+  /** The bot levels offered, all of them by default. With one, "Play vs bot" starts at once. */
+  botLevels?: readonly BotLevel[];
   /** Callbacks only this game has (tic-tac-toe's moves). */
   register?(bot: Bot, db: Db): void;
 }
 
 /** What the keyboards need to know about a game. */
-type Buttons = Pick<ChatGame<TurnState>, 'prefix'> & { engine: { chooseMove?: unknown } };
+type Buttons = Pick<ChatGame<TurnState>, 'prefix' | 'botLevels'> & {
+  engine: { chooseMove?: unknown };
+};
 
 /** Games without `chooseMove` have no bot: nobody can start one vs bot (ADR 0012). */
 export const hasBot = (game: Buttons) => game.engine.chooseMove !== undefined;
+
+export const botLevelsOf = (game: Pick<Buttons, 'botLevels'>) => game.botLevels ?? BOT_LEVELS;
+
+/** The level when the game offers only one: there is nothing to pick. */
+export const singleLevel = (game: Pick<Buttons, 'botLevels'>): BotLevel | undefined => {
+  const levels = botLevelsOf(game);
+  return levels.length === 1 ? levels[0] : undefined;
+};
 
 // --- Keyboards -------------------------------------------------------------------------
 
@@ -87,7 +100,7 @@ export function invitationKeyboard(game: Buttons, invitation: Game<unknown>): In
 
 export function levelKeyboard(game: Buttons, invitation: Game<unknown>): InlineKeyboard {
   const keyboard = new InlineKeyboard();
-  for (const level of BOT_LEVELS) {
+  for (const level of botLevelsOf(game)) {
     keyboard.text(
       LEVEL_LABELS[level],
       callbackData(
@@ -116,7 +129,14 @@ export function inlineInvitationKeyboard(game: Buttons, creatorId: number): Inli
 
 export function inlineLevelKeyboard(game: Buttons, creatorId: number): InlineKeyboard {
   const keyboard = new InlineKeyboard();
-  for (const level of BOT_LEVELS) {
+  const single = singleLevel(game);
+  if (single) {
+    return keyboard.text(
+      '🤖 Start',
+      callbackData(`${game.prefix}i`, LEVEL_CODES[single], creatorId),
+    );
+  }
+  for (const level of botLevelsOf(game)) {
     keyboard.text(
       LEVEL_LABELS[level],
       callbackData(`${game.prefix}i`, LEVEL_CODES[level], creatorId),
@@ -304,14 +324,28 @@ export function registerInvitations<State extends TurnState>(
     await showGame(ctx, joined, show);
   });
 
+  /** Starts an invitation vs bot at `level`. */
+  async function startBot(
+    ctx: CallbackCtx,
+    invitation: Game<State>,
+    level: BotLevel,
+    show: (current: Game<State>) => GameView,
+  ) {
+    const started = await startVsBot(db, invitation, level, initial('vs_bot'));
+    if (!started) return toast(ctx, MESSAGES.started);
+    await showGame(ctx, started, show);
+  }
+
   if (hasBot(game)) {
-    // "Play vs bot" on an invitation: show the levels.
-    on(pattern('b', `${ID}:${VERSION}`), async (ctx) => {
+    // "Play vs bot" on an invitation: show the levels, or start if there is only one.
+    on(pattern('b', `${ID}:${VERSION}`), async (ctx, show) => {
       const invitation = await findInvitation(ctx);
       if (!invitation) return toast(ctx, MESSAGES.gone);
       if (invitation.status !== 'waiting') return toast(ctx, MESSAGES.started);
       if (ctx.from.id !== invitation.createdBy) return alert(ctx, MESSAGES.onlyCreator);
       if (Number(match(ctx, 2)) !== invitation.version) return stale(ctx, invitation);
+      const single = singleLevel(game);
+      if (single) return startBot(ctx, invitation, single, show);
       await ctx.answerCallbackQuery();
       await renderCallbackMessage(ctx, {
         text: levelText(game, invitation.players[0]?.displayName ?? '?'),
@@ -323,13 +357,13 @@ export function registerInvitations<State extends TurnState>(
     on(pattern('l', `${ID}:([enh]):${VERSION}`), async (ctx, show) => {
       const invitation = await findInvitation(ctx);
       const level = LEVEL_BY_CODE[match(ctx, 2)];
-      if (!invitation || !level) return toast(ctx, MESSAGES.gone);
+      if (!invitation || !level || !botLevelsOf(game).includes(level)) {
+        return toast(ctx, MESSAGES.gone);
+      }
       if (invitation.status !== 'waiting') return toast(ctx, MESSAGES.started);
       if (ctx.from.id !== invitation.createdBy) return alert(ctx, MESSAGES.onlyCreator);
       if (Number(match(ctx, 3)) !== invitation.version) return stale(ctx, invitation);
-      const started = await startVsBot(db, invitation, level, initial('vs_bot'));
-      if (!started) return toast(ctx, MESSAGES.started);
-      await showGame(ctx, started, show);
+      await startBot(ctx, invitation, level, show);
     });
   }
 
@@ -384,7 +418,8 @@ export function registerInvitations<State extends TurnState>(
     // Only "Join" exists without a bot: no game of this type is ever vs bot.
     if (!hasBot(game)) return toast(ctx, MESSAGES.gone);
     if (!isCreator) return alert(ctx, MESSAGES.onlyCreator);
-    if (action === 'b') {
+    const single = singleLevel(game);
+    if (action === 'b' && !single) {
       await ctx.answerCallbackQuery();
       return renderCallbackMessage(ctx, {
         text: levelText(game, creatorName),
@@ -392,8 +427,8 @@ export function registerInvitations<State extends TurnState>(
       });
     }
 
-    const level = LEVEL_BY_CODE[action];
-    if (!level) return toast(ctx, MESSAGES.gone);
+    const level = action === 'b' ? single : LEVEL_BY_CODE[action];
+    if (!level || !botLevelsOf(game).includes(level)) return toast(ctx, MESSAGES.gone);
     const created = await createGame<State>(db, {
       ...common,
       mode: 'vs_bot',
