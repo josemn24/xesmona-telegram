@@ -136,7 +136,10 @@ reply and saves both moves before editing the message once.
    ([games/wall-race.md](games/wall-race.md), [ADR 0013](adr/0013-walls-board-layouts.md), plan in
    [plans/phase-4b-wall-race.md](plans/phase-4b-wall-race.md)): released (2026-12-04), merged
    to `main` with its migration pushed; still to do: `/setcommands` and the checklist in
-   production. Next, **4c, the bot** for both games._
+   production. **4c, the bot** for both games
+   ([plans/phase-4c-walls-bot.md](plans/phase-4c-walls-bot.md)): code done (2026-12-04) on
+   `feature/walls-bot`, Easy, Normal and Hard for Walls and Wall Race; still to do: the check in
+   Telegram with the test bot, then the release._
 5. **Second bot or module (e.g. polls, or single-player puzzles in their own bot,
    [ADR 0011](adr/0011-separate-bot-for-single-player-games.md)):** the module SDK is
    extracted.

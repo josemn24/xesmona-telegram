@@ -81,13 +81,12 @@ goal row, the path check for both pawns to the same row, a wall that only blocks
 placing it, a pawn right behind the other jumping two rows, winning on the top row for each seat,
 `legalMoves` agreeing with `applyMove`, and seeded random playouts on 9×11.
 
-## Bot (Phase 4c)
+## Bot
 
-None at first, like Walls: no `chooseMove`, so invitations don't offer "Play vs bot". The Walls
-bot ([walls.md](walls.md#bot-phase-4c-after-2-player-works)) is written against the layout, so
-the same Easy, Normal and Hard play both games: its score, `opponentPath − ownPath`, already
-captures "a wall that costs them more than me". Its time budget is checked on the 99-square
-board.
+Built in Phase 4c, not released yet. The Walls bot ([walls.md](walls.md#bot)) is written against
+the layout, so the same Easy, Normal and Hard play both games: its score, `opponentPath −
+ownPath`, already captures "a wall that costs them more than me". Its tests and time budget run
+on the 99-square board too.
 
 ## In the chat
 

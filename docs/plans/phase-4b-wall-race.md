@@ -156,6 +156,6 @@ implemented) and ADR 0013 (accepted).
 
 ## Then: Phase 4c, the bot
 
-Phase 4's step H ([plans/phase-4-walls.md](phase-4-walls.md#h-walls-vs-bot-phase-4c)) with one
-addition: `ai.ts` uses only the engine and the layout, so `chooseMove` goes on both engines, and
-its tests and time budget run on both boards.
+Planned in [plans/phase-4c-walls-bot.md](phase-4c-walls-bot.md): `ai.ts` uses only the engine
+and the layout, so `chooseMove` goes on both engines, and its tests and time budget run on both
+boards.
