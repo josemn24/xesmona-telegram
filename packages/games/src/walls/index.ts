@@ -64,6 +64,6 @@ export function wallsVariant<Type extends string>(type: Type, board: Board): Wal
 export const WALLS_VARIANT = wallsVariant('walls', WALLS_BOARD);
 export const walls = WALLS_VARIANT.engine;
 
-/** Wall Race (docs/games/wall-race.md): Walls' rules on a 9×13 board, both pawns racing up. */
+/** Wall Race (docs/games/wall-race.md): Walls' rules on a 9×11 board, both pawns racing up. */
 export const WALL_RACE_VARIANT = wallsVariant('wall-race', WALL_RACE_BOARD);
 export const wallRace = WALL_RACE_VARIANT.engine;

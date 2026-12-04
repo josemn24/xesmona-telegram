@@ -182,8 +182,8 @@ export function createBoard(layout: Layout): Board {
 export const WALLS: Layout = { columns: 9, rows: 9, starts: [76, 4], goalRows: [0, 8] };
 export const WALLS_BOARD = createBoard(WALLS);
 
-/** Wall Race: 9×13, both pawns start on the bottom row (c1 and g1) and race to the top. */
-export const WALL_RACE: Layout = { columns: 9, rows: 13, starts: [110, 114], goalRows: [0, 0] };
+/** Wall Race: 9×11, both pawns start on the bottom row (c1 and g1) and race to the top. */
+export const WALL_RACE: Layout = { columns: 9, rows: 11, starts: [92, 96], goalRows: [0, 0] };
 export const WALL_RACE_BOARD = createBoard(WALL_RACE);
 
 // Walls' board as plain values, for the code written before layouts.

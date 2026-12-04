@@ -1,4 +1,4 @@
-// A Walls board in SVG, 9×9 for Walls and 9×13 for Wall Race: grooved squares, walls, pawns, the
+// A Walls board in SVG, 9×9 for Walls and 9×11 for Wall Race: grooved squares, walls, pawns, the
 // viewer's pawn targets and the ghost of a wall being dragged. In Walls seat 1 sees it turned
 // 180°, so each player's pawn starts at the bottom; in Wall Race both start there. Sized to fit
 // the viewport with the tray, without page scroll (iOS expanded ≈ 742 px).

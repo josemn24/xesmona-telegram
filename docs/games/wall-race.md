@@ -7,7 +7,7 @@
   ([ADR 0013](../adr/0013-walls-board-layouts.md)), exported as `wallRace` with
   `type: 'wall-race'`.
 - **Bot handlers:** `apps/bot-games/src/wall-race/` (prefix `wr`, command `/race`).
-- **Mini App:** the Walls board and wall tray, drawn for a 9×13 board with no 180° turn.
+- **Mini App:** the Walls board and wall tray, drawn for a 9×11 board with no 180° turn.
 - **Plan:** [plans/phase-4b-wall-race.md](../plans/phase-4b-wall-race.md).
 
 A variant of [Walls](walls.md): both pawns start on the bottom row and race to the same goal at
@@ -25,8 +25,10 @@ them more than it costs me?". Same pieces and the same rules engine, a different
 
 Only what differs from [Walls](walls.md#rules) is new; everything else applies as written there.
 
-- **Board:** 9 columns × 13 rows, taller than wide so it fills a phone held upright. Each player
-  has one pawn and **10 walls**.
+- **Board:** 9 columns × 11 rows, taller than wide so it suits a phone held upright. Each player
+  has one pawn and **10 walls**. Decided (2026-12-04): 11 rows rather than the first 13, for
+  bigger squares on short phones, shorter games and walls that weigh more (20 walls over a
+  10-row race instead of 12).
 - **Start:** both pawns on the bottom row, symmetric about the middle: seat 0 on column c, seat 1
   on column g (`c1` and `g1` in notation). Neither starts ahead.
 - **Goal:** the whole top row, for both players.
@@ -59,32 +61,32 @@ The Walls engine with a **layout**: columns, rows, start squares and goal row pe
 walls per player stay a constant shared by both games ([ADR 0013](../adr/0013-walls-board-layouts.md)). Walls is the 9×9 layout it has today;
 Wall Race is:
 
-| Field          | Walls     | Wall Race   |
-| -------------- | --------- | ----------- |
-| Columns × rows | 9 × 9     | 9 × 13      |
-| Start squares  | 76, 4     | 110, 114    |
-| Goal rows      | 0, 8      | 0, 0        |
-| Squares        | 81 (0–80) | 117 (0–116) |
-| Wall anchors   | 64, 8 × 8 | 96, 12 × 8  |
+| Field          | Walls     | Wall Race  |
+| -------------- | --------- | ---------- |
+| Columns × rows | 9 × 9     | 9 × 11     |
+| Start squares  | 76, 4     | 92, 96     |
+| Goal rows      | 0, 8      | 0, 0       |
+| Squares        | 81 (0–80) | 99 (0–98)  |
+| Wall anchors   | 64, 8 × 8 | 80, 10 × 8 |
 
 Coordinates, state, moves, move encoding (`{ to }`, `{ h }`, `{ v }`), move errors and the
 overlap rules are Walls' with the layout's sizes: squares `row * columns + column`, anchors
 `row * (columns − 1) + column`, rows from the top as seen by seat 0. `parseMove` checks ranges
 against the layout. The state has the same shape, so it still fits in the Realtime broadcast.
 
-**Notation:** columns `a`–`i` from the left, rows `1`–`13` from the bottom (`c1`, `he12`).
+**Notation:** columns `a`–`i` from the left, rows `1`–`11` from the bottom (`c1`, `he10`).
 
 **Tests:** the Walls cases that change with the layout, run on both: start squares, the shared
 goal row, the path check for both pawns to the same row, a wall that only blocks the player
 placing it, a pawn right behind the other jumping two rows, winning on the top row for each seat,
-`legalMoves` agreeing with `applyMove`, and seeded random playouts on 9×13.
+`legalMoves` agreeing with `applyMove`, and seeded random playouts on 9×11.
 
 ## Bot (Phase 4c)
 
 None at first, like Walls: no `chooseMove`, so invitations don't offer "Play vs bot". The Walls
 bot ([walls.md](walls.md#bot-phase-4c-after-2-player-works)) is written against the layout, so
 the same Easy, Normal and Hard play both games: its score, `opponentPath − ownPath`, already
-captures "a wall that costs them more than me". Its time budget is checked on the 117-square
+captures "a wall that costs them more than me". Its time budget is checked on the 99-square
 board.
 
 ## In the chat
@@ -101,9 +103,9 @@ The Walls screen, board, wall tray, drag and drop, haptics and notices, with the
 
 - **Orientation:** no 180° turn. Both players race up the screen, so everyone, spectators
   included, sees seat 0's view, the same one the notation uses.
-- **Board:** 9 × 13 squares. It is sized by whichever is tighter, the width or the height left
+- **Board:** 9 × 11 squares. It is sized by whichever is tighter, the width or the height left
   after the player bars and the wall tray, so the screen never scrolls. At 375 × 812 the squares
-  are about 38 px; at 375 × 640 about 26 px (measured in the local browser).
+  are about 38 px; at 375 × 640 about 31 px (measured in the local browser; 26 px on the first 9 × 13 board).
 - **Goal:** one finish line along the top edge in the accent colour, instead of one line per
   seat in pawn colours.
 - **Players:** the same bars as Walls (name, colour, walls left), the opponent above the board
@@ -118,4 +120,4 @@ nobody's board turned, a pawn move and a wall on the bottom anchors saved, the t
 behind the other pawn, no page scroll. Walls looks as before (seat 1's board turned, two goal
 lines). **Still to do:** the test bot in Telegram, then the release in
 [plans/phase-4b-wall-race.md](../plans/phase-4b-wall-race.md#e-wall-race-screen-and-release),
-and checking that 26 px squares are usable on a short phone.
+and checking that 31 px squares are usable on a short phone.

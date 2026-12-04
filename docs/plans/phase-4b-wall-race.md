@@ -60,13 +60,13 @@ playouts included.
 
 ### B. Wall Race engine
 
-- `WALL_RACE` layout: 9 × 13, starts 110 and 114 (`c1`, `g1`), goal row 0 for both.
+- `WALL_RACE` layout: 9 × 11, starts 92 and 96 (`c1`, `g1`), goal row 0 for both.
 - `wallRace = wallsEngine('wall-race', WALL_RACE)`, exported from `@xesmona/games/walls`. No
   `chooseMove` (ADR 0012): no "Play vs bot" until 4c.
 - **Tests** as listed in [wall-race.md](../games/wall-race.md#engine): starts, the shared goal,
   the path check for both pawns to row 0, a wall that only blocks its owner, the two-row jump
   behind the leader, a win on the top row for each seat, `legalMoves` against `applyMove`, and
-  seeded playouts on 9×13 (fewer games than Walls' 300 if the suite gets slow: the Walls playouts
+  seeded playouts on 9×11 (fewer games than Walls' 300 if the suite gets slow: the Walls playouts
   already take about 5 s).
 
 ### C. Mini App: layout-aware board
@@ -74,7 +74,7 @@ playouts included.
 `apps/miniapp-games/src/walls/`.
 
 - `geometry.ts`: board width and height from the layout (`columns * CELL`, `rows * CELL`);
-  snapping and clamping to the layout's anchors. Tests for a 9×13 board next to the 9×9 ones.
+  snapping and clamping to the layout's anchors. Tests for a 9×11 board next to the 9×9 ones.
 - `Board.tsx`: takes the layout and a `turns` flag (Walls: seat 1 sees the board turned 180°;
   Wall Race: never). The goal markers come from the layout's goal rows: one finish line in the
   accent colour when both seats share it.
@@ -84,7 +84,7 @@ playouts included.
   the tray, so a tall board never scrolls the page.
 
 **Done when:** Walls looks and behaves as today (local browser, mocked Telegram, 375 × 812 and
-375 × 640), and a test page or story renders an empty 9×13 board.
+375 × 640), and a test page or story renders an empty 9×11 board.
 
 ### D. Backend and database
 
@@ -139,9 +139,10 @@ implemented) and ADR 0013 (accepted).
 
 - **The refactor breaks Walls in production.** Mitigation: A changes no assertion, the seeded
   playouts cover the rules, and Walls is replayed in Telegram before release.
-- **A tall board is cramped on short screens.** At 375 × 640 the squares are about 26 px,
-  below the 44 px touch guideline. Pawn targets are whole squares and walls snap, so it should
-  be usable; check it in step C on a real phone, and drop to 9 × 11 if it isn't.
+- **A tall board is cramped on short screens.** The first 9 × 13 board gave 26 px squares at
+  375 × 640, so the board was cut to 9 × 11 (2026-12-04): about 31 px there, 38 px at
+  375 × 812. Still below the 44 px touch guideline, but pawn targets are whole squares and walls
+  snap; check it on a real phone before release.
 - **The race is decided by who moves first,** or following the leader is too strong. The rules
   stay Walls' on purpose (alternating starts, the same jumps); if playing shows a problem, it
   becomes its own decision, after the release.

@@ -1,6 +1,6 @@
 // Walls rules (docs/games/walls.md). Pure: no dependency on grammY, Supabase or React.
 // One pawn and 10 walls per player; first pawn to reach its goal row wins. The rules are built
-// for a board (ADR 0013): Walls' 9×9 board and Wall Race's 9×13 one play by the same rules.
+// for a board (ADR 0013): Walls' 9×9 board and Wall Race's 9×11 one play by the same rules.
 
 import { other, type MoveResult as Result, type Outcome, type Seat } from '../engine';
 import {

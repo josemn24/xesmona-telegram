@@ -1,7 +1,7 @@
 # Walls
 
 - **Status:** implemented for 2 players (Phase 4a, released 2026-12-04); bot in Phase 4c, 4
-  players in Phase 6. Variant on a 9×13 board: [Wall Race](wall-race.md) (Phase 4b).
+  players in Phase 6. Variant on a 9×11 board: [Wall Race](wall-race.md) (Phase 4b).
 - **Where:** Mini App, opened from an invitation in the chat, like Four in a row.
 - **Engine:** `packages/games/src/walls/` (built in Phase 4 step E; no bot yet)
 - **Bot handlers:** `apps/bot-games/src/walls/` (built in Phase 4 step F; offered in chats from step G)

@@ -318,34 +318,34 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       return game;
     }
 
-    it('plays on the 9×13 board: a pawn move and a wall on the bottom anchors', async () => {
+    it('plays on the 9×11 board: a pawn move and a wall on the bottom anchors', async () => {
       const game = await raceGame();
-      const pawn = await raceMove(game.id, ADA, { version: 0, move: { to: 101 } });
+      const pawn = await raceMove(game.id, ADA, { version: 0, move: { to: 83 } });
       expect(pawn.status).toBe(200);
       expect(await pawn.json()).toMatchObject({
         version: 1,
-        state: { pawns: [101, 114], turn: 1 },
+        state: { pawns: [83, 96], turn: 1 },
       });
 
-      const wall = await raceMove(game.id, BEN, { version: 1, move: { h: 95 } });
+      const wall = await raceMove(game.id, BEN, { version: 1, move: { h: 79 } });
       expect(wall.status).toBe(200);
       expect(((await wall.json()) as GameSnapshot<WallsState>).state).toMatchObject({
-        walls: { h: [95], v: [] },
+        walls: { h: [79], v: [] },
         wallsLeft: [10, 9],
       });
     });
 
     it('refuses moves off the board and stale versions', async () => {
       const game = await raceGame();
-      for (const move of [{ h: 96 }, { to: 117 }, { to: 92 }]) {
+      for (const move of [{ h: 80 }, { to: 99 }, { to: 74 }]) {
         const res = await raceMove(game.id, ADA, { version: 0, move });
         expect(res.status, JSON.stringify(move)).toBe(422);
       }
-      expect((await raceMove(game.id, ADA, { version: 2, move: { to: 101 } })).status).toBe(409);
+      expect((await raceMove(game.id, ADA, { version: 2, move: { to: 83 } })).status).toBe(409);
     });
 
     it('edits the chat message once, when a pawn reaches the top row', async () => {
-      const game = await raceGame({ pawns: [101, 15], turn: 1 });
+      const game = await raceGame({ pawns: [83, 15], turn: 1 });
       await attachMessage(db, game.id, -100123, 44);
       const res = await raceMove(game.id, BEN, { version: 0, move: { to: 6 } });
       expect(res.status).toBe(200);

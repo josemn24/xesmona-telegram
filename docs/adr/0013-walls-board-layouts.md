@@ -5,7 +5,7 @@
 
 ## Context
 
-Wall Race ([games/wall-race.md](../games/wall-race.md)) is Walls on a 9×13 board where both pawns
+Wall Race ([games/wall-race.md](../games/wall-race.md)) is Walls on a 9×11 board where both pawns
 start at the bottom and race to the top row. The rules of a turn (pawn moves, jumps, wall
 overlaps, the path check, no draws) are the same. What changes is data: the board size, the start
 squares and the goal row of each seat. Jumps, alternating starts, 10 walls per player and the
@@ -30,7 +30,7 @@ Options:
 Option 2, with Wall Race as its own game type.
 
 - **Layout:** `{ columns, rows, starts, goalRows }`. `WALLS` is today's 9×9
-  layout and `WALL_RACE` the 9×13 one. Board helpers (`square`, `rowOf`, `blockedMask`,
+  layout and `WALL_RACE` the 9×11 one. Board helpers (`square`, `rowOf`, `blockedMask`,
   `step`, the path search, notation) take the layout, and the engine is built from it:
   `walls` and `wallRace` are two `GameEngine`s from one factory, with types `'walls'` and
   `'wall-race'`. Both stay in `packages/games/src/walls/` and `@xesmona/games/walls`.
@@ -54,7 +54,7 @@ Option 2, with Wall Race as its own game type.
 - Rule changes that aren't layout data (dropping the straight jump, "equal turns") would need a
   rule flag. None is planned: Wall Race keeps Walls' rules.
 - The hot path (the path search, thousands of times per bot move) reads sizes from the layout
-  instead of constants. Not measurable at 117 squares; the bot's time budget is checked on 9×13
+  instead of constants. Not measurable at 99 squares; the bot's time budget is checked on 9×11
   in 4c.
 - Another `games.game_type` migration, which must be pushed before the code that uses it is
   deployed ([deploy.md](../deploy.md), step 1).

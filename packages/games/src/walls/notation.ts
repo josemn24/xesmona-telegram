@@ -1,4 +1,4 @@
-// Walls notation, as seen by seat 0: columns a–i from the left, rows 1–9 from the bottom (1–13
+// Walls notation, as seen by seat 0: columns a–i from the left, rows 1–9 from the bottom (1–11
 // on Wall Race's board). Only for display (move list, chat texts); nothing parses it.
 
 import type { Move } from './engine';

@@ -58,26 +58,26 @@ describe('walls geometry', () => {
 describe('wall race geometry', () => {
   const race = createGeometry(WALL_RACE_BOARD);
 
-  it('is 9 squares wide and 13 tall', () => {
-    expect([race.width, race.height]).toEqual([900, 1300]);
-    expect(race.squareCentre(110)).toEqual({ x: 250, y: 1250 });
-    expect(race.squareCentre(116)).toEqual({ x: 850, y: 1250 });
+  it('is 9 squares wide and 11 tall', () => {
+    expect([race.width, race.height]).toEqual([900, 1100]);
+    expect(race.squareCentre(92)).toEqual({ x: 250, y: 1050 });
+    expect(race.squareCentre(98)).toEqual({ x: 850, y: 1050 });
   });
 
   it('snaps to the anchors of the taller board', () => {
-    expect(race.snap(race.anchorPoint(95))).toBe(95);
-    expect(race.snap({ x: 0, y: 1300 })).toBe(WALL_RACE_BOARD.anchor(11, 0));
-    expect(race.snap({ x: 900, y: 1300 })).toBe(95);
-    expect(race.snap({ x: 450, y: 1351 })).toBeNull();
-    expect(race.snap({ x: 420, y: 1340 })).toBe(WALL_RACE_BOARD.anchor(11, 3));
+    expect(race.snap(race.anchorPoint(79))).toBe(79);
+    expect(race.snap({ x: 0, y: 1100 })).toBe(WALL_RACE_BOARD.anchor(9, 0));
+    expect(race.snap({ x: 900, y: 1100 })).toBe(79);
+    expect(race.snap({ x: 450, y: 1151 })).toBeNull();
+    expect(race.snap({ x: 420, y: 1140 })).toBe(WALL_RACE_BOARD.anchor(9, 3));
   });
 
   it('draws vertical walls in the bottom rows', () => {
-    expect(race.wallLine({ orientation: 'v', at: 88 })).toEqual({
+    expect(race.wallLine({ orientation: 'v', at: 72 })).toEqual({
       x1: 100,
-      y1: 1100,
+      y1: 900,
       x2: 100,
-      y2: 1300,
+      y2: 1100,
     });
   });
 });
