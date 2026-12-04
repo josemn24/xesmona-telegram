@@ -1,6 +1,6 @@
 # Wall Race
 
-- **Status:** designed (2026-12-04), Phase 4b. Built before the Walls bot, which moves to 4c and
+- **Status:** built (2026-12-04), not released yet: Phase 4b. Built before the Walls bot, which moves to 4c and
   then covers both games.
 - **Where:** Mini App, opened from an invitation in the chat, like Walls.
 - **Engine:** `packages/games/src/walls/`, the Walls engine with a second board layout
@@ -103,7 +103,7 @@ The Walls screen, board, wall tray, drag and drop, haptics and notices, with the
   included, sees seat 0's view, the same one the notation uses.
 - **Board:** 9 × 13 squares. It is sized by whichever is tighter, the width or the height left
   after the player bars and the wall tray, so the screen never scrolls. At 375 × 812 the squares
-  are about 38 px; at 375 × 640 about 32 px.
+  are about 38 px; at 375 × 640 about 26 px (measured in the local browser).
 - **Goal:** one finish line along the top edge in the accent colour, instead of one line per
   seat in pawn colours.
 - **Players:** the same bars as Walls (name, colour, walls left), the opponent above the board
@@ -112,4 +112,10 @@ The Walls screen, board, wall tray, drag and drop, haptics and notices, with the
 
 ## Verified and pending
 
-Nothing built yet. Release checklist in the plan.
+Built on `feature/wall-race` (2026-12-04) and checked in the local browser (mocked Telegram,
+signed dev sessions, 375 × 812 and 375 × 640): both pawns on the bottom row, one finish line,
+nobody's board turned, a pawn move and a wall on the bottom anchors saved, the two-row jump
+behind the other pawn, no page scroll. Walls looks as before (seat 1's board turned, two goal
+lines). **Still to do:** the test bot in Telegram, then the release in
+[plans/phase-4b-wall-race.md](../plans/phase-4b-wall-race.md#e-wall-race-screen-and-release),
+and checking that 26 px squares are usable on a short phone.

@@ -93,10 +93,15 @@ wall_race_game_type`, review the SQL, `pnpm db:reset`, `pnpm db:types`.
 - `apps/bot-games/src/wall-race/`: `game.ts` (`ChatGame` with `wallRace`, name "Wall Race",
   command `race`, prefix `wr`), `keyboard.ts`. Texts reuse Walls' `gameText` with the game's name
   and result line passed in, rather than a copy.
-- Mount the Mini App API for `wall-race` without adding it to `CHAT_GAMES`, as Walls did in its
-  step F (an unreleased list), plus a test that it isn't offered yet.
+- Add Wall Race to `CHAT_GAMES` directly: nothing on `feature/wall-race` reaches production
+  before the merge, so the unreleased list Walls used in its step F isn't needed.
 - **Tests:** the db tests Walls has for its API (moves, malformed moves, stale version,
   outsider, a win that edits the message once, lookup), `wr*` callback data under 64 bytes.
+
+_Code done (2026-12-04), steps A–D and E's screen: the layout refactor (Walls' tests unchanged),
+the `WALL_RACE` engine, the layout-aware board, the `wall-race` game type, `/race` and the
+`WallRaceScreen`. Checked in the local browser; see [wall-race.md](../games/wall-race.md#verified-and-pending).
+Still to do: the release below._
 
 ### E. Wall Race screen and release
 
@@ -134,7 +139,7 @@ implemented) and ADR 0013 (accepted).
 
 - **The refactor breaks Walls in production.** Mitigation: A changes no assertion, the seeded
   playouts cover the rules, and Walls is replayed in Telegram before release.
-- **A tall board is cramped on short screens.** At 375 × 640 the squares are about 32 px,
+- **A tall board is cramped on short screens.** At 375 × 640 the squares are about 26 px,
   below the 44 px touch guideline. Pawn targets are whole squares and walls snap, so it should
   be usable; check it in step C on a real phone, and drop to 9 × 11 if it isn't.
 - **The race is decided by who moves first,** or following the leader is too strong. The rules

@@ -1,11 +1,11 @@
 import { fourInARow } from '@xesmona/games/four-in-a-row';
-import { walls } from '@xesmona/games/walls';
+import { wallRace, walls } from '@xesmona/games/walls';
 import { describe, expect, it } from 'vitest';
 import { SCREENS, screenLoader } from './screens';
 
 describe('screens', () => {
   it("are keyed by the engines' game types", () => {
-    expect(Object.keys(SCREENS)).toEqual([fourInARow.type, walls.type]);
+    expect(Object.keys(SCREENS)).toEqual([fourInARow.type, walls.type, wallRace.type]);
   });
 
   it('know no other type, not even an inherited key', () => {
