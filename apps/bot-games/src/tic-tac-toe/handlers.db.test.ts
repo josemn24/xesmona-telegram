@@ -9,9 +9,10 @@ import { initialState, startingSeat, ticTacToe, type State } from '@xesmona/game
 import { Bot, GrammyError } from 'grammy';
 import type { Update, UserFromGetMe } from 'grammy/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { registerInvitations } from '../games/invitations';
 import { markRendered } from '../games/store';
-import { registerTicTacToe } from './handlers';
 import { createGame, findGame, saveGame, upsertUser, type Game as AnyGame } from '../games/store';
+import { ticTacToeGame } from './game';
 
 type Game = AnyGame<State>;
 
@@ -81,7 +82,7 @@ function harness(db: Db, fail: string[] = []) {
         : true;
     return { ok: true, result } as unknown as Awaited<ReturnType<typeof prev>>;
   });
-  registerTicTacToe(bot, db, 'games');
+  registerInvitations(bot, db, 'games', ticTacToeGame, undefined);
   return { bot, calls: (method: string) => calls.filter((c) => c.method === method) };
 }
 

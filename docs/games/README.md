@@ -56,7 +56,10 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
 1. Write its page here (rules, state, move format, bot) and add it to the catalogue.
 2. Engine in `packages/games/src/<game>/` with `engine.ts`, `ai.ts` and tests, implementing
    `GameEngine`. No other package may be needed.
-3. Register it in the bot (`apps/bot-games/src/<game>/`) and, if it is a Mini App game, add its
-   screen in `apps/miniapp-games/src/<game>/`.
+3. In the bot, describe it as a `ChatGame` in `apps/bot-games/src/<game>/game.ts` (engine, name,
+   command, callback prefix and the message of a started game) and add it to `CHAT_GAMES` in
+   `src/catalog.ts`: the command, invitations, inline results, `/start` line and Mini App routes
+   come from that list ([games/invitations.ts](../../apps/bot-games/src/games/invitations.ts)).
+   If it is a Mini App game, add its screen in `apps/miniapp-games/src/<game>/`.
 4. Record any decision that is not obvious from the code in an ADR.
 5. Update the roadmap in the overview.

@@ -1,19 +1,9 @@
 // User-facing texts (English for now; i18n will use Telegram's language_code).
 import { BOT_LEVEL_NAMES } from '@xesmona/games';
 import { markOf, outcome, startingSeat, type Seat, type State } from '@xesmona/games/tic-tac-toe';
-import { InlineKeyboard } from 'grammy';
 import type { GameView } from '../games/render';
-import { MARK_EMOJI, boardKeyboard, invitationKeyboard } from './keyboard';
+import { MARK_EMOJI, boardKeyboard } from './keyboard';
 import type { Game } from '../games/store';
-
-export const invitationText = (name: string) =>
-  `${name} wants to play tic-tac-toe. Who's in?\n\nOr play against the bot.`;
-
-export const EXPIRED_INVITATION_TEXT =
-  'This tic-tac-toe invitation expired: nobody joined. Send /play for a new one.';
-
-export const levelText = (name: string) =>
-  `${name} is playing tic-tac-toe vs the bot.\nPick a level:`;
 
 export function boardText(game: Game<State>): string {
   const starting = startingSeat(game.mode ?? 'pvp', game.round);
@@ -39,16 +29,7 @@ export function boardText(game: Game<State>): string {
   return `${header}\n\nTurn: ${label(game.state.turn)}`;
 }
 
-/** The game's chat message for its current state (also used by the render worker). */
-export function gameView(game: Game<State>): GameView {
-  if (game.status === 'waiting') {
-    return {
-      text: invitationText(game.players[0]?.displayName ?? '?'),
-      keyboard: invitationKeyboard(game),
-    };
-  }
-  if (game.status === 'expired' && game.mode === null) {
-    return { text: EXPIRED_INVITATION_TEXT, keyboard: new InlineKeyboard() };
-  }
+/** The message of a started game: the board, then the result. */
+export function boardView(game: Game<State>): GameView {
   return { text: boardText(game), keyboard: boardKeyboard(game) };
 }

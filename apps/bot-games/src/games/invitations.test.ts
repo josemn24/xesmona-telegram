@@ -1,0 +1,188 @@
+// The shared invitation code without a database: buttons, texts and inline results of every game
+// in the bot's list. The handlers themselves are covered by tic-tac-toe/handlers.db.test.ts.
+import type { TurnState } from '@xesmona/games';
+import type { InlineKeyboard } from 'grammy';
+import { describe, expect, it } from 'vitest';
+import { CHAT_GAMES } from '../catalog';
+import { fourInARowGame } from '../four-in-a-row/game';
+import { ticTacToeGame } from '../tic-tac-toe/game';
+import { CALLBACK_DATA_MAX_BYTES } from './callback';
+import { gameOf, ticTacToeWithoutBot } from './fixtures';
+import {
+  chatView,
+  inlineInvitationKeyboard,
+  inlineLevelKeyboard,
+  inlineResults,
+  invitationKeyboard,
+  levelKeyboard,
+  type ChatGame,
+} from './invitations';
+import type { Game } from './store';
+import {
+  expiredInvitationText,
+  invitationText,
+  levelText,
+  noMiniAppText,
+  ownGameText,
+  startLine,
+} from './texts';
+
+const MINIAPP_URL = 'https://t.me/test_bot/games';
+const ID = '3f2b8c1e-9a4d-4e7b-8c21-5d6f7a8b9c0d';
+const HEX = '3f2b8c1e9a4d4e7b8c215d6f7a8b9c0d';
+const ADA = { seat: 0, kind: 'human', telegramUserId: 1, displayName: 'Ada' } as const;
+
+/** Every button's callback_data or url, in order. */
+const buttons = (keyboard: InlineKeyboard) =>
+  keyboard.inline_keyboard
+    .flat()
+    .map((b) => ('callback_data' in b ? b.callback_data : 'url' in b ? b.url : b.text));
+
+const gameFor = (game: ChatGame<TurnState>, fields: Partial<Game<TurnState>> = {}) =>
+  gameOf(game.engine.initialState(0), { gameType: game.engine.type, id: ID, ...fields });
+
+describe('callback data', () => {
+  it('keeps the formats of buttons already in chats', () => {
+    const invitation = gameFor(ticTacToeGame, { status: 'waiting', version: 7 });
+    expect(buttons(invitationKeyboard(ticTacToeGame, invitation))).toEqual([
+      `ttj:${HEX}:7`,
+      `ttb:${HEX}:7`,
+    ]);
+    expect(buttons(levelKeyboard(fourInARowGame, invitation))).toEqual([
+      `c4l:${HEX}:e:7`,
+      `c4l:${HEX}:n:7`,
+      `c4l:${HEX}:h:7`,
+    ]);
+    expect(buttons(inlineInvitationKeyboard(fourInARowGame, 42))).toEqual(['c4i:j:42', 'c4i:b:42']);
+    expect(buttons(inlineLevelKeyboard(ticTacToeGame, 42))).toEqual([
+      'tti:e:42',
+      'tti:n:42',
+      'tti:h:42',
+    ]);
+    const over = gameFor(fourInARowGame, { status: 'finished', mode: 'pvp', version: 9 });
+    expect(
+      buttons(chatView<TurnState>(fourInARowGame, MINIAPP_URL)?.(over).keyboard ?? fail()),
+    ).toEqual([`c4r:${HEX}:9`, `${MINIAPP_URL}?startapp=${HEX}`]);
+  });
+
+  it.each(CHAT_GAMES.map((game) => [game.engine.type, game] as const))(
+    '%s stays within 64 bytes at the largest version and user id',
+    (_type, game) => {
+      const version = 2_147_483_647;
+      const creator = Number.MAX_SAFE_INTEGER;
+      const view = chatView(game, MINIAPP_URL) ?? fail();
+      const waiting = gameFor(game, { status: 'waiting', mode: null, version });
+      const keyboards = [
+        invitationKeyboard(game, waiting),
+        levelKeyboard(game, waiting),
+        inlineInvitationKeyboard(game, creator),
+        inlineLevelKeyboard(game, creator),
+        view(gameFor(game, { status: 'playing', version })).keyboard,
+        view(gameFor(game, { status: 'expired', version })).keyboard,
+      ];
+      const data = keyboards.flatMap(buttons).filter((d) => !d.startsWith('https://'));
+      expect(data.length).toBeGreaterThan(8);
+      for (const d of data) {
+        expect(Buffer.byteLength(d, 'utf8')).toBeLessThanOrEqual(CALLBACK_DATA_MAX_BYTES);
+      }
+    },
+  );
+});
+
+describe('texts', () => {
+  it('are the same as before the invitation code was shared', () => {
+    expect(invitationText(ticTacToeGame, 'Ada')).toBe(
+      "Ada wants to play tic-tac-toe. Who's in?\n\nOr play against the bot.",
+    );
+    expect(levelText(ticTacToeGame, 'Ada')).toBe(
+      'Ada is playing tic-tac-toe vs the bot.\nPick a level:',
+    );
+    expect(expiredInvitationText(ticTacToeGame)).toBe(
+      'This tic-tac-toe invitation expired: nobody joined. Send /play for a new one.',
+    );
+    expect(startLine(ticTacToeGame)).toBe(
+      '/play: tic-tac-toe here, against a friend or against me',
+    );
+    expect(ownGameText(ticTacToeGame)).toBe(
+      'You created this game: wait for someone to join, or play vs the bot.',
+    );
+
+    expect(invitationText(fourInARowGame, 'Ada')).toBe(
+      "Ada wants to play Four in a row. Who's in?\n\nOr play against the bot.",
+    );
+    expect(levelText(fourInARowGame, 'Ada')).toBe(
+      'Ada is playing Four in a row vs the bot.\nPick a level:',
+    );
+    expect(expiredInvitationText(fourInARowGame)).toBe(
+      'This Four in a row invitation expired: nobody joined. Send /four for a new one.',
+    );
+    expect(noMiniAppText(fourInARowGame)).toBe(
+      'Four in a row is played in the Mini App, which is not set up for this bot yet.',
+    );
+    expect(startLine(fourInARowGame)).toBe('/four: Four in a row in the Mini App');
+  });
+
+  it('show the invitation while waiting and the expired text for an unjoined invitation', () => {
+    const view = chatView<TurnState>(ticTacToeGame, undefined) ?? fail();
+    const waiting = view(gameFor(ticTacToeGame, { status: 'waiting', mode: null, players: [ADA] }));
+    expect(waiting.text).toBe(invitationText(ticTacToeGame, 'Ada'));
+    const expired = view(gameFor(ticTacToeGame, { status: 'expired', mode: null }));
+    expect(expired).toMatchObject({ text: expiredInvitationText(ticTacToeGame) });
+    expect(buttons(expired.keyboard)).toEqual([]);
+  });
+});
+
+describe('inline results', () => {
+  it('are the same as before, with ids unique across games', () => {
+    const results = CHAT_GAMES.flatMap((game) => inlineResults(game, MINIAPP_URL, 'Ada', 42));
+    expect(results).toMatchObject([
+      {
+        id: 'tt-challenge',
+        title: 'Challenge someone to tic-tac-toe',
+        description: 'Anyone in this chat can join',
+      },
+      {
+        id: 'tt-vs-bot',
+        title: 'Play tic-tac-toe vs the bot',
+        description: 'Easy, Normal or Hard',
+      },
+      {
+        id: 'c4-challenge',
+        title: 'Challenge someone to Four in a row',
+        description: 'Played in the Mini App; anyone in this chat can join',
+      },
+      {
+        id: 'c4-vs-bot',
+        title: 'Play Four in a row vs the bot',
+        description: 'Easy, Normal or Hard',
+      },
+    ]);
+  });
+
+  it('leave out a Mini App game when there is no Mini App', () => {
+    expect(chatView(fourInARowGame, undefined)).toBeUndefined();
+    expect(inlineResults(fourInARowGame, undefined, 'Ada', 42)).toEqual([]);
+    expect(inlineResults(ticTacToeGame, undefined, 'Ada', 42)).toHaveLength(2);
+  });
+});
+
+describe('a game without a bot', () => {
+  const noBot: ChatGame<TurnState> = { ...ticTacToeGame, engine: ticTacToeWithoutBot };
+
+  it('offers only "Join", in the chat and inline', () => {
+    const invitation = gameFor(noBot, { status: 'waiting', version: 7 });
+    expect(buttons(invitationKeyboard(noBot, invitation))).toEqual([`ttj:${HEX}:7`]);
+    expect(buttons(inlineInvitationKeyboard(noBot, 42))).toEqual(['tti:j:42']);
+    expect(inlineResults(noBot, undefined, 'Ada', 42).map((r) => r.id)).toEqual(['tt-challenge']);
+  });
+
+  it('does not mention the bot', () => {
+    expect(invitationText(noBot, 'Ada')).toBe("Ada wants to play tic-tac-toe. Who's in?");
+    expect(ownGameText(noBot)).toBe('You created this game: wait for someone to join.');
+    expect(startLine(noBot)).toBe('/play: tic-tac-toe here');
+  });
+});
+
+function fail(): never {
+  throw new Error('expected a value');
+}
