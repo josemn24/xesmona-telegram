@@ -3,10 +3,10 @@
 // a ghost aimed 40 px above the pointer and snapped to the nearest anchor, haptics on each new
 // anchor and on the drop.
 import type { Seat } from '@xesmona/games';
-import { canPlaceWall, type Move, type Orientation, type State } from '@xesmona/games/walls';
+import type { Move, Orientation, State, WallsVariant } from '@xesmona/games/walls';
 import { hapticFeedback } from '@tma.js/sdk-react';
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { snap, type Point, type WallPosition } from './geometry';
+import type { Geometry, Point, WallPosition } from './geometry';
 import { dropResult } from './placement';
 
 /** How far above the pointer the ghost is drawn, in CSS px, so a thumb doesn't hide it. */
@@ -42,7 +42,12 @@ const haptic = {
 };
 
 /** A client (CSS px) point in the group's board units, through its transform (and 180° turn). */
-function locate(group: SVGGElement | null, clientX: number, clientY: number) {
+function locate(
+  snap: Geometry['snap'],
+  group: SVGGElement | null,
+  clientX: number,
+  clientY: number,
+) {
   const ctm = group?.getScreenCTM();
   if (!ctm) return { at: null, aim: null, unitsPerPx: 1 };
   const point = new DOMPoint(clientX, clientY - GHOST_OFFSET_PX).matrixTransform(ctm.inverse());
@@ -51,6 +56,9 @@ function locate(group: SVGGElement | null, clientX: number, clientY: number) {
 }
 
 interface Options {
+  /** The game's rules and board, and the board's geometry. */
+  variant: WallsVariant;
+  geometry: Geometry;
   state: State;
   /** The viewer's seat; dragging only starts when `enabled`. */
   seat: Seat | null;
@@ -58,8 +66,10 @@ interface Options {
   onPlace: (move: Move) => void;
 }
 
-export function useWallDrag({ state, seat, enabled, onPlace }: Options) {
+export function useWallDrag({ variant, geometry, state, seat, enabled, onPlace }: Options) {
   const boardRef = useRef<SVGGElement>(null);
+  const at = (clientX: number, clientY: number) =>
+    locate(geometry.snap, boardRef.current, clientX, clientY);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [notice, setNotice] = useState<string>();
   // Mirrors `drag` for the event handlers, which can fire before React re-renders.
@@ -78,14 +88,14 @@ export function useWallDrag({ state, seat, enabled, onPlace }: Options) {
     update({
       orientation,
       pointerId: event.pointerId,
-      ...locate(boardRef.current, event.clientX, event.clientY),
+      ...at(event.clientX, event.clientY),
     });
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     const current = dragRef.current;
     if (!current || event.pointerId !== current.pointerId) return;
-    const next = { ...current, ...locate(boardRef.current, event.clientX, event.clientY) };
+    const next = { ...current, ...at(event.clientX, event.clientY) };
     if (next.at !== null && next.at !== current.at) haptic.tick();
     update(next);
   };
@@ -93,9 +103,9 @@ export function useWallDrag({ state, seat, enabled, onPlace }: Options) {
   const onPointerUp = (event: ReactPointerEvent<HTMLElement>) => {
     const current = dragRef.current;
     if (!current || event.pointerId !== current.pointerId || seat === null) return;
-    const { at } = locate(boardRef.current, event.clientX, event.clientY);
+    const dropped = at(event.clientX, event.clientY).at;
     update(null);
-    const result = dropResult(state, seat, current.orientation, at);
+    const result = dropResult(state, seat, current.orientation, dropped, variant.rules);
     if ('notice' in result) {
       haptic.error();
       setNotice(result.notice);
@@ -118,7 +128,7 @@ export function useWallDrag({ state, seat, enabled, onPlace }: Options) {
       ? {
           orientation: drag.orientation,
           at: drag.at,
-          legal: canPlaceWall(state, seat, drag.orientation, drag.at),
+          legal: variant.rules.canPlaceWall(state, seat, drag.orientation, drag.at),
         }
       : null;
 

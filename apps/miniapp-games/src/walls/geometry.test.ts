@@ -1,6 +1,6 @@
-import { anchor, square } from '@xesmona/games/walls';
+import { WALL_RACE_BOARD, anchor, square } from '@xesmona/games/walls';
 import { describe, expect, it } from 'vitest';
-import { BOARD, CELL, anchorPoint, snap, squareCentre, wallLine } from './geometry';
+import { BOARD, CELL, anchorPoint, createGeometry, snap, squareCentre, wallLine } from './geometry';
 
 describe('walls geometry', () => {
   it('centres squares', () => {
@@ -52,5 +52,32 @@ describe('walls geometry', () => {
     expect(wallLine({ orientation: 'v', at })).toEqual({ x1: 400, y1: 200, x2: 400, y2: 400 });
     // The squares either side of an anchor meet at its point.
     expect(squareCentre(square(2, 3)).x + CELL / 2).toBe(400);
+  });
+});
+
+describe('wall race geometry', () => {
+  const race = createGeometry(WALL_RACE_BOARD);
+
+  it('is 9 squares wide and 13 tall', () => {
+    expect([race.width, race.height]).toEqual([900, 1300]);
+    expect(race.squareCentre(110)).toEqual({ x: 250, y: 1250 });
+    expect(race.squareCentre(116)).toEqual({ x: 850, y: 1250 });
+  });
+
+  it('snaps to the anchors of the taller board', () => {
+    expect(race.snap(race.anchorPoint(95))).toBe(95);
+    expect(race.snap({ x: 0, y: 1300 })).toBe(WALL_RACE_BOARD.anchor(11, 0));
+    expect(race.snap({ x: 900, y: 1300 })).toBe(95);
+    expect(race.snap({ x: 450, y: 1351 })).toBeNull();
+    expect(race.snap({ x: 420, y: 1340 })).toBe(WALL_RACE_BOARD.anchor(11, 3));
+  });
+
+  it('draws vertical walls in the bottom rows', () => {
+    expect(race.wallLine({ orientation: 'v', at: 88 })).toEqual({
+      x1: 100,
+      y1: 1100,
+      x2: 100,
+      y2: 1300,
+    });
   });
 });
