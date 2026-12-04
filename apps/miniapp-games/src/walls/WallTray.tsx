@@ -26,7 +26,7 @@ export function WallTray({ enabled, dragging, handlers }: WallTrayProps) {
           role="button"
           aria-label={`${LABELS[orientation]}: drag it onto the board`}
           aria-disabled={!enabled}
-          className={`bg-tg-secondary flex h-14 w-24 touch-none items-center justify-center rounded-xl select-none ${
+          className={`bg-tg-surface-strong flex h-14 w-24 touch-none items-center justify-center rounded-xl select-none ${
             enabled ? 'cursor-grab' : 'opacity-40'
           } ${dragging === orientation ? 'opacity-40' : ''}`}
           {...(enabled ? handlers(orientation) : {})}

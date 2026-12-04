@@ -83,7 +83,8 @@ export function Board({
           width={BOARD + 2 * PAD}
           height={BOARD + 2 * PAD}
           rx={32}
-          fill="var(--color-tg-secondary)"
+          // The grooves between squares show this colour.
+          fill="var(--color-tg-surface-strong)"
         />
         {/* Goal rows: seat 0 heads for the top edge, seat 1 for the bottom one. */}
         {([0, 1] as const).map((seat: Seat) => (
