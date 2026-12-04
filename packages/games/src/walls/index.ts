@@ -42,7 +42,7 @@ function encodeMove(move: Move): Record<string, number> {
 
 /**
  * Walls as a GameEngine. A move is stored as `{ to }` (pawn target square), `{ h }` or `{ v }`
- * (wall anchor). No `chooseMove` until Phase 4b, so there is no "Play vs bot" yet (ADR 0012).
+ * (wall anchor). No `chooseMove` until Phase 4c, so there is no "Play vs bot" yet (ADR 0012).
  */
 export const walls = {
   type: 'walls',

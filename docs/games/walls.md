@@ -1,7 +1,7 @@
 # Walls
 
-- **Status:** implemented for 2 players (Phase 4a, released 2026-12-04); bot in Phase 4b, 4
-  players in Phase 6.
+- **Status:** implemented for 2 players (Phase 4a, released 2026-12-04); bot in Phase 4c, 4
+  players in Phase 6. Variant on a 9×13 board: [Wall Race](wall-race.md) (Phase 4b).
 - **Where:** Mini App, opened from an invitation in the chat, like Four in a row.
 - **Engine:** `packages/games/src/walls/` (built in Phase 4 step E; no bot yet)
 - **Bot handlers:** `apps/bot-games/src/walls/` (built in Phase 4 step F; offered in chats from step G)
@@ -43,7 +43,7 @@ humans could shuffle forever; idle games expire as in ADR 0010 (24 hours waiting
 
 `packages/games/src/walls/`, exported as `@xesmona/games/walls`, implementing `GameEngine` with
 `type: 'walls'`. Files: `engine.ts` (rules), `paths.ts` (BFS and shortest path), `notation.ts`,
-`ai.ts` (Phase 4b), `index.ts` and tests next to each one.
+`ai.ts` (Phase 4c), `index.ts` and tests next to each one.
 
 ### Coordinates
 
@@ -109,7 +109,7 @@ jumps when the straight one is blocked, overlaps and crossings, the path check f
 (including a wall that only blocks the player placing it), running out of walls, winning on
 each goal row, and `legalMoves` agreeing with `applyMove` on random positions.
 
-## Bot (Phase 4b, after 2-player works)
+## Bot (Phase 4c, after 2-player works)
 
 Every evaluation uses the shortest-path length of each pawn to its goal (BFS on 81 squares,
 cheap enough to run thousands of times per move).
@@ -121,13 +121,13 @@ cheap enough to run thousands of times per move).
 | Hard   | Alpha-beta search on the same score with walls limited to those touching either shortest path, deepening until a time budget (`HARD_BUDGET_MS`) |
 
 Hard runs inside the move request like Four in a row's, so the budget keeps it under a few
-hundred milliseconds. Until 4b, the engine has no `chooseMove` and invitations don't offer
+hundred milliseconds. Until 4c, the engine has no `chooseMove` and invitations don't offer
 "Play vs bot" for Walls (ADR 0012).
 
 ## In the chat
 
 Same flow as Four in a row: `/walls` in a group or the Walls entry in inline mode posts an
-invitation with a direct link to the Mini App; a second player joins (or, from 4b, the creator
+invitation with a direct link to the Mini App; a second player joins (or, from 4c, the creator
 picks vs bot); the message is edited once when the game ends, with the result and a rematch
 button. Callback prefix `wl` (`wlj`, `wlb`, `wll`, `wli`, `wlr`), mirroring `c4*`. `/start`
 lists `/walls`.
@@ -191,5 +191,5 @@ and Android and macOS.
 
 Phases, refactors before Walls, and the changes per layer are in
 [plans/phase-4-walls.md](../plans/phase-4-walls.md). In short: 4a is 2-player Walls, released
-once the engine, backend and Mini App are done; 4b adds the bot. Later: a move list strip above
+once the engine, backend and Mini App are done; 4b is the [Wall Race](wall-race.md) variant and 4c adds the bot, for both games. Later: a move list strip above
 the board and 4 players (Phase 6).

@@ -24,7 +24,7 @@ export function gameOf<S>(state: S, fields: Partial<Game<S>> = {}): Game<S> {
   };
 }
 
-/** Tic-tac-toe without a bot, as Walls ships before Phase 4b. */
+/** Tic-tac-toe without a bot, as Walls ships before Phase 4c. */
 export const ticTacToeWithoutBot: GameEngine<State, number, MoveError> = {
   type: ticTacToe.type,
   initialState: ticTacToe.initialState,

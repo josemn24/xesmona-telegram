@@ -62,7 +62,7 @@ F  Walls backend and database           (supabase, bot-games)  needs C, E
 G  Walls Mini App and release           (miniapp-games)        needs D, F
    → merge feature/walls to main and deploy; Phase 4a done: 2-player Walls in production
 H  Walls vs bot                         (packages/games)       needs G
-   → Phase 4b done
+   → Phase 4c done (Wall Race, Phase 4b, comes first: plans/phase-4b-wall-race.md)
 ```
 
 ### A. Baseline and drag spike
@@ -297,7 +297,7 @@ in [deploy.md](../deploy.md) was skipped); after `supabase db push`, Walls was p
 with two accounts on iOS and works. Still to check from the checklist: the remaining items one
 by one, Android and macOS._
 
-### H. Walls vs bot (Phase 4b)
+### H. Walls vs bot (Phase 4c)
 
 - `packages/games/src/walls/ai.ts`: Easy, Normal and Hard as in [walls.md](../games/walls.md);
   `chooseMove` added to the engine object. That alone makes the bot show "Play vs bot" and the

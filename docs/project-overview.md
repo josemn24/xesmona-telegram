@@ -17,6 +17,7 @@ Per-game rules, bots and ideas live in [games/](games/README.md); this is the su
 | Tic-tac-toe   | Chat: 3×3 inline keyboard | MVP, also playable vs bot. Validates the bot, persistence, move versioning and concurrency without a Mini App.                        |
 | Four in a row | Mini App                  | Trivial engine (7×6 with gravity): validates the full Mini App pipeline (`initData` → JWT → Realtime). First version of `GameEngine`. |
 | Walls         | Mini App                  | Pawn race and wall placement. Non-trivial engine; settles `GameEngine`.                                                               |
+| Wall Race     | Mini App                  | Walls variant on a 9×13 board: both pawns start at the bottom and race to the top. Same engine, a second layout.                      |
 | Dice          | Mini App                  | Dice game with its own name and design (not "Barricade", a registered trademark).                                                     |
 
 **Walls** (own name and design; don't use "Quoridor", a registered trademark): 9×9 board; each
@@ -130,7 +131,11 @@ reply and saves both moves before editing the message once.
    [games/walls.md](games/walls.md) and [ADR 0012](adr/0012-second-mini-app-game.md); plan in
    [plans/phase-4-walls.md](plans/phase-4-walls.md). Released (2026-12-04): 2-player Walls in
    production, played in a group with two accounts on iOS. Still to try: the rest of the
-   release checklist, Android and macOS; then the bot (4b)._
+   release checklist, Android and macOS. Next, before the bot: **4b, Wall Race**, a variant on a
+   9×13 board where both pawns start at the bottom and race to the top
+   ([games/wall-race.md](games/wall-race.md), [ADR 0013](adr/0013-walls-board-layouts.md), plan in
+   [plans/phase-4b-wall-race.md](plans/phase-4b-wall-race.md)); then **4c, the bot** for both
+   games._
 5. **Second bot or module (e.g. polls, or single-player puzzles in their own bot,
    [ADR 0011](adr/0011-separate-bot-for-single-player-games.md)):** the module SDK is
    extracted.
