@@ -2,7 +2,7 @@
 
 - **Status:** planned, Phase 4 (2 players). 4 players in Phase 6.
 - **Where:** Mini App, opened from an invitation in the chat, like Four in a row.
-- **Engine (to build):** `packages/games/src/walls/`
+- **Engine:** `packages/games/src/walls/` (built in Phase 4 step E; no bot yet)
 - **Bot handlers (to build):** `apps/bot-games/src/walls/`
 - **Mini App (to build):** `apps/miniapp-games/src/walls/`
 - **Decisions:** [ADR 0005](../adr/0005-play-vs-bot.md),
@@ -32,10 +32,11 @@ BotFather descriptions.
   placement is checked with a breadth-first search for both pawns.
 - **Win:** the first pawn to reach its goal row wins. There are no draws.
 
-Because the path check ignores pawns, a pawn can in rare cases be boxed in by walls and the
-other pawn with no move at all. If the player to move has no legal move (no pawn move and no
-wall that can be placed), the engine passes the turn to the other player. Two humans could
-shuffle forever; idle games expire as in ADR 0010 (24 hours waiting, 7 days idle).
+The path check ignores pawns, but a pawn can still never be left without a move, so there is
+no pass. A pawn with no move would have the other pawn as its only open neighbour, and every
+other open neighbour of that square is a jump target, so both pawns would sit in a closed
+pocket of two squares with no path to either goal row unless the game were already won. Two
+humans could shuffle forever; idle games expire as in ADR 0010 (24 hours waiting, 7 days idle).
 
 ## Engine
 
