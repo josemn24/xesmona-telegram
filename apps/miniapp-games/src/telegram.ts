@@ -1,4 +1,5 @@
 import {
+  hapticFeedback,
   init,
   initData,
   isTMA,
@@ -81,4 +82,9 @@ export async function initTelegram() {
   }
 
   miniApp.ready();
+}
+
+/** The light haptic of a tap on a board. */
+export function tap() {
+  if (hapticFeedback.impactOccurred.isAvailable()) hapticFeedback.impactOccurred('light');
 }

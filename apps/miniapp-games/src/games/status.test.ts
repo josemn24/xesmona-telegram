@@ -1,0 +1,117 @@
+// Built on tic-tac-toe's state: the helpers only read `turn`, so any engine's state will do.
+import type { GameSnapshot } from '@xesmona/games/api';
+import { ticTacToe, type State } from '@xesmona/games/tic-tac-toe';
+import { describe, expect, it } from 'vitest';
+import { applyBroadcast, isMyTurn, playerName, statusText } from './status';
+
+const ADA = { seat: 0, kind: 'human', displayName: 'Ada' } as const;
+const BOB = { seat: 1, kind: 'human', displayName: 'Bob' } as const;
+const BOT = { seat: 1, kind: 'bot', displayName: 'Bot' } as const;
+
+function snapshotOf(fields: Partial<GameSnapshot<State>> = {}): GameSnapshot<State> {
+  return {
+    id: '3f2b8c1e-9a4d-4e7b-8c21-5d6f7a8b9c0d',
+    gameType: ticTacToe.type,
+    status: 'playing',
+    mode: 'pvp',
+    botLevel: null,
+    version: 3,
+    round: 0,
+    state: ticTacToe.initialState(0),
+    result: null,
+    winnerSeat: null,
+    players: [ADA, BOB],
+    you: 0,
+    ...fields,
+  };
+}
+
+const vsBot = (fields: Partial<GameSnapshot<State>> = {}) =>
+  snapshotOf({ mode: 'vs_bot', botLevel: 'hard', players: [ADA, BOT], ...fields });
+
+describe('playerName', () => {
+  it('marks the viewer and names the bot by its level', () => {
+    expect(playerName(snapshotOf(), 0)).toBe('Ada (you)');
+    expect(playerName(snapshotOf(), 1)).toBe('Bob');
+    expect(playerName(snapshotOf({ you: null }), 0)).toBe('Ada');
+    expect(playerName(vsBot(), 1)).toBe('Bot (Hard)');
+    expect(playerName(vsBot({ botLevel: null }), 1)).toBe('Bot');
+  });
+
+  it('shows an empty seat as …', () => {
+    expect(playerName(snapshotOf({ status: 'waiting', players: [ADA] }), 1)).toBe('…');
+  });
+});
+
+describe('isMyTurn', () => {
+  it("is true only on the viewer's turn while playing, before an outcome", () => {
+    expect(isMyTurn(snapshotOf(), null)).toBe(true);
+    expect(isMyTurn(snapshotOf(), { winner: 1 })).toBe(false);
+    expect(isMyTurn(snapshotOf({ state: ticTacToe.initialState(1) }), null)).toBe(false);
+    expect(isMyTurn(snapshotOf({ you: null }), null)).toBe(false);
+    expect(isMyTurn(snapshotOf({ status: 'waiting' }), null)).toBe(false);
+  });
+});
+
+describe('statusText', () => {
+  it('waits for players, and says when the game expired', () => {
+    expect(statusText(snapshotOf({ status: 'waiting' }), null, false)).toBe('Waiting for players…');
+    expect(statusText(snapshotOf({ status: 'expired' }), null, false)).toBe('This game expired.');
+  });
+
+  it('shows whose turn it is', () => {
+    expect(statusText(snapshotOf(), null, false)).toBe('Your turn');
+    expect(statusText(snapshotOf(), null, true)).toBe('Sending…');
+    expect(statusText(snapshotOf({ state: ticTacToe.initialState(1) }), null, false)).toBe(
+      'Waiting for Bob…',
+    );
+    expect(statusText(vsBot({ state: ticTacToe.initialState(1) }), null, false)).toBe(
+      'Waiting for Bot (Hard)…',
+    );
+    expect(statusText(snapshotOf({ you: null }), null, false)).toBe('Ada to move · watching');
+  });
+
+  it('shows a draw from the server or from the engine', () => {
+    const finished = snapshotOf({ status: 'finished', result: 'draw' });
+    expect(statusText(finished, null, false)).toBe('Draw! 🤝');
+    expect(statusText(snapshotOf(), 'draw', true)).toBe('Draw! 🤝');
+  });
+
+  it('names the winner from the server or from the engine', () => {
+    const won = { status: 'finished', result: 'win' } as const;
+    expect(statusText(snapshotOf({ ...won, winnerSeat: 0 }), null, false)).toBe('You win! 🎉');
+    expect(statusText(snapshotOf({ ...won, winnerSeat: 1 }), null, false)).toBe('Bob wins!');
+    expect(statusText(vsBot({ ...won, winnerSeat: 1 }), null, false)).toBe('The bot wins! 🤖');
+    expect(statusText(snapshotOf({ you: null, ...won, winnerSeat: 0 }), null, false)).toBe(
+      'Ada wins!',
+    );
+    // The optimistic outcome shows before the server's answer.
+    expect(statusText(snapshotOf(), { winner: 0 }, true)).toBe('You win! 🎉');
+    expect(statusText(snapshotOf({ ...won }), null, false)).toBe('Game over');
+  });
+});
+
+describe('applyBroadcast', () => {
+  it('takes the game fields from the broadcast and keeps the players and the viewer', () => {
+    const before = vsBot();
+    const state = ticTacToe.initialState(1);
+    const after = applyBroadcast(before, {
+      version: 4,
+      state,
+      status: 'finished',
+      result: 'win',
+      winner_seat: 1,
+      round: 2,
+      mode: 'vs_bot',
+    });
+    expect(after).toEqual({
+      ...before,
+      version: 4,
+      state,
+      status: 'finished',
+      result: 'win',
+      winnerSeat: 1,
+      round: 2,
+    });
+  });
+});
