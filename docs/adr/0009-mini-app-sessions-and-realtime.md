@@ -21,12 +21,17 @@ also the second game, so the shared engine contract is set here.
 
 **Moves go through the API**
 
+- Every Mini App game has the same routes under its type, `/api/games/<type>/…` (ADR 0012):
+  Four in a row's are below.
 - `POST /api/games/four-in-a-row/:id/moves` with `{ version, move }`. The server parses the
   move with the engine, applies it, adds the bot's reply vs bot, and saves everything with
   `save_game` in one transaction. Errors: 403 not a player, 409 stale version or wrong turn,
   422 illegal or malformed move.
 - `GET /api/games/four-in-a-row/:id` returns a snapshot with the caller's seat (`you`), or
   `null` for someone who doesn't play it (read only, no live updates).
+- `GET /api/games/lookup/:id` returns the same snapshot for a game of any Mini App type, so the
+  Mini App can tell the game's type from the id in `startapp`. Games without a Mini App
+  (tic-tac-toe) are 404.
 - The Mini App applies a move optimistically with the same engine and always replaces it with
   the server's answer.
 

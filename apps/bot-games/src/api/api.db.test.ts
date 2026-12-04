@@ -1,11 +1,13 @@
 // Runs against the local Supabase (`pnpm db:start`); skipped when it isn't configured (CI).
 // The games API end to end with signed initData (ADR 0007, ADR 0009).
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
-import type { GameSnapshot, SessionResponse } from '@xesmona/games/api';
+import type { GameLookup, GameSnapshot, SessionResponse } from '@xesmona/games/api';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
+import { ticTacToe } from '@xesmona/games/tic-tac-toe';
 import { signInitData } from '@xesmona/telegram-auth/testing';
 import type { Bot } from 'grammy';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -197,6 +199,46 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       expect(
         (await move(game.id, BEN, { version: game.version, move: { column: 2 } })).status,
       ).toBe(409);
+    });
+  });
+
+  describe('lookup', () => {
+    const lookup = (id: string, user?: typeof ADA) =>
+      app.request(`/lookup/${id}`, { headers: user ? auth(user) : {} });
+
+    it('returns a Mini App game with its type and the caller seat', async () => {
+      const game = await pvp();
+      const res = await lookup(game.id, BEN);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        id: game.id,
+        gameType: fourInARow.type,
+        you: 1,
+        state: game.state,
+      });
+      expect(((await (await lookup(game.id, CY)).json()) as GameLookup).you).toBeNull();
+    });
+
+    it('does not find malformed ids, unknown ids or games without a Mini App', async () => {
+      const chatGame = await createGame(db, {
+        botId: 'games',
+        gameType: ticTacToe.type,
+        createdBy: ADA.id,
+        status: 'waiting',
+        state: ticTacToe.initialState(0),
+        players: [{ seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' }],
+      });
+      if (!chatGame) throw new Error('no game');
+      created.push(chatGame.id);
+      for (const id of ['not-a-uuid', randomUUID(), chatGame.id]) {
+        const res = await lookup(id, ADA);
+        expect(res.status).toBe(404);
+        expect(await res.json()).toEqual({ code: 'not_found' });
+      }
+    });
+
+    it('needs initData', async () => {
+      expect((await lookup(randomUUID())).status).toBe(401);
     });
   });
 });
