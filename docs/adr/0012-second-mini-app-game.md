@@ -50,8 +50,8 @@ them. The order and the checks are in [plans/phase-4-walls.md](../plans/phase-4-
 - `src/games/miniapp-api.ts`: `miniAppGameApi(engine, …)` with `GET /:id` and `POST /:id/moves`,
   mounted once per game under the bot's API (`/api/games/<gameType>`, ADR 0004), so Four in a
   row's routes don't change.
-- A generic `GET /api/games/lookup/:id` (any type) returns the snapshot with its `gameType`, so the
-  Mini App can pick the screen.
+- A generic `GET /api/games/lookup/:id` (any Mini App game type) returns the snapshot with its
+  `gameType`, so the Mini App can pick the screen. Games played only in the chat are 404.
 - `src/games/invitations.ts`: command, join, vs bot, level picker, inline first tap and rematch,
   for any game, from a `ChatGame` description (engine, command, callback prefix, texts, chat
   view, inline results). "Play vs bot" only appears when the engine has `chooseMove`. Callback

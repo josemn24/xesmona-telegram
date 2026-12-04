@@ -129,6 +129,12 @@ without changed assertions.
    `POST /:id/moves`, built on `playTurn`; mounted per game at `/api/games/<type>` so Four in a
    row's URLs don't change. Plus `GET /api/games/lookup/:id` for any game type, returning a
    `GameLookup`. `four-in-a-row/api.ts` is deleted.
+
+   _Done (2026-12-04): `miniAppGameApi(db, api, engine, view)` and `gameLookupApi(db, types)` in
+   `games/miniapp-api.ts`. `src/catalog.ts` holds the chat views (shared with the render
+   worker) and `MINIAPP_GAMES`, the engines that get routes; the lookup only finds games of
+   those types, so a tic-tac-toe id is 404._
+
 3. **Invitation lifecycle and registry.** `games/invitations.ts`:
    `registerInvitations(bot, db, botId, game)` handles the command, join, vs bot, level picker,
    inline first tap and rematch for any game, from a description of the game:

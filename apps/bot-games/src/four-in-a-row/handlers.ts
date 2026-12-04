@@ -57,10 +57,10 @@ const alert = (ctx: CallbackCtx, text: string) =>
   ctx.answerCallbackQuery({ text, show_alert: true });
 
 /**
- * Shows a game's current state in its chat message (callbacks, and the Mini App API when a game
- * ends). A 429 or a transient error queues the render for later (ADR 0010).
+ * Shows a game's current state in its chat message. A 429 or a transient error queues the
+ * render for later (ADR 0010).
  */
-export function renderGameMessage(api: Api, db: Db, game: Game<State>, miniAppUrl: string) {
+function renderGameMessage(api: Api, db: Db, game: Game<State>, miniAppUrl: string) {
   return renderGame(api, db, game, gameView(game, miniAppUrl));
 }
 
