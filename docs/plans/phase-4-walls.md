@@ -187,6 +187,14 @@ outcome)` with tests.
   format doesn't change.
 - `four-in-a-row/` keeps only `Board.tsx` and a thin `FourInARowScreen.tsx`.
 
+_D done (2026-12-04): Vitest covers `games/errors.ts` and `games/status.ts` (`playerName`,
+`isMyTurn`, `statusText`, `applyBroadcast`); `games/useGame.ts` and `games/GameShell.tsx` hold
+what every screen shares. Two changes from the outline above: the hook is
+`useGame(engine, snapshot)`, seeded with the lookup's snapshot so opening a game still makes two
+GETs (the lookup, then the refresh when Realtime goes live); and `games/screens.ts` loads each
+screen with a plain `import()` rather than `React.lazy`, so a chunk that fails to load shows the
+same message as a failed lookup, with no error boundary. Texts and layout are unchanged._
+
 **Then:** with B–D merged into `feature/walls`, replay tic-tac-toe and Four in a row in
 Telegram with the test bot (two players inline and in a group, vs bot, rematch, reconnect).
 This is the gate before any Walls code is wired in. Production replays them again after the

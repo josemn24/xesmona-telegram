@@ -1,0 +1,62 @@
+// What every game screen shows from a snapshot: player names and the status line, plus the merge
+// of a Realtime broadcast. Pure, so they are tested without a DOM.
+import { BOT_LEVEL_NAMES, type Outcome, type Seat, type TurnState } from '@xesmona/games';
+import type { GameBroadcast, GameSnapshot } from '@xesmona/games/api';
+
+/** 'Ada', 'Ada (you)', 'Bot (Hard)', or '…' for a seat nobody has taken yet. */
+export function playerName<State>(snapshot: GameSnapshot<State>, seat: Seat): string {
+  const player = snapshot.players.find((p) => p.seat === seat);
+  if (!player) return '…';
+  if (player.kind === 'bot') {
+    return `Bot${snapshot.botLevel ? ` (${BOT_LEVEL_NAMES[snapshot.botLevel]})` : ''}`;
+  }
+  return seat === snapshot.you ? `${player.displayName} (you)` : player.displayName;
+}
+
+/** The viewer can move now. */
+export function isMyTurn<State extends TurnState>(
+  snapshot: GameSnapshot<State>,
+  outcome: Outcome,
+): boolean {
+  return snapshot.status === 'playing' && snapshot.you === snapshot.state.turn && outcome === null;
+}
+
+/** The line under the board. `outcome` is the engine's, so it shows before the server's answer. */
+export function statusText<State extends TurnState>(
+  snapshot: GameSnapshot<State>,
+  outcome: Outcome,
+  sending: boolean,
+): string {
+  if (snapshot.status === 'waiting') return 'Waiting for players…';
+  if (snapshot.status === 'expired') return 'This game expired.';
+  if (snapshot.status === 'finished' || outcome !== null) {
+    if (snapshot.result === 'draw' || outcome === 'draw') return 'Draw! 🤝';
+    const winner = snapshot.winnerSeat ?? outcome?.winner ?? null;
+    if (winner === null) return 'Game over';
+    if (winner === snapshot.you) return 'You win! 🎉';
+    const player = snapshot.players.find((p) => p.seat === winner);
+    if (player?.kind === 'bot') return 'The bot wins! 🤖';
+    return `${player?.displayName ?? '?'} wins!`;
+  }
+  const turn = snapshot.state.turn;
+  if (snapshot.you === null) return `${playerName(snapshot, turn)} to move · watching`;
+  if (isMyTurn(snapshot, outcome)) return sending ? 'Sending…' : 'Your turn';
+  return `Waiting for ${playerName(snapshot, turn)}…`;
+}
+
+/** The snapshot after a Realtime `game` broadcast; players and the viewer's seat don't change. */
+export function applyBroadcast<State>(
+  snapshot: GameSnapshot<State>,
+  payload: GameBroadcast<State>,
+): GameSnapshot<State> {
+  return {
+    ...snapshot,
+    version: payload.version,
+    state: payload.state,
+    status: payload.status,
+    result: payload.result,
+    winnerSeat: payload.winner_seat,
+    round: payload.round,
+    mode: payload.mode,
+  };
+}

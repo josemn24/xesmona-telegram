@@ -60,6 +60,8 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
    command, callback prefix and the message of a started game) and add it to `CHAT_GAMES` in
    `src/catalog.ts`: the command, invitations, inline results, `/start` line and Mini App routes
    come from that list ([games/invitations.ts](../../apps/bot-games/src/games/invitations.ts)).
-   If it is a Mini App game, add its screen in `apps/miniapp-games/src/<game>/`.
+   If it is a Mini App game, add its board and a `<Game>Screen.tsx` (the shared `useGame` and
+   `GameShell` around the board) in `apps/miniapp-games/src/<game>/`, and one entry in
+   `SCREENS` ([games/screens.ts](../../apps/miniapp-games/src/games/screens.ts)).
 4. Record any decision that is not obvious from the code in an ADR.
 5. Update the roadmap in the overview.

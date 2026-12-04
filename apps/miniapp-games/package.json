@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -18,7 +19,8 @@
     "@xesmona/config": "workspace:*",
     "tailwindcss": "^4.3.5",
     "typescript": "catalog:",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vitest": "catalog:"
   },
   "dependencies": {
     "@supabase/supabase-js": "catalog:",
