@@ -208,8 +208,7 @@ alongside C and D. Rules, coordinates, state and moves as in [walls.md](../games
 - `paths.ts`: BFS distance to a goal row, `hasPath`, and the shortest path (for the bot later and
   for tests).
 - `engine.ts`: `initialState`, `applyMove` with every error, `outcome`, `legalMoves`,
-  `pawnTargets` (the Mini App highlights them), `canPlaceWall` (the Mini App's drag preview). The
-  turn passes automatically when the player to move has no legal move.
+  `pawnTargets` (the Mini App highlights them), `canPlaceWall` (the Mini App's drag preview).
 - `notation.ts`: `squareName`, `toNotation`.
 - `index.ts`: the `GameEngine` object (`type: 'walls'`), with no `chooseMove`.
 - Performance: the wall check runs one BFS per pawn; `legalMoves` up to ~130 checks. Measure it
@@ -218,6 +217,16 @@ alongside C and D. Rules, coordinates, state and moves as in [walls.md](../games
 **Tests:** every rule in walls.md, plus random playouts (thousands of random legal games from a
 seeded `rng`): every game ends, `legalMoves` always agrees with `applyMove`, walls never overlap,
 both pawns always have a path, wall counts never go negative.
+
+_Done (2026-12-04): `@xesmona/games/walls` with `paths.ts` (blocked-direction mask per square,
+BFS, `shortestPath`), `engine.ts` (`pawnTargets`, `wallError` / `canPlaceWall`, `legalMoves`,
+`applyMove`), `notation.ts` and the `walls` engine object without `chooseMove`. Two changes from
+the outline above: there is no turn pass, because a pawn can never be left without a move (proof
+in walls.md, and asserted on every ply of the playouts); and the playouts are 300 seeded games
+(half random legal moves, half shortest-path steps, so they end) with a full
+`legalMoves`/`applyMove` comparison over all 81 squares and 128 walls on every ply of the first
+40, since thousands of fully checked games took too long for `pnpm check`. A crowded board
+(18 walls) measures about 0.6 ms for `legalMoves` plus 128 wall checks, a few µs per check._
 
 ### F. Walls backend and database
 
