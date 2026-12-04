@@ -141,4 +141,8 @@ reply and saves both moves before editing the message once.
    extracted.
 6. **Walls for 4 players, original dice game and rankings.**
 
+**Outside the phases:** rock, paper, scissors in the chat (built 2026-12-04, not released yet),
+the first game with simultaneous, hidden moves ([games/rock-paper-scissors.md](games/rock-paper-scissors.md),
+[ADR 0014](adr/0014-simultaneous-hidden-moves.md)).
+
 **Backlog:** chess.

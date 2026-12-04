@@ -1,7 +1,6 @@
 # Planned games and ideas
 
-Games not built yet. **Walls** and the **dice game** have a roadmap phase; the rest are
-proposals. Nothing here is a final rule set: it records intent so decisions aren't lost. When a
+Games not built yet. The **dice game** has a roadmap phase; the rest are proposals. Nothing here is a final rule set: it records intent so decisions aren't lost. When a
 game is started, move it to its own page and mark it in the [catalogue](README.md).
 
 ## Walls
@@ -34,31 +33,10 @@ next to a wall, previewing a wall, the bot) are answered there.
 
 ## Rock, paper, scissors
 
-- **Status:** idea
-- **Where:** chat (three buttons)
-- **Why it's worth it:** very cheap and social: a quick duel in a group. As a game it's thin
-  (random play is optimal), so its value is the social use and what it teaches the engine.
-- **One round per game** (decided 2026-12-04): a game is a single throw, with no score, round
-  count or best-of. A **rematch** button at the end covers players who want a series. This
-  keeps the state to one choice per seat and the hidden-move mechanic free of noise.
-- **Ties:** the same message shows "Tie! Choose again" and both players choose again until one
-  wins, so every game has a winner. It's still one game with one result.
-- **Rankings:** a single throw is almost pure luck, so games don't count towards rankings (or
-  go in a separate one).
-- **Simultaneous, hidden moves:** both players choose at the same time and neither may see
-  the other's choice before choosing. No current game has this. In chat it's simple: the choice
-  travels in `callback_data`, which the opponent doesn't see. The server stores it, and the
-  message only shows "✅ <player> has chosen" until both have chosen, then reveals both. The
-  engine contract assumes alternating turns and a public state, so this needs either a
-  "both seats to move" turn or a per-seat hidden choice. It's a small first step towards the
-  hidden state that Battleship needs.
-- **Bot:** a single level, uniform random (decided 2026-12-04). In one throw random is optimal,
-  and a pattern-exploiting bot would need the player's history from earlier games, outside the
-  game state. The bot must choose without seeing the human's choice; the server enforces it.
-- **Variant, odds and evens:** the same simultaneous-choice mechanic. One player is odd, the
-  other even, both show 0–5 fingers, and the parity of the sum decides. It's almost pure chance,
-  so it fits better as a mode of this game, or as a way to decide who starts other duels, than
-  as a game of its own.
+Moved to its own page: [rock-paper-scissors.md](rock-paper-scissors.md). The odds and evens
+variant, the same simultaneous-choice mechanic with 0–5 fingers and the parity of the sum,
+stays an idea: it fits better as a mode of that game, or as a way to decide who starts other
+duels, than as a game of its own.
 
 ## Checkers
 
@@ -85,8 +63,8 @@ next to a wall, previewing a wall, the bot) are answered there.
   show the opponent's fleet. It needs per-seat views: the server sends each seat only what it
   may see. This is an architecture change, not only an engine change.
 - **Simultaneous setup:** both players place their fleet at the same time, the same mechanic
-  as [Rock, paper, scissors](#rock-paper-scissors). Building that first is a smaller step
-  towards hidden information.
+  as [Rock, paper, scissors](rock-paper-scissors.md), already built
+  ([ADR 0014](../adr/0014-simultaneous-hidden-moves.md)). Per-seat views are the step left.
 - **Bot:** Easy = random shots; Normal = hunt and target (after a hit, shoot around it);
   Hard = shoot where a ship is most likely (probability density).
 - **Cost:** high.
