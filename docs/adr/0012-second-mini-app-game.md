@@ -1,6 +1,6 @@
 # ADR 0012: What Walls changes in the shared game code
 
-- Status: proposed (2026-12-03)
+- Status: accepted (2026-12-04; proposed 2026-12-03)
 - Builds on: ADR 0005 (play vs bot), ADR 0007 (opening Mini Apps), ADR 0009 (Mini App sessions
   and Realtime)
 

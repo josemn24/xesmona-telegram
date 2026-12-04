@@ -1,11 +1,18 @@
-// Contract shared by every game engine (GameEngine v1). Engines are pure: no dependency on
-// React, grammY or Supabase, so the server and the Mini Apps run the same rules.
+// Contract shared by every game engine (GameEngine v2, ADR 0012). Engines are pure: no
+// dependency on React, grammY or Supabase, so the server and the Mini Apps run the same rules.
 
 export type Seat = 0 | 1;
 export type Mode = 'pvp' | 'vs_bot';
 export type BotLevel = 'easy' | 'normal' | 'hard';
 
 export const BOT_LEVELS: readonly BotLevel[] = ['easy', 'normal', 'hard'];
+
+/** User-facing level names, shared by the chat and the Mini Apps. */
+export const BOT_LEVEL_NAMES: Record<BotLevel, string> = {
+  easy: 'Easy',
+  normal: 'Normal',
+  hard: 'Hard',
+};
 
 /** `line` lists the cells that made the win, when the game can show them. */
 export type Outcome = { winner: Seat; line?: readonly number[] } | 'draw' | null;
@@ -29,8 +36,12 @@ export interface GameEngine<State extends TurnState, Move, MoveError extends str
   applyMove(state: State, seat: Seat, move: Move): MoveResult<State, MoveError>;
   outcome(state: State): Outcome;
   legalMoves(state: State): Move[];
-  /** The bot's move for `seat` (the seat to move). `rng` is injected for deterministic tests. */
-  chooseMove(state: State, seat: Seat, level: BotLevel, rng?: () => number): Move;
+  /**
+   * The bot's move for `seat` (the seat to move). `rng` is injected for deterministic tests.
+   * An engine without it has no bot: invitations don't offer "Play vs bot" and the server
+   * rejects `vs_bot` games of its type (ADR 0012).
+   */
+  chooseMove?(state: State, seat: Seat, level: BotLevel, rng?: () => number): Move;
 }
 
 export const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
