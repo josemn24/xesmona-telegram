@@ -119,6 +119,12 @@ without changed assertions.
    `not_your_turn`, `invalid_move`). Used by the tic-tac-toe move callback and the Mini App API.
    The tic-tac-toe store wrapper (`tic-tac-toe/store.ts`) goes away; tic-tac-toe uses the shared
    store like Four in a row.
+
+   _Done (2026-12-04): `games/turns.ts` has a pure `nextTurn` (refusal or the save to make,
+   tested without a database) and `playTurn`, which saves it. The version check stays in the
+   callers: in the chat an old version also queues a redraw, while a lost save race only
+   answers "stale". Refusals carry the engine's reason, so tic-tac-toe keeps its toasts._
+
 2. **Mini App API.** `games/miniapp-api.ts`: `miniAppGameApi(engine, views)` with `GET /:id` and
    `POST /:id/moves`, built on `playTurn`; mounted per game at `/api/games/<type>` so Four in a
    row's URLs don't change. Plus `GET /api/games/lookup/:id` for any game type, returning a

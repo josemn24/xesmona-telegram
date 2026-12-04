@@ -2,7 +2,6 @@
 // with the engine, saved with its version and, vs bot, saved together with the bot's reply
 // (ADR 0005). The Realtime broadcast comes from the database (supabase/schemas/30_realtime.sql).
 import type { Db } from '@xesmona/contracts';
-import { other, type Seat } from '@xesmona/games';
 import {
   isGameId,
   type ApiErrorCode,
@@ -14,7 +13,8 @@ import type { Api } from 'grammy';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AuthEnv } from '../api/auth';
-import { findGame, humanSeat, saveGame, type Game, type SavedMove } from '../games/store';
+import { findGame, humanSeat, type Game } from '../games/store';
+import { playTurn, type TurnError } from '../games/turns';
 import { renderGameMessage } from './handlers';
 
 export function toSnapshot(game: Game<State>, userId: number): GameSnapshot<State> {
@@ -34,54 +34,13 @@ export function toSnapshot(game: Game<State>, userId: number): GameSnapshot<Stat
   };
 }
 
-type PlayResult =
-  { ok: true; game: Game<State> } | { ok: false; status: ContentfulStatusCode; code: ApiErrorCode };
-
-/** Applies a player's move (and the bot's reply, vs bot) and saves them in one transaction. */
-export async function playMove(
-  db: Db,
-  game: Game<State>,
-  seat: Seat,
-  version: number,
-  move: unknown,
-  rng: () => number = Math.random,
-): Promise<PlayResult> {
-  if (version !== game.version) return { ok: false, status: 409, code: 'stale' };
-  if (game.status !== 'playing') return { ok: false, status: 409, code: 'not_playing' };
-  const column = fourInARow.parseMove(move);
-  if (column === undefined) return { ok: false, status: 422, code: 'invalid_move' };
-
-  const human = fourInARow.applyMove(game.state, seat, column);
-  if (!human.ok) {
-    return human.reason === 'not_your_turn'
-      ? { ok: false, status: 409, code: 'not_your_turn' }
-      : { ok: false, status: 422, code: 'invalid_move' };
-  }
-  let state = human.state;
-  const moves: SavedMove[] = [{ seat, move: fourInARow.encodeMove(column) }];
-
-  if (game.mode === 'vs_bot' && game.botLevel && !fourInARow.outcome(state)) {
-    const botSeat = other(seat);
-    const botColumn = fourInARow.chooseMove(state, botSeat, game.botLevel, rng);
-    const reply = fourInARow.applyMove(state, botSeat, botColumn);
-    if (!reply.ok) throw new Error(`Bot chose an illegal column: ${reply.reason}`);
-    state = reply.state;
-    moves.push({ seat: botSeat, move: fourInARow.encodeMove(botColumn) });
-  }
-
-  const result = fourInARow.outcome(state);
-  const saved = await saveGame(db, game, {
-    state,
-    round: game.round,
-    moves,
-    status: result ? 'finished' : 'playing',
-    ...(result === 'draw' && { result: 'draw' as const }),
-    ...(result && result !== 'draw' && { result: 'win' as const, winnerSeat: result.winner }),
-  });
-  // Someone else changed the game first (e.g. the other player's simultaneous move).
-  if (!saved) return { ok: false, status: 409, code: 'stale' };
-  return { ok: true, game: saved };
-}
+/** HTTP status for each refused move (ADR 0009). */
+const TURN_ERROR_STATUS: Record<TurnError, ContentfulStatusCode> = {
+  not_playing: 409,
+  stale: 409,
+  not_your_turn: 409,
+  invalid_move: 422,
+};
 
 export function fourInARowApi(db: Db, api: Api, miniAppUrl: string | undefined) {
   const app = new Hono<AuthEnv>();
@@ -104,14 +63,19 @@ export function fourInARowApi(db: Db, api: Api, miniAppUrl: string | undefined) 
     if (typeof body?.version !== 'number') {
       return c.json({ code: 'invalid_move' satisfies ApiErrorCode }, 422);
     }
-    const played = await playMove(db, game, seat, body.version, body.move);
-    if (!played.ok) return c.json({ code: played.code }, played.status);
+    if (body.version !== game.version) {
+      return c.json({ code: 'stale' satisfies ApiErrorCode }, 409);
+    }
+    const turn = await playTurn(db, fourInARow, game, seat, body.move);
+    if (!turn.ok) {
+      return c.json({ code: turn.error satisfies ApiErrorCode }, TURN_ERROR_STATUS[turn.error]);
+    }
 
     // The chat message only changes when the game ends (ADR 0008).
-    if (played.game.status === 'finished' && miniAppUrl) {
-      await renderGameMessage(api, db, played.game, miniAppUrl);
+    if (turn.game.status === 'finished' && miniAppUrl) {
+      await renderGameMessage(api, db, turn.game, miniAppUrl);
     }
-    return c.json(toSnapshot(played.game, c.var.user.id));
+    return c.json(toSnapshot(turn.game, c.var.user.id));
   });
 
   return app;

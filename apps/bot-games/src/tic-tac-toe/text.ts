@@ -1,10 +1,10 @@
 // User-facing texts (English for now; i18n will use Telegram's language_code).
 import { BOT_LEVEL_NAMES } from '@xesmona/games';
-import { markOf, outcome, startingSeat, type Seat } from '@xesmona/games/tic-tac-toe';
+import { markOf, outcome, startingSeat, type Seat, type State } from '@xesmona/games/tic-tac-toe';
 import { InlineKeyboard } from 'grammy';
 import type { GameView } from '../games/render';
 import { MARK_EMOJI, boardKeyboard, invitationKeyboard } from './keyboard';
-import type { Game } from './store';
+import type { Game } from '../games/store';
 
 export const invitationText = (name: string) =>
   `${name} wants to play tic-tac-toe. Who's in?\n\nOr play against the bot.`;
@@ -15,7 +15,7 @@ export const EXPIRED_INVITATION_TEXT =
 export const levelText = (name: string) =>
   `${name} is playing tic-tac-toe vs the bot.\nPick a level:`;
 
-export function boardText(game: Game): string {
+export function boardText(game: Game<State>): string {
   const starting = startingSeat(game.mode ?? 'pvp', game.round);
   const label = (seat: Seat) => {
     const player = game.players.find((p) => p.seat === seat);
@@ -40,7 +40,7 @@ export function boardText(game: Game): string {
 }
 
 /** The game's chat message for its current state (also used by the render worker). */
-export function gameView(game: Game): GameView {
+export function gameView(game: Game<State>): GameView {
   if (game.status === 'waiting') {
     return {
       text: invitationText(game.players[0]?.displayName ?? '?'),

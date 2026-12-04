@@ -1,9 +1,9 @@
 // Inline keyboards and callback_data (format in ADR 0006).
 import { InlineKeyboard } from 'grammy';
 import { gameIdToHex } from '@xesmona/games/api';
-import { BOT_LEVELS, markOf, outcome, startingSeat } from '@xesmona/games/tic-tac-toe';
+import { BOT_LEVELS, markOf, outcome, startingSeat, type State } from '@xesmona/games/tic-tac-toe';
 import { LEVEL_CODES, LEVEL_LABELS, callbackData } from '../games/callback';
-import type { Game } from './store';
+import type { Game } from '../games/store';
 
 export {
   CALLBACK_DATA_MAX_BYTES,
@@ -15,14 +15,14 @@ export {
 export const MARK_EMOJI = { X: '❌', O: '⭕' } as const;
 
 /** Waiting invitation from /play. */
-export function invitationKeyboard(game: Game): InlineKeyboard {
+export function invitationKeyboard(game: Game<State>): InlineKeyboard {
   const id = gameIdToHex(game.id);
   return new InlineKeyboard()
     .text('✋ Join', callbackData('ttj', id, game.version))
     .text('🤖 Play vs bot', callbackData('ttb', id, game.version));
 }
 
-export function levelKeyboard(game: Game): InlineKeyboard {
+export function levelKeyboard(game: Game<State>): InlineKeyboard {
   const keyboard = new InlineKeyboard();
   for (const level of BOT_LEVELS) {
     keyboard.text(
@@ -51,7 +51,7 @@ export function inlineLevelKeyboard(creatorId: number): InlineKeyboard {
   return keyboard;
 }
 
-export function boardKeyboard(game: Game): InlineKeyboard {
+export function boardKeyboard(game: Game<State>): InlineKeyboard {
   const starting = startingSeat(game.mode ?? 'pvp', game.round);
   const keyboard = new InlineKeyboard();
   game.state.cells.forEach((seat, cell) => {
