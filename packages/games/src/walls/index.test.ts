@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { walls, type Move } from '.';
+import { wallRace, walls, type Move } from '.';
 
 describe('walls GameEngine', () => {
   it('parses the three move shapes', () => {
@@ -34,8 +34,17 @@ describe('walls GameEngine', () => {
     for (const move of moves) expect(walls.parseMove(walls.encodeMove(move))).toEqual(move);
   });
 
-  it('has no bot yet', () => {
+  it('has a bot, on both boards', () => {
     expect(walls.type).toBe('walls');
-    expect('chooseMove' in walls).toBe(false);
+    expect(walls.chooseMove).toBeTypeOf('function');
+    expect(wallRace.chooseMove).toBeTypeOf('function');
+    const start = walls.initialState(0);
+    expect(
+      walls.applyMove(
+        start,
+        0,
+        walls.chooseMove(start, 0, 'easy', () => 0.5),
+      ).ok,
+    ).toBe(true);
   });
 });

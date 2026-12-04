@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { GameEngine } from '../engine';
+import { createAi } from './ai';
 import { createRules, type Move, type MoveError, type Rules, type State } from './engine';
 import { createNotation, type Notation } from './notation';
 import { WALL_RACE_BOARD, WALLS_BOARD, type Board } from './paths';
@@ -7,10 +8,14 @@ import { WALL_RACE_BOARD, WALLS_BOARD, type Board } from './paths';
 export * from './engine';
 export * from './paths';
 export * from './notation';
+export { HARD_BUDGET_MS } from './ai';
 
 /** A game played by Walls' rules on one board: its engine, board, rules and notation. */
 export interface WallsVariant<Type extends string = string> {
-  engine: GameEngine<State, Move, MoveError> & { type: Type };
+  engine: GameEngine<State, Move, MoveError> & {
+    type: Type;
+    chooseMove: NonNullable<GameEngine<State, Move, MoveError>['chooseMove']>;
+  };
   board: Board;
   rules: Rules;
   notation: Notation;
@@ -25,8 +30,7 @@ const index = (size: number) =>
 
 /**
  * A Walls game on a board as a GameEngine. A move is stored as `{ to }` (pawn target square),
- * `{ h }` or `{ v }` (wall anchor). No `chooseMove` until Phase 4c, so there is no "Play vs bot"
- * yet (ADR 0012).
+ * `{ h }` or `{ v }` (wall anchor). The bot (`walls/ai.ts`, Phase 4c) plays every board.
  */
 export function wallsVariant<Type extends string>(type: Type, board: Board): WallsVariant<Type> {
   const rules = createRules(board);
@@ -56,6 +60,7 @@ export function wallsVariant<Type extends string>(type: Type, board: Board): Wal
     applyMove: rules.applyMove,
     outcome: rules.outcome,
     legalMoves: rules.legalMoves,
+    chooseMove: createAi(board, rules).chooseMove,
   } satisfies GameEngine<State, Move, MoveError>;
 
   return { engine, board, rules, notation: createNotation(board) };

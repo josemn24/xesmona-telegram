@@ -3,6 +3,7 @@
 import type { Seat } from '@xesmona/games';
 import { fourInARow, type State as FourState } from '@xesmona/games/four-in-a-row';
 import { ticTacToe, type State } from '@xesmona/games/tic-tac-toe';
+import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
 import { describe, expect, it } from 'vitest';
 import { gameOf, ticTacToeWithoutBot } from './fixtures';
 import { nextTurn } from './turns';
@@ -110,5 +111,15 @@ describe('nextTurn', () => {
       ok: false,
       error: 'invalid_move',
     });
+  });
+
+  it.each([walls, wallRace])('replies with the bot on $type, at every level', (engine) => {
+    for (const botLevel of ['easy', 'normal', 'hard'] as const) {
+      const game = gameOf<WallsState>(engine.initialState(0), { mode: 'vs_bot', botLevel });
+      const pawn = engine.initialState(0).pawns[0] - 9; // One row up.
+      const turn = nextTurn(engine, game, 0, { to: pawn }, first);
+      expect(turn.ok && turn.save.moves.map((m) => m.seat), botLevel).toEqual([0, 1]);
+      expect(turn.ok && turn.save.state.turn).toBe(0);
+    }
   });
 });
