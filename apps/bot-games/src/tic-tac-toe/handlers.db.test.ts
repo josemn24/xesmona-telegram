@@ -4,14 +4,17 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import type { Database, Db } from '@xesmona/contracts';
-import { initialState, startingSeat } from '@xesmona/games/tic-tac-toe';
+import { gameIdFromHex, gameIdToHex } from '@xesmona/games/api';
+import { initialState, startingSeat, ticTacToe, type State } from '@xesmona/games/tic-tac-toe';
 import { Bot, GrammyError } from 'grammy';
 import type { Update, UserFromGetMe } from 'grammy/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { registerInvitations } from '../games/invitations';
 import { markRendered } from '../games/store';
-import { registerTicTacToe } from './handlers';
-import { fromHex, toHex } from './keyboard';
-import { createGame, findGame, saveGame, upsertUser, type Game } from './store';
+import { createGame, findGame, saveGame, upsertUser, type Game as AnyGame } from '../games/store';
+import { ticTacToeGame } from './game';
+
+type Game = AnyGame<State>;
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -79,7 +82,7 @@ function harness(db: Db, fail: string[] = []) {
         : true;
     return { ok: true, result } as unknown as Awaited<ReturnType<typeof prev>>;
   });
-  registerTicTacToe(bot, db, 'games');
+  registerInvitations(bot, db, 'games', ticTacToeGame, undefined);
   return { bot, calls: (method: string) => calls.filter((c) => c.method === method) };
 }
 
@@ -122,6 +125,7 @@ describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {
   async function playing(): Promise<{ game: Game; messageId: number }> {
     const game = await createGame(db, {
       botId: 'games',
+      gameType: ticTacToe.type,
       createdBy: ADA.id,
       status: 'playing',
       mode: 'pvp',
@@ -139,24 +143,25 @@ describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {
       p_chat_id: CHAT.id,
       p_message_id: messageId,
     });
-    const attached = await findGame(db, game.id);
+    const attached = await findGame<State>(db, ticTacToe.type, game.id);
     if (!attached) throw new Error('no game');
     return { game: attached, messageId };
   }
 
   const mover = (game: Game) => (game.state.turn === 0 ? ADA : BEN);
-  const moveData = (game: Game, cell: number) => `ttt:${toHex(game.id)}:${cell}:${game.version}`;
+  const moveData = (game: Game, cell: number) =>
+    `ttt:${gameIdToHex(game.id)}:${cell}:${game.version}`;
 
   /** A move saved without rendering, as when a handler stopped before its render. */
   async function moveWithoutRender(game: Game, cell: number): Promise<Game> {
-    const saved = await saveGame(db, game, {
+    const saved = await saveGame<State>(db, game, {
       state: {
         cells: game.state.cells.map((c, i) => (i === cell ? game.state.turn : c)),
         turn: game.state.turn === 0 ? 1 : 0,
       },
       status: 'playing',
       round: 0,
-      moves: [{ seat: game.state.turn, cell }],
+      moves: [{ seat: game.state.turn, move: ticTacToe.encodeMove(cell) }],
     });
     if (!saved) throw new Error('stale');
     return saved;
@@ -175,7 +180,7 @@ describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {
       chat_id: CHAT.id,
       message_id: messageId,
     });
-    const after = await findGame(db, game.id);
+    const after = await findGame<State>(db, ticTacToe.type, game.id);
     expect(after?.version).toBe(game.version + 1);
     expect(after?.renderedVersion).toBe(game.version + 1);
   });
@@ -222,9 +227,9 @@ describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {
       inline_keyboard: { callback_data: string }[][];
     };
     const joinData = markup.inline_keyboard[0]?.[0]?.callback_data ?? '';
-    const gameId = fromHex(joinData.split(':')[1] ?? '');
+    const gameId = gameIdFromHex(joinData.split(':')[1] ?? '');
     created.push(gameId);
-    expect((await findGame(db, gameId))?.message).toBeNull();
+    expect((await findGame<State>(db, ticTacToe.type, gameId))?.message).toBeNull();
 
     // The invitation's message id, as the stub answered sendMessage.
     const posted = nextMessageId - 1;
@@ -235,7 +240,7 @@ describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {
       chat_id: CHAT.id,
       message_id: posted,
     });
-    const joined = await findGame(db, gameId);
+    const joined = await findGame<State>(db, ticTacToe.type, gameId);
     expect(joined?.status).toBe('playing');
     expect(joined?.message).toEqual({ chatId: CHAT.id, messageId: posted, threadId: null });
   });

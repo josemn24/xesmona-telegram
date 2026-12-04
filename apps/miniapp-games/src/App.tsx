@@ -1,16 +1,18 @@
-import { initData, useSignal } from '@tma.js/sdk-react';
-import { GameScreen } from './four-in-a-row/GameScreen';
-
-/** `startapp` carries the game id as 32 hex chars (ADR 0007). */
-const GAME_ID = /^[0-9a-f]{32}$/;
-
-const fromHex = (hex: string) =>
-  `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+import { initData, on, useSignal } from '@tma.js/sdk-react';
+import { gameIdFromHex, isGameIdHex, type GameLookup } from '@xesmona/games/api';
+import { useEffect, useState } from 'react';
+import { api } from './api';
+import { GENERIC_ERROR, messageFor } from './games/errors';
+import { screenLoader, type GameScreen } from './games/screens';
 
 export function App() {
   const startParam = useSignal(initData.startParam);
 
-  if (startParam && GAME_ID.test(startParam)) return <GameScreen gameId={fromHex(startParam)} />;
+  // `startapp` carries the game id as 32 hex chars (ADR 0007).
+  if (startParam && isGameIdHex(startParam)) {
+    const gameId = gameIdFromHex(startParam);
+    return <GameLoader key={gameId} gameId={gameId} />;
+  }
 
   // Opened without a game (e.g. from the bot's private chat: no start_param, ADR 0007).
   return (
@@ -20,6 +22,73 @@ export function App() {
         Start a game from a chat: send <strong>/four</strong> in a group, or type the bot&apos;s
         name in any chat. Then tap <strong>Open game</strong>.
       </p>
+    </main>
+  );
+}
+
+type Loaded = { snapshot: GameLookup; Screen: GameScreen } | { error: string };
+
+/** Asks the server which game the id is, then loads that game's screen (ADR 0012). */
+async function loadGame(gameId: string): Promise<Loaded> {
+  const snapshot = await api<GameLookup>(`/lookup/${gameId}`);
+  const load = screenLoader(snapshot.gameType);
+  // A game newer than this build of the Mini App (e.g. a cached bundle).
+  if (!load) return { error: "This game can't be opened here." };
+  const { default: Screen } = await load();
+  return { snapshot, Screen };
+}
+
+function GameLoader({ gameId }: { gameId: string }) {
+  const [loaded, setLoaded] = useState<Loaded>();
+
+  // State is only set in the promise callbacks, never synchronously.
+  useEffect(() => {
+    let active = true;
+    let loading = false;
+    let done = false;
+    const load = () => {
+      if (loading || done) return;
+      loading = true;
+      loadGame(gameId)
+        .then(
+          (result) => {
+            done = true;
+            if (active) setLoaded(result);
+          },
+          // Offline, expired session, missing game, or a screen chunk that didn't load.
+          (error: unknown) => {
+            if (active) setLoaded({ error: messageFor(error, GENERIC_ERROR) });
+          },
+        )
+        .finally(() => {
+          loading = false;
+        });
+    };
+    load();
+    // A failed load is tried again when the player comes back or the network does.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', load);
+    const offActivated = on('visibility_changed', ({ is_visible }) => {
+      if (is_visible) load();
+    });
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', load);
+      offActivated();
+    };
+  }, [gameId]);
+
+  if (loaded && 'Screen' in loaded) {
+    const { Screen, snapshot } = loaded;
+    return <Screen snapshot={snapshot} />;
+  }
+  return (
+    <main className="flex min-h-dvh items-center justify-center p-4 text-center">
+      <p className="text-tg-hint">{loaded?.error ?? 'Loading the game…'}</p>
     </main>
   );
 }

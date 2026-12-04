@@ -1,0 +1,187 @@
+# Walls
+
+- **Status:** planned, Phase 4 (2 players). 4 players in Phase 6.
+- **Where:** Mini App, opened from an invitation in the chat, like Four in a row.
+- **Engine:** `packages/games/src/walls/` (built in Phase 4 step E; no bot yet)
+- **Bot handlers:** `apps/bot-games/src/walls/` (built in Phase 4 step F; offered in chats from step G)
+- **Mini App:** `apps/miniapp-games/src/walls/` (built in Phase 4 step G; pawns light for seat 0, dark for seat 1)
+- **Decisions:** [ADR 0005](../adr/0005-play-vs-bot.md),
+  [ADR 0007](../adr/0007-opening-mini-apps-from-chats.md),
+  [ADR 0009](../adr/0009-mini-app-sessions-and-realtime.md),
+  [ADR 0010](../adr/0010-message-renders-and-expiry.md),
+  [ADR 0012](../adr/0012-second-mini-app-game.md) (what Walls changes in the shared code)
+
+Own name and design. Don't use "Quoridor" (registered trademark), not in code, texts or
+BotFather descriptions.
+
+## Rules
+
+- **Board:** 9×9 squares. Each player has one pawn and **10 walls**.
+- **Start:** seat 0's pawn starts in the middle of the bottom row, seat 1's pawn in the middle
+  of the top row. Each player's goal is the row where the other one starts.
+- **Turn:** a player either moves their pawn or places one wall. Passing isn't allowed.
+- **Pawn moves:** one square up, down, left or right, unless a wall or the board edge is in the
+  way.
+- **Straight jump:** if the other pawn is on the adjacent square, the pawn jumps over it to the
+  square behind, unless a wall or the edge is behind the other pawn.
+- **Diagonal jump:** if a straight jump is blocked by a wall or the edge, the pawn may move to
+  either square beside the other pawn instead, unless a wall is in the way.
+- **Walls:** a wall is two squares long and lies in the grooves between squares, horizontal or
+  vertical. It can't stick out of the board, overlap another wall or cross one at its middle.
+- **Paths stay open:** a wall can't leave either pawn without a path to its goal row. Every
+  placement is checked with a breadth-first search for both pawns.
+- **Win:** the first pawn to reach its goal row wins. There are no draws.
+
+The path check ignores pawns, but a pawn can still never be left without a move, so there is
+no pass. A pawn with no move would have the other pawn as its only open neighbour, and every
+other open neighbour of that square is a jump target, so both pawns would sit in a closed
+pocket of two squares with no path to either goal row unless the game were already won. Two
+humans could shuffle forever; idle games expire as in ADR 0010 (24 hours waiting, 7 days idle).
+
+## Engine
+
+`packages/games/src/walls/`, exported as `@xesmona/games/walls`, implementing `GameEngine` with
+`type: 'walls'`. Files: `engine.ts` (rules), `paths.ts` (BFS and shortest path), `notation.ts`,
+`ai.ts` (Phase 4b), `index.ts` and tests next to each one.
+
+### Coordinates
+
+- **Squares:** `row * 9 + column`, rows 0–8 from the top, columns 0–8 from the left, always as
+  seen by seat 0. Seat 0 starts at 76 (row 8) and wins on row 0; seat 1 starts at 4 (row 0)
+  and wins on row 8.
+- **Wall anchors:** walls are placed at the 8×8 points where four squares meet, index
+  `row * 8 + column` (0–63). Anchor `(r, c)` touches squares `(r, c)`, `(r, c+1)`, `(r+1, c)`
+  and `(r+1, c+1)`.
+  - A **horizontal** wall at `(r, c)` blocks moves between rows `r` and `r+1` in columns `c` and
+    `c+1`.
+  - A **vertical** wall at `(r, c)` blocks moves between columns `c` and `c+1` in rows `r` and
+    `r+1`.
+- **Overlap rules** in anchor terms: a new wall is illegal if the same anchor has any wall
+  (crossing or duplicate), if a horizontal wall exists at `(r, c-1)` or `(r, c+1)`, or if a
+  vertical wall exists at `(r-1, c)` or `(r+1, c)`.
+
+### State
+
+```ts
+interface State {
+  /** Each seat's square. */
+  pawns: [number, number];
+  /** Anchors with a wall, kept sorted so equal positions have equal JSON. */
+  walls: { h: number[]; v: number[] };
+  /** Walls each seat can still place. */
+  wallsLeft: [number, number];
+  turn: Seat;
+  /** The last move, for highlighting it in the Mini App. Null at the start. */
+  last: Move | null;
+}
+```
+
+Arrays indexed by seat, so 4 players (Phase 6) means longer arrays and a wider `Seat`, not a new
+shape. The state is under 1 KB, so it travels whole in the Realtime broadcast as today.
+
+### Moves
+
+```ts
+type Move =
+  | { kind: 'pawn'; to: number } // target square, including jumps
+  | { kind: 'wall'; orientation: 'h' | 'v'; at: number }; // anchor
+```
+
+Encoded for `game_moves.move` and the API body as `{ to }`, `{ h }` or `{ v }` (one key, a
+number), so it fits `encodeMove`'s `Record<string, number>` without changing the contract.
+`parseMove` is a Zod union of the three shapes with range checks.
+
+Move errors: `not_your_turn`, `finished`, `invalid_square` (not a reachable pawn target),
+`invalid_anchor`, `no_walls_left`, `wall_overlaps`, `wall_blocks_path`.
+
+### Notation
+
+For the move list and chat texts, as seen by seat 0: columns `a`–`i` from the left, rows `1`–`9`
+from the bottom. A pawn move is its target square (`e2`). A wall is `h` or `v` plus the square
+just up and left of its anchor point (`he3`, `vd6`). Helpers `toNotation(move)` and
+`squareName(square)` live in `notation.ts`; nothing parses notation.
+
+### Tests
+
+Every rule above gets a case: moves blocked by walls and edges, straight jump, both diagonal
+jumps when the straight one is blocked, overlaps and crossings, the path check for each seat
+(including a wall that only blocks the player placing it), running out of walls, winning on
+each goal row, and `legalMoves` agreeing with `applyMove` on random positions.
+
+## Bot (Phase 4b, after 2-player works)
+
+Every evaluation uses the shortest-path length of each pawn to its goal (BFS on 81 squares,
+cheap enough to run thousands of times per move).
+
+| Level  | Behaviour                                                                                                                                       |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Easy   | Moves along a shortest path; one turn in five places a random legal wall while it has walls                                                     |
+| Normal | One ply: tries every pawn move and the walls next to the opponent's shortest path, keeps the best `opponentPath − ownPath` (ties random)        |
+| Hard   | Alpha-beta search on the same score with walls limited to those touching either shortest path, deepening until a time budget (`HARD_BUDGET_MS`) |
+
+Hard runs inside the move request like Four in a row's, so the budget keeps it under a few
+hundred milliseconds. Until 4b, the engine has no `chooseMove` and invitations don't offer
+"Play vs bot" for Walls (ADR 0012).
+
+## In the chat
+
+Same flow as Four in a row: `/walls` in a group or the Walls entry in inline mode posts an
+invitation with a direct link to the Mini App; a second player joins (or, from 4b, the creator
+picks vs bot); the message is edited once when the game ends, with the result and a rematch
+button. Callback prefix `wl` (`wlj`, `wlb`, `wll`, `wli`, `wlr`), mirroring `c4*`. `/start`
+lists `/walls`.
+
+Result text: who won, e.g. "🏁 Ana wins!" (no move count: the chat view has no per-round count, and Walls has no draws).
+
+## In the Mini App
+
+Built on the shared Mini App game code from ADR 0012; the Walls folder only has the board and
+its input.
+
+- **Orientation:** the player's own pawn is always at the bottom (seat 1 sees the board turned
+  180°). Spectators see seat 0 at the bottom. Notation always uses seat 0's view.
+- **Players:** a bar above and below the board with name, colour and the walls left as ten
+  small bars and a count (`7/10`). The bar of the player to move is highlighted.
+- **Pawn moves:** on your turn, the squares your pawn can reach (jumps included) are outlined;
+  tap one to move.
+- **Last move:** the squares or the wall of the last move are highlighted.
+
+### Placing walls: drag and drop
+
+1. Under the board, two pieces: **Horizontal** and **Vertical**. They're disabled when it isn't
+   your turn or you have no walls left.
+2. Press a piece and drag it over the board. A ghost wall follows the finger, **snapped to the
+   nearest anchor**, drawn about 40 px above the touch point so the finger doesn't hide it.
+3. The ghost is drawn in the accent colour when the wall is legal and in red when it isn't. The
+   check runs locally with the shared engine (`applyMove` on the current state), so the path
+   search gives instant feedback. Each new anchor gives a light haptic tick.
+4. **Release on a legal spot** places the wall: optimistic update, medium haptic, then
+   `POST /moves`. The server's answer wins, as for Four in a row.
+5. **Release on an illegal spot or off the board** cancels: the piece returns, an error haptic
+   plays and a short notice says why (e.g. "That wall would close a path").
+
+Implementation notes:
+
+- Pointer events (`pointerdown` on the piece, `setPointerCapture`, `pointermove`, `pointerup`
+  and `pointercancel`) cover touch on iOS and Android and the mouse on Telegram Desktop and
+  macOS.
+- `touch-action: none` on the board and the pieces so dragging doesn't scroll. Vertical swipes
+  are already off (`swipeBehavior.disableVertical()` in `telegram.ts`), so dragging down
+  doesn't close the Mini App.
+- Snapping: convert the pointer to board coordinates (undoing the 180° turn for seat 1), round
+  to the nearest groove point and clamp to anchors 0–7 on both axes.
+- The board is SVG like Four in a row's: squares, grooves, walls and pawns as elements, with
+  Motion for the pawn move and the wall dropping into place.
+- The screen fits the viewport with no page scroll, so the board never slides under Telegram's
+  header (the expanded iOS viewport can be as short as ~740 px).
+- Confirmed on iOS, macOS and Telegram Desktop by the drag spike
+  ([spikes/walls-drag-results.md](../spikes/walls-drag-results.md)): pointer capture holds, a
+  drag doesn't scroll or close the Mini App, and 40 px is the right ghost offset. Android and
+  Windows not tested yet.
+
+## Build order
+
+Phases, refactors before Walls, and the changes per layer are in
+[plans/phase-4-walls.md](../plans/phase-4-walls.md). In short: 4a is 2-player Walls, released
+once the engine, backend and Mini App are done; 4b adds the bot. Later: a move list strip above
+the board and 4 players (Phase 6).

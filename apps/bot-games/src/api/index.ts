@@ -3,7 +3,8 @@ import type { BotEnv, BotServices } from '@xesmona/contracts';
 import type { ApiErrorCode, SessionResponse } from '@xesmona/games/api';
 import type { Bot } from 'grammy';
 import { Hono } from 'hono';
-import { fourInARowApi } from '../four-in-a-row/api';
+import { MINIAPP_GAMES, gameViews } from '../catalog';
+import { gameLookupApi, miniAppGameApi } from '../games/miniapp-api';
 import { upsertUser } from '../games/store';
 import { tmaAuth, type AuthEnv } from './auth';
 import { signPlayerJwt } from './session';
@@ -33,7 +34,18 @@ export function gamesApi(bot: Bot, config: BotEnv, { db, realtime }: BotServices
     } satisfies SessionResponse);
   });
 
-  app.route('/four-in-a-row', fourInARowApi(db, bot.api, config.MINIAPP_URL));
+  // Each Mini App game's routes at /<type>, and the lookup that tells a game's type by its id.
+  const views = gameViews(config);
+  for (const engine of MINIAPP_GAMES) {
+    app.route(`/${engine.type}`, miniAppGameApi(db, bot.api, engine, views[engine.type]));
+  }
+  app.route(
+    '/lookup',
+    gameLookupApi(
+      db,
+      MINIAPP_GAMES.map((engine) => engine.type),
+    ),
+  );
   // The server mounts a plain Hono app; the auth variables stay inside.
   return new Hono().route('/', app);
 }

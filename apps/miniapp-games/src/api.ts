@@ -1,16 +1,7 @@
 // Calls to the games bot's API (mounted by the server at /api/games). Every request carries the
 // raw initData; the server validates it (ADR 0007), never initDataUnsafe.
 import { initData } from '@tma.js/sdk-react';
-
-export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly code: string,
-  ) {
-    super(code);
-    this.name = 'ApiError';
-  }
-}
+import { ApiError } from './games/errors';
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}) {
   let res: Response;

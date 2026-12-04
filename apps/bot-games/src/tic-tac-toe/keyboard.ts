@@ -1,67 +1,27 @@
-// Inline keyboards and callback_data (format in ADR 0006).
+// The board in the chat: one button per cell, then a rematch once the game is over (format in
+// ADR 0006). Invitation buttons are shared (games/invitations.ts).
+import { gameIdToHex } from '@xesmona/games/api';
+import { markOf, outcome, startingSeat, type State } from '@xesmona/games/tic-tac-toe';
 import { InlineKeyboard } from 'grammy';
-import { BOT_LEVELS, markOf, outcome, startingSeat } from '@xesmona/games/tic-tac-toe';
-import { LEVEL_CODES, LEVEL_LABELS, callbackData, toHex } from '../games/callback';
-import type { Game } from './store';
+import { callbackData } from '../games/callback';
+import { rematchData } from '../games/invitations';
+import type { Game } from '../games/store';
 
-export {
-  CALLBACK_DATA_MAX_BYTES,
-  LEVEL_BY_CODE,
-  LEVEL_CODES,
-  callbackData,
-  fromHex,
-  toHex,
-} from '../games/callback';
+/** Starts tic-tac-toe's callback_data: `ttj`, `ttl`, `tti`, `ttr`, and `ttt` for moves. */
+export const PREFIX = 'tt';
 
 export const MARK_EMOJI = { X: '❌', O: '⭕' } as const;
 
-/** Waiting invitation from /play. */
-export function invitationKeyboard(game: Game): InlineKeyboard {
-  const id = toHex(game.id);
-  return new InlineKeyboard()
-    .text('✋ Join', callbackData('ttj', id, game.version))
-    .text('🤖 Play vs bot', callbackData('ttb', id, game.version));
-}
-
-export function levelKeyboard(game: Game): InlineKeyboard {
-  const keyboard = new InlineKeyboard();
-  for (const level of BOT_LEVELS) {
-    keyboard.text(
-      LEVEL_LABELS[level],
-      callbackData('ttl', toHex(game.id), LEVEL_CODES[level], game.version),
-    );
-  }
-  return keyboard;
-}
-
-/**
- * Inline messages have no game until the first tap (ADR 0006), so their buttons carry the
- * creator's Telegram id instead of a game id.
- */
-export function inlineInvitationKeyboard(creatorId: number): InlineKeyboard {
-  return new InlineKeyboard()
-    .text('✋ Join', callbackData('tti', 'j', creatorId))
-    .text('🤖 Play vs bot', callbackData('tti', 'b', creatorId));
-}
-
-export function inlineLevelKeyboard(creatorId: number): InlineKeyboard {
-  const keyboard = new InlineKeyboard();
-  for (const level of BOT_LEVELS) {
-    keyboard.text(LEVEL_LABELS[level], callbackData('tti', LEVEL_CODES[level], creatorId));
-  }
-  return keyboard;
-}
-
-export function boardKeyboard(game: Game): InlineKeyboard {
+export function boardKeyboard(game: Game<State>): InlineKeyboard {
   const starting = startingSeat(game.mode ?? 'pvp', game.round);
   const keyboard = new InlineKeyboard();
   game.state.cells.forEach((seat, cell) => {
     const label = seat === null ? '·' : MARK_EMOJI[markOf(seat, starting)];
-    keyboard.text(label, callbackData('ttt', toHex(game.id), cell, game.version));
+    keyboard.text(label, callbackData('ttt', gameIdToHex(game.id), cell, game.version));
     if (cell % 3 === 2) keyboard.row();
   });
   if (outcome(game.state) || game.status === 'expired') {
-    keyboard.text('🔁 Rematch', callbackData('ttr', toHex(game.id), game.version));
+    keyboard.text('🔁 Rematch', rematchData(PREFIX, game));
   }
   return keyboard;
 }

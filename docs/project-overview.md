@@ -121,11 +121,14 @@ reply and saves both moves before editing the message once.
    webhooks. _In progress: Docker/Railway setup, webhook timeout, render queue, game expiry
    ([ADR 0010](adr/0010-message-renders-and-expiry.md)) and Mini App reconnect (rejoin with
    backoff, refresh on resume) built. First deploy done (2026-12-03): webhook healthy, and
-   tic-tac-toe and Four in a row played in a private chat against the Normal bot. Still to do in
-   production: a two-player Mini App game with live updates, group and inline play, the 429
-   check in a real group, the reconnect check on devices._
+   tic-tac-toe and Four in a row played in a private chat against the Normal bot. Then both
+   games played two-player through inline mode, in a private chat with a friend and in a
+   group. Still to do in production: `/play` and `/four` in a group, the 429 check in a real
+   group, the reconnect check on devices._
 4. **Walls for 2 players:** wall placement, path validation, jumps. Settles `GameEngine`.
-   Walls vs bot comes after the 2-player version works.
+   Walls vs bot comes after the 2-player version works. _Designed (2026-12-03):
+   [games/walls.md](games/walls.md) and [ADR 0012](adr/0012-second-mini-app-game.md); plan in
+   [plans/phase-4-walls.md](plans/phase-4-walls.md)._
 5. **Second bot or module (e.g. polls, or single-player puzzles in their own bot,
    [ADR 0011](adr/0011-separate-bot-for-single-player-games.md)):** the module SDK is
    extracted.

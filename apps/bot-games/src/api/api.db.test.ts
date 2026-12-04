@@ -1,11 +1,14 @@
 // Runs against the local Supabase (`pnpm db:start`); skipped when it isn't configured (CI).
 // The games API end to end with signed initData (ADR 0007, ADR 0009).
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
-import type { GameSnapshot, SessionResponse } from '@xesmona/games/api';
+import type { GameLookup, GameSnapshot, SessionResponse } from '@xesmona/games/api';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
+import { ticTacToe } from '@xesmona/games/tic-tac-toe';
+import { walls, type State as WallsState } from '@xesmona/games/walls';
 import { signInitData } from '@xesmona/telegram-auth/testing';
 import type { Bot } from 'grammy';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -197,6 +200,135 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       expect(
         (await move(game.id, BEN, { version: game.version, move: { column: 2 } })).status,
       ).toBe(409);
+    });
+  });
+
+  describe('walls', () => {
+    const wallsMove = (gameId: string, user: typeof ADA, body: unknown) =>
+      app.request(`/walls/${gameId}/moves`, {
+        method: 'POST',
+        headers: { ...auth(user), 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+    async function wallsGame(state: Partial<WallsState> = {}) {
+      const game = await createGame<WallsState>(db, {
+        botId: 'games',
+        gameType: walls.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'pvp',
+        state: { ...walls.initialState(0), ...state },
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
+        ],
+      });
+      if (!game) throw new Error('no game');
+      created.push(game.id);
+      return game;
+    }
+
+    it('plays a pawn move and a wall', async () => {
+      const game = await wallsGame();
+      const pawn = await wallsMove(game.id, ADA, { version: 0, move: { to: 67 } });
+      expect(pawn.status).toBe(200);
+      const afterPawn = (await pawn.json()) as GameSnapshot<WallsState>;
+      expect(afterPawn).toMatchObject({ version: 1, state: { pawns: [67, 4], turn: 1 } });
+
+      const wall = await wallsMove(game.id, BEN, { version: 1, move: { h: 0 } });
+      expect(wall.status).toBe(200);
+      const afterWall = (await wall.json()) as GameSnapshot<WallsState>;
+      expect(afterWall.state).toMatchObject({
+        walls: { h: [0], v: [] },
+        wallsLeft: [10, 9],
+        last: { kind: 'wall', orientation: 'h', at: 0 },
+      });
+      const { data: moves } = await db
+        .from('game_moves')
+        .select('move')
+        .eq('game_id', game.id)
+        .order('version');
+      expect(moves?.map((m) => m.move)).toEqual([{ to: 67 }, { h: 0 }]);
+    });
+
+    it('refuses illegal and malformed moves, and stale versions', async () => {
+      // Ben in the top-left corner with a wall under squares 0 and 1.
+      const game = await wallsGame({
+        pawns: [76, 0],
+        walls: { h: [0], v: [] },
+        wallsLeft: [10, 9],
+      });
+      for (const move of [{ h: 0 }, { v: 1 }, { to: 58 }, { to: 81 }, { h: 1, v: 2 }]) {
+        const res = await wallsMove(game.id, ADA, { version: 0, move });
+        expect(res.status, JSON.stringify(move)).toBe(422);
+        expect(await res.json()).toEqual({ code: 'invalid_move' });
+      }
+      expect((await wallsMove(game.id, ADA, { version: 3, move: { to: 67 } })).status).toBe(409);
+      expect((await wallsMove(game.id, BEN, { version: 0, move: { to: 1 } })).status).toBe(409);
+      expect((await wallsMove(game.id, CY, { version: 0, move: { to: 67 } })).status).toBe(403);
+    });
+
+    it('edits the chat message once, when a pawn reaches its goal row', async () => {
+      const game = await wallsGame({ pawns: [13, 40] });
+      await attachMessage(db, game.id, -100123, 43);
+      const res = await wallsMove(game.id, ADA, { version: 0, move: { to: 4 } });
+      expect(res.status).toBe(200);
+      const snapshot = (await res.json()) as GameSnapshot<WallsState>;
+      expect(snapshot).toMatchObject({ status: 'finished', result: 'win', winnerSeat: 0 });
+      expect(editMessageText).toHaveBeenCalledTimes(1);
+      expect(editMessageText.mock.calls[0]?.slice(0, 2)).toEqual([-100123, 43]);
+      expect(String(editMessageText.mock.calls[0]?.[2])).toContain('🏁 Ada wins!');
+      expect(
+        (await wallsMove(game.id, BEN, { version: snapshot.version, move: { to: 31 } })).status,
+      ).toBe(409);
+    });
+
+    it('is found by the lookup', async () => {
+      const game = await wallsGame();
+      const res = await app.request(`/lookup/${game.id}`, { headers: auth(ADA) });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ gameType: 'walls', you: 0 });
+    });
+  });
+
+  describe('lookup', () => {
+    const lookup = (id: string, user?: typeof ADA) =>
+      app.request(`/lookup/${id}`, { headers: user ? auth(user) : {} });
+
+    it('returns a Mini App game with its type and the caller seat', async () => {
+      const game = await pvp();
+      const res = await lookup(game.id, BEN);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        id: game.id,
+        gameType: fourInARow.type,
+        you: 1,
+        state: game.state,
+      });
+      expect(((await (await lookup(game.id, CY)).json()) as GameLookup).you).toBeNull();
+    });
+
+    it('does not find malformed ids, unknown ids or games without a Mini App', async () => {
+      const chatGame = await createGame(db, {
+        botId: 'games',
+        gameType: ticTacToe.type,
+        createdBy: ADA.id,
+        status: 'waiting',
+        state: ticTacToe.initialState(0),
+        players: [{ seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' }],
+      });
+      if (!chatGame) throw new Error('no game');
+      created.push(chatGame.id);
+      for (const id of ['not-a-uuid', randomUUID(), chatGame.id]) {
+        const res = await lookup(id, ADA);
+        expect(res.status).toBe(404);
+        expect(await res.json()).toEqual({ code: 'not_found' });
+      }
+    });
+
+    it('needs initData', async () => {
+      expect((await lookup(randomUUID())).status).toBe(401);
     });
   });
 });

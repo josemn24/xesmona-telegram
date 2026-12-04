@@ -1,0 +1,429 @@
+// The invitation lifecycle of every game in the chat: the command, joining, "Play vs bot" and
+// its levels, the first tap on an inline message and the rematch (ADR 0005, ADR 0006). Each
+// game describes itself with a `ChatGame`; its buttons carry `<prefix><action>:…` (ADR 0006).
+import type { Db } from '@xesmona/contracts';
+import {
+  BOT_LEVELS,
+  startingSeat,
+  type GameEngine,
+  type Mode,
+  type TurnState,
+} from '@xesmona/games';
+import { gameIdFromHex, gameIdToHex } from '@xesmona/games/api';
+import { InlineKeyboard, type Bot } from 'grammy';
+import type { InlineQueryResult } from 'grammy/types';
+import {
+  LEVEL_BY_CODE,
+  LEVEL_CODES,
+  LEVEL_LABELS,
+  alert,
+  callbackData,
+  match,
+  onCallback,
+  toast,
+  type CallbackCtx,
+} from './callback';
+import { answerAfterCommit, attachFromCallback, postInvitation, redrawIfBehind } from './messages';
+import { renderCallbackMessage, renderGame, type GameView } from './render';
+import {
+  BOT_PLAYER_NAME,
+  createGame,
+  displayName,
+  findGame,
+  findGameByInlineMessage,
+  getUserName,
+  humanSeat,
+  joinGame,
+  saveGame,
+  startVsBot,
+  upsertUser,
+  type Game,
+} from './store';
+import {
+  MESSAGES,
+  expiredInvitationText,
+  inlineTexts,
+  invitationText,
+  levelText,
+  noMiniAppText,
+  ownGameText,
+} from './texts';
+
+/** A game the bot offers in chats. */
+export interface ChatGame<State extends TurnState> {
+  engine: GameEngine<State, unknown, string>;
+  /** In texts: "… wants to play <name>". */
+  name: string;
+  /** The command that posts an invitation, without the slash. */
+  command: string;
+  /** Starts every callback_data of the game (ADR 0006): `<prefix>j:…`, `<prefix>r:…`. */
+  prefix: string;
+  /** The chat message of a started game. A Mini App game's needs the Mini App URL. */
+  play:
+    | { miniApp: false; view(game: Game<State>): GameView }
+    | { miniApp: true; view(game: Game<State>, miniAppUrl: string): GameView };
+  /** Callbacks only this game has (tic-tac-toe's moves). */
+  register?(bot: Bot, db: Db): void;
+}
+
+/** What the keyboards need to know about a game. */
+type Buttons = Pick<ChatGame<TurnState>, 'prefix'> & { engine: { chooseMove?: unknown } };
+
+/** Games without `chooseMove` have no bot: nobody can start one vs bot (ADR 0012). */
+export const hasBot = (game: Buttons) => game.engine.chooseMove !== undefined;
+
+// --- Keyboards -------------------------------------------------------------------------
+
+/** Waiting invitation from the game's command. */
+export function invitationKeyboard(game: Buttons, invitation: Game<unknown>): InlineKeyboard {
+  const id = gameIdToHex(invitation.id);
+  const keyboard = new InlineKeyboard().text(
+    '✋ Join',
+    callbackData(`${game.prefix}j`, id, invitation.version),
+  );
+  if (!hasBot(game)) return keyboard;
+  return keyboard.text('🤖 Play vs bot', callbackData(`${game.prefix}b`, id, invitation.version));
+}
+
+export function levelKeyboard(game: Buttons, invitation: Game<unknown>): InlineKeyboard {
+  const keyboard = new InlineKeyboard();
+  for (const level of BOT_LEVELS) {
+    keyboard.text(
+      LEVEL_LABELS[level],
+      callbackData(
+        `${game.prefix}l`,
+        gameIdToHex(invitation.id),
+        LEVEL_CODES[level],
+        invitation.version,
+      ),
+    );
+  }
+  return keyboard;
+}
+
+/**
+ * Inline messages have no game until the first tap (ADR 0006), so their buttons carry the
+ * creator's Telegram id instead of a game id.
+ */
+export function inlineInvitationKeyboard(game: Buttons, creatorId: number): InlineKeyboard {
+  const keyboard = new InlineKeyboard().text(
+    '✋ Join',
+    callbackData(`${game.prefix}i`, 'j', creatorId),
+  );
+  if (!hasBot(game)) return keyboard;
+  return keyboard.text('🤖 Play vs bot', callbackData(`${game.prefix}i`, 'b', creatorId));
+}
+
+export function inlineLevelKeyboard(game: Buttons, creatorId: number): InlineKeyboard {
+  const keyboard = new InlineKeyboard();
+  for (const level of BOT_LEVELS) {
+    keyboard.text(
+      LEVEL_LABELS[level],
+      callbackData(`${game.prefix}i`, LEVEL_CODES[level], creatorId),
+    );
+  }
+  return keyboard;
+}
+
+/** The rematch button's data, for a game's own end-of-game keyboard. */
+export const rematchData = (prefix: string, game: Game<unknown>) =>
+  callbackData(`${prefix}r`, gameIdToHex(game.id), game.version);
+
+/** Direct link that opens a game in the Mini App (`startapp` = game id, ADR 0007). */
+export const miniAppGameLink = (miniAppUrl: string, gameId: string) =>
+  `${miniAppUrl}?startapp=${gameIdToHex(gameId)}`;
+
+/** A started Mini App game: open it in the Mini App; once finished or expired, also a rematch. */
+export function miniAppGameKeyboard(
+  prefix: string,
+  game: Game<unknown>,
+  miniAppUrl: string,
+): InlineKeyboard {
+  const keyboard = new InlineKeyboard();
+  const over = game.status === 'finished' || game.status === 'expired';
+  if (over) keyboard.text('🔁 Rematch', rematchData(prefix, game)).row();
+  return keyboard.url(
+    over ? '🎮 See the board' : '🎮 Open game',
+    miniAppGameLink(miniAppUrl, game.id),
+  );
+}
+
+// --- Messages ---------------------------------------------------------------------------
+
+/**
+ * The game's chat message for any status, or undefined when the game can't be played here (a
+ * Mini App game without a Mini App URL). Also used by the render worker.
+ */
+export function chatView<State extends TurnState>(
+  game: ChatGame<State>,
+  miniAppUrl: string | undefined,
+): ((current: Game<State>) => GameView) | undefined {
+  const { play } = game;
+  let started: (current: Game<State>) => GameView;
+  if (!play.miniApp) started = (current) => play.view(current);
+  else if (miniAppUrl) started = (current) => play.view(current, miniAppUrl);
+  else return undefined;
+
+  return (current) => {
+    if (current.status === 'waiting') {
+      return {
+        text: invitationText(game, current.players[0]?.displayName ?? '?'),
+        keyboard: invitationKeyboard(game, current),
+      };
+    }
+    if (current.status === 'expired' && current.mode === null) {
+      return { text: expiredInvitationText(game), keyboard: new InlineKeyboard() };
+    }
+    return started(current);
+  };
+}
+
+/** The game's entries in the bot's inline results; none when it can't be played here. */
+export function inlineResults<State extends TurnState>(
+  game: ChatGame<State>,
+  miniAppUrl: string | undefined,
+  player: string,
+  userId: number,
+): InlineQueryResult[] {
+  if (!chatView(game, miniAppUrl)) return [];
+  const texts = inlineTexts(game);
+  const results: InlineQueryResult[] = [
+    {
+      type: 'article',
+      id: `${game.prefix}-challenge`,
+      title: texts.challengeTitle,
+      description: texts.challengeDescription,
+      input_message_content: { message_text: invitationText(game, player) },
+      reply_markup: inlineInvitationKeyboard(game, userId),
+    },
+  ];
+  if (hasBot(game)) {
+    results.push({
+      type: 'article',
+      id: `${game.prefix}-vs-bot`,
+      title: texts.vsBotTitle,
+      description: texts.vsBotDescription,
+      input_message_content: { message_text: levelText(game, player) },
+      reply_markup: inlineLevelKeyboard(game, userId),
+    });
+  }
+  return results;
+}
+
+// --- Handlers ---------------------------------------------------------------------------
+
+const ID = '([0-9a-f]{32})';
+const VERSION = '(\\d+)';
+
+/** Registers the game's command and invitation callbacks, then its own (`register`). */
+export function registerInvitations<State extends TurnState>(
+  bot: Bot,
+  db: Db,
+  botId: string,
+  game: ChatGame<State>,
+  miniAppUrl: string | undefined,
+): void {
+  const { engine, prefix } = game;
+  const view = chatView(game, miniAppUrl);
+  const initial = (mode: Mode, round = 0) => engine.initialState(startingSeat(mode, round));
+  const find = (id: string) => findGame<State>(db, engine.type, id);
+  const pattern = (action: string, rest: string) => new RegExp(`^${prefix}${action}:${rest}$`);
+
+  /** A callback of this game. When it can't be played here, every tap says why. */
+  function on(
+    regExp: RegExp,
+    handler: (ctx: CallbackCtx, show: (current: Game<State>) => GameView) => Promise<unknown>,
+  ) {
+    onCallback(bot, engine.type, regExp, (ctx) =>
+      view ? handler(ctx, view) : alert(ctx, noMiniAppText(game)),
+    );
+  }
+
+  /** Shows a started game in the message the tap came from. */
+  async function showGame(
+    ctx: CallbackCtx,
+    current: Game<State>,
+    show: (current: Game<State>) => GameView,
+  ) {
+    await answerAfterCommit(ctx);
+    await renderGame(ctx.api, db, current, show(current));
+  }
+
+  /** A tap on an old version; redraws the message if it fell behind the game. */
+  async function stale(ctx: CallbackCtx, current: Game<State>) {
+    await redrawIfBehind(db, current);
+    return toast(ctx, MESSAGES.stale);
+  }
+
+  /** The game of an invitation button, with its message attached if it never was. */
+  async function findInvitation(ctx: CallbackCtx) {
+    const invitation = await find(gameIdFromHex(match(ctx, 1)));
+    return invitation && attachFromCallback(db, ctx, invitation);
+  }
+
+  // --- Invitations ---------------------------------------------------------------------
+
+  bot.command(game.command, async (ctx) => {
+    const from = ctx.from;
+    if (!from) return;
+    if (!view) return void (await ctx.reply(noMiniAppText(game)));
+    await postInvitation(
+      ctx,
+      db,
+      MESSAGES.error,
+      async () => {
+        await upsertUser(db, from);
+        return createGame<State>(db, {
+          botId,
+          gameType: engine.type,
+          createdBy: from.id,
+          status: 'waiting',
+          state: initial('pvp'),
+          players: [
+            { seat: 0, kind: 'human', telegramUserId: from.id, displayName: displayName(from) },
+          ],
+        });
+      },
+      (invitation) => ({
+        text: invitationText(game, displayName(from)),
+        keyboard: invitationKeyboard(game, invitation),
+      }),
+    );
+  });
+
+  // Join an invitation.
+  on(pattern('j', `${ID}:${VERSION}`), async (ctx, show) => {
+    const invitation = await findInvitation(ctx);
+    if (!invitation) return toast(ctx, MESSAGES.gone);
+    if (invitation.status !== 'waiting') return toast(ctx, MESSAGES.started);
+    if (ctx.from.id === invitation.createdBy) return alert(ctx, ownGameText(game));
+    if (Number(match(ctx, 2)) !== invitation.version) return stale(ctx, invitation);
+    await upsertUser(db, ctx.from);
+    const joined = await joinGame(db, invitation, ctx.from, initial('pvp'));
+    if (!joined) return toast(ctx, MESSAGES.started);
+    await showGame(ctx, joined, show);
+  });
+
+  if (hasBot(game)) {
+    // "Play vs bot" on an invitation: show the levels.
+    on(pattern('b', `${ID}:${VERSION}`), async (ctx) => {
+      const invitation = await findInvitation(ctx);
+      if (!invitation) return toast(ctx, MESSAGES.gone);
+      if (invitation.status !== 'waiting') return toast(ctx, MESSAGES.started);
+      if (ctx.from.id !== invitation.createdBy) return alert(ctx, MESSAGES.onlyCreator);
+      if (Number(match(ctx, 2)) !== invitation.version) return stale(ctx, invitation);
+      await ctx.answerCallbackQuery();
+      await renderCallbackMessage(ctx, {
+        text: levelText(game, invitation.players[0]?.displayName ?? '?'),
+        keyboard: levelKeyboard(game, invitation),
+      });
+    });
+
+    // Level chosen on an invitation: start vs bot.
+    on(pattern('l', `${ID}:([enh]):${VERSION}`), async (ctx, show) => {
+      const invitation = await findInvitation(ctx);
+      const level = LEVEL_BY_CODE[match(ctx, 2)];
+      if (!invitation || !level) return toast(ctx, MESSAGES.gone);
+      if (invitation.status !== 'waiting') return toast(ctx, MESSAGES.started);
+      if (ctx.from.id !== invitation.createdBy) return alert(ctx, MESSAGES.onlyCreator);
+      if (Number(match(ctx, 3)) !== invitation.version) return stale(ctx, invitation);
+      const started = await startVsBot(db, invitation, level, initial('vs_bot'));
+      if (!started) return toast(ctx, MESSAGES.started);
+      await showGame(ctx, started, show);
+    });
+  }
+
+  // First tap on an inline message: the game is created now (ADR 0006).
+  on(pattern('i', `([jbenh]):${VERSION}`), async (ctx, show) => {
+    const inlineMessageId = ctx.callbackQuery.inline_message_id;
+    if (!inlineMessageId) return toast(ctx, MESSAGES.gone);
+    const existing = await findGameByInlineMessage<State>(db, engine.type, botId, inlineMessageId);
+    if (existing) return stale(ctx, existing);
+    const action = match(ctx, 1);
+    const creatorId = Number(match(ctx, 2));
+    const isCreator = ctx.from.id === creatorId;
+    if (isCreator) await upsertUser(db, ctx.from);
+    const creatorName = await getUserName(db, creatorId);
+    if (!creatorName) return alert(ctx, MESSAGES.expired);
+    const common = {
+      botId,
+      gameType: engine.type,
+      createdBy: creatorId,
+      status: 'playing' as const,
+      inlineMessageId,
+      chatInstance: ctx.callbackQuery.chat_instance,
+    };
+    const creator = {
+      seat: 0 as const,
+      kind: 'human' as const,
+      telegramUserId: creatorId,
+      displayName: creatorName,
+    };
+
+    if (action === 'j') {
+      if (isCreator) return alert(ctx, ownGameText(game));
+      await upsertUser(db, ctx.from);
+      const created = await createGame<State>(db, {
+        ...common,
+        mode: 'pvp',
+        state: initial('pvp'),
+        players: [
+          creator,
+          {
+            seat: 1,
+            kind: 'human',
+            telegramUserId: ctx.from.id,
+            displayName: displayName(ctx.from),
+          },
+        ],
+      });
+      if (!created) return toast(ctx, MESSAGES.started);
+      return showGame(ctx, created, show);
+    }
+
+    // Only "Join" exists without a bot: no game of this type is ever vs bot.
+    if (!hasBot(game)) return toast(ctx, MESSAGES.gone);
+    if (!isCreator) return alert(ctx, MESSAGES.onlyCreator);
+    if (action === 'b') {
+      await ctx.answerCallbackQuery();
+      return renderCallbackMessage(ctx, {
+        text: levelText(game, creatorName),
+        keyboard: inlineLevelKeyboard(game, creatorId),
+      });
+    }
+
+    const level = LEVEL_BY_CODE[action];
+    if (!level) return toast(ctx, MESSAGES.gone);
+    const created = await createGame<State>(db, {
+      ...common,
+      mode: 'vs_bot',
+      botLevel: level,
+      state: initial('vs_bot'),
+      players: [creator, { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME }],
+    });
+    if (!created) return toast(ctx, MESSAGES.started);
+    return showGame(ctx, created, show);
+  });
+
+  // Rematch on a finished game: a new round with the same players, in the same message.
+  on(pattern('r', `${ID}:${VERSION}`), async (ctx, show) => {
+    const current = await find(gameIdFromHex(match(ctx, 1)));
+    if (!current) return toast(ctx, MESSAGES.gone);
+    if (humanSeat(current, ctx.from.id) === undefined) return alert(ctx, MESSAGES.notPlayer);
+    if (Number(match(ctx, 2)) !== current.version) return stale(ctx, current);
+    if (current.status !== 'finished' && current.status !== 'expired') {
+      return toast(ctx, MESSAGES.notOver);
+    }
+    const round = current.round + 1;
+    const saved = await saveGame(db, current, {
+      state: initial(current.mode ?? 'pvp', round),
+      status: 'playing',
+      round,
+      moves: [],
+    });
+    if (!saved) return toast(ctx, MESSAGES.stale);
+    await showGame(ctx, saved, show);
+  });
+
+  game.register?.(bot, db);
+}
