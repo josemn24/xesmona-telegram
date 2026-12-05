@@ -1,7 +1,8 @@
 # Sink the Fleet
 
-- **Status:** phase 1 implemented (2026-12-05), not released yet. Outside the roadmap phases.
-  Plan: [plans/sink-the-fleet-phase-1.md](../plans/sink-the-fleet-phase-1.md).
+- **Status:** phases 1 (two players) and 2 (vs bot) implemented (2026-12-05), not released
+  yet. Outside the roadmap phases. Plans: [phase 1](../plans/sink-the-fleet-phase-1.md),
+  [phase 2](../plans/sink-the-fleet-phase-2.md).
 - **Engine:** [packages/games/src/fleet/](../../packages/games/src/fleet/)
 - **Bot:** [apps/bot-games/src/fleet/](../../apps/bot-games/src/fleet/) (prefix `sf`, command
   `/fleet`)
@@ -111,7 +112,7 @@ information (cards, for instance).
 ## How it is played in Telegram
 
 1. `/fleet` in a group or `@bot` in any chat (inline mode) posts an invitation. In phase 1 a
-   second player joins; there is no "Play vs bot" button (the engine has no `chooseMove`).
+   second player joins, or the creator taps "Play vs bot" and picks a level (phase 2).
 2. The message has a `url` button that opens the game in the Mini App
    ([ADR 0007](../adr/0007-opening-mini-apps-from-chats.md)).
 3. **Setup screen:** the player's grid opens with a random valid fleet, so "Ready" works from
@@ -145,17 +146,23 @@ information (cards, for instance).
 
 ## Phase 2: the bot
 
-Not part of phase 1. When it comes, the bot places a random valid fleet and shoots by level:
+Built in [packages/games/src/fleet/ai.ts](../../packages/games/src/fleet/ai.ts). The bot places a
+random valid fleet (`randomFleet`), then shoots by level. It decides from its own view
+(`viewFor`, ADR 0016), never from the human's hidden fleet: a test checks that two states with
+the same view give the same shot.
 
-- **Easy:** random shots at cells not tried yet.
-- **Normal:** hunt and target: random shots until a hit, then shoot around it until the ship
-  sinks; skips cells next to sunk ships.
-- **Hard:** probability density: for each cell, count how many placements of the remaining ships
-  fit there given the misses, hits and sunk ships, and shoot at the most likely cell. Hunting
-  only on a checkerboard pattern is a cheaper variant.
+| Level  | Behaviour                                                                                                                                                      | Average shots to sink a fleet |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Easy   | Random shots at cells not tried yet                                                                                                                            | 60                            |
+| Normal | Hunt and target: random shots until a hit, then along a line of hits or next to a hit until the ship sinks; skips cells next to sunk ships                     | 33                            |
+| Hard   | Probability density: counts the placements of the ships still afloat that fit each cell, given misses, hits and sunk ships, and shoots at the most likely cell | 26                            |
+
+Averages from 500 seeded games against random fleets (2026-12-05).
 
 The bot's fleet is hidden like a human's. Its moves are saved with the human's move, as in Dots
-and boxes, so a run of bot hits is one request and one update.
+and boxes, so a run of bot hits is one request and one update; the Mini App outlines every shot
+of the run on the player's grid. The bot's run can be longer than the human has cells left, so
+the turn loop's cap is now a fixed number ([ADR 0015](../adr/0015-extra-turns.md)).
 
 ## Decisions
 

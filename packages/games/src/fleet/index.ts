@@ -12,11 +12,13 @@ import {
   type MoveError,
   type State,
 } from './engine';
+import { chooseMove } from './ai';
 import { viewFor } from './view';
 
 export * from './engine';
 export * from './view';
 export { randomFleet } from './random';
+export { BOT_LEVELS, chooseMove, type BotLevel } from './ai';
 
 const cell = z
   .number()
@@ -36,7 +38,7 @@ const moveSchema = z.union([
 /**
  * Sink the Fleet as a GameEngine. A move is `{ fleet: Ship[] }` during setup, which either seat
  * makes in any order (ADR 0014), or `{ shot: 0..63 }`. Clients get views, never the state
- * (ADR 0016). No bot in phase 1.
+ * (ADR 0016). The bot places a random fleet, then shoots by level.
  */
 export const fleet = {
   type: 'fleet',
@@ -53,6 +55,7 @@ export const fleet = {
   applyMove,
   outcome,
   legalMoves,
+  chooseMove,
   viewFor,
   simultaneous: (move) => 'fleet' in move,
 } satisfies GameEngine<State, Move, MoveError>;

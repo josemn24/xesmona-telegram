@@ -485,6 +485,34 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       ).toEqual([]);
     });
 
+    it('vs bot, places the bot fleet with the human one and keeps it hidden', async () => {
+      const game = await createGame<FleetState>(db, {
+        botId: 'games',
+        gameType: fleet.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'vs_bot',
+        botLevel: 'hard',
+        state: fleet.initialState(0),
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME },
+        ],
+      });
+      if (!game) throw new Error('no game');
+      created.push(game.id);
+      const [mine] = ships();
+      const res = await fleetMove(game.id, ADA, { version: 0, move: { fleet: mine } });
+      expect(res.status).toBe(200);
+      const view = (await res.json()) as GameSnapshot<FleetView>;
+      expect(view).toMatchObject({ version: 2, state: { ready: [true, true], turn: 0 } });
+      expect(view.state.fleets).toEqual([mine, []]);
+      const { data } = await db.from('games').select('state').eq('id', game.id).single();
+      const botFleet = (data?.state as unknown as FleetState).fleets[1] ?? [];
+      expect(botFleet).toHaveLength(4);
+      expect(leaked(view, botFleet)).toEqual([]);
+    });
+
     it('edits the chat message once, at the end, and then shows both fleets', async () => {
       const [a, b] = ships();
       const cells = b.flatMap(shipCells);

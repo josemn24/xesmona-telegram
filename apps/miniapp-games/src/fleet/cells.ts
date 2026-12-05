@@ -5,6 +5,7 @@ import {
   CELL_COUNT,
   FLEET,
   SIZE,
+  around,
   columnOf,
   rowOf,
   shipCells,
@@ -18,22 +19,6 @@ import {
  * to a sunk ship, which can't hold a ship.
  */
 export type CellState = 'empty' | 'ship' | 'miss' | 'hit' | 'sunk' | 'water';
-
-/** The cells around a ship, inside the grid, not part of it. */
-export function around(ship: Ship): number[] {
-  const cells = shipCells(ship);
-  const near = new Set<number>();
-  for (const cell of cells) {
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        const row = rowOf(cell) + dr;
-        const column = columnOf(cell) + dc;
-        if (row >= 0 && row < SIZE && column >= 0 && column < SIZE) near.add(row * SIZE + column);
-      }
-    }
-  }
-  return [...near].filter((cell) => !cells.includes(cell));
-}
 
 /** The 64 cells of `owner`'s grid as the viewer sees them. */
 export function cellStates(view: FleetView, owner: Seat): CellState[] {
@@ -51,6 +36,17 @@ export function cellStates(view: FleetView, owner: Seat): CellState[] {
 /** The last shot at `owner`'s grid, to highlight it. */
 export const lastShotAt = (view: FleetView, owner: Seat): number | undefined =>
   view.shots[other(owner)].at(-1)?.cell;
+
+/**
+ * The shots at `owner`'s grid that arrived between two views: a bot's run, or what came in while
+ * the app was in the background. Empty when a new round started.
+ */
+export function newShots(previous: FleetView, next: FleetView, owner: Seat): number[] {
+  const before = previous.shots[other(owner)];
+  const after = next.shots[other(owner)];
+  if (after.length < before.length) return [];
+  return after.slice(before.length).map((shot) => shot.cell);
+}
 
 /** `owner`'s ships, longest first, each with whether the viewer knows it is sunk. */
 export function shipsLeft(view: FleetView, owner: Seat): { length: number; sunk: boolean }[] {

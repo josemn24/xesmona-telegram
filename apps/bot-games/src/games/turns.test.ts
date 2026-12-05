@@ -6,6 +6,13 @@ import {
   dotsAndBoxes,
   type State as BoxesState,
 } from '@xesmona/games/dots-and-boxes';
+import {
+  fleet,
+  shipCells,
+  validFleet,
+  type Ship,
+  type State as FleetState,
+} from '@xesmona/games/fleet';
 import { fourInARow, type State as FourState } from '@xesmona/games/four-in-a-row';
 import { ticTacToe, type State } from '@xesmona/games/tic-tac-toe';
 import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
@@ -164,6 +171,67 @@ describe('nextTurn', () => {
         state = turn.save.state;
         expect(dotsAndBoxes.outcome(state) !== null || state.turn === 0).toBe(true);
       }
+    });
+  });
+
+  describe('Sink the Fleet vs bot', () => {
+    /** Rows 1, 3, 5 and 7 from column A. */
+    const HUMAN: Ship[] = [
+      { cell: 0, length: 4, vertical: false },
+      { cell: 16, length: 3, vertical: false },
+      { cell: 32, length: 3, vertical: false },
+      { cell: 48, length: 2, vertical: false },
+    ];
+    /** Columns H, F, D and B from row 1. */
+    const BOT: Ship[] = [
+      { cell: 7, length: 4, vertical: true },
+      { cell: 5, length: 3, vertical: true },
+      { cell: 3, length: 3, vertical: true },
+      { cell: 1, length: 2, vertical: true },
+    ];
+    const cells = (ships: Ship[]) => ships.flatMap(shipCells);
+    const water = (ships: Ship[]) =>
+      Array.from({ length: 64 }, (_, cell) => cell).filter((cell) => !cells(ships).includes(cell));
+
+    it('places the bot fleet in the same save as the human one, and the human shoots first', () => {
+      const game = gameOf(fleet.initialState(0), { mode: 'vs_bot', botLevel: 'hard' });
+      const turn = nextTurn(fleet, game, 0, { fleet: HUMAN });
+      if (!turn.ok) throw new Error(turn.error);
+      expect(turn.save.moves.map((m) => m.seat)).toEqual([0, 1]);
+      expect(turn.save.state.fleets[0]).toEqual(HUMAN);
+      expect(validFleet(turn.save.state.fleets[1] ?? [])).toBe(true);
+      expect(turn.save.state.turn).toBe(0);
+    });
+
+    it('lets the bot shoot until it misses, in one save', () => {
+      const state: FleetState = { fleets: [HUMAN, BOT], shots: [[], []], starting: 0, turn: 0 };
+      const turn = nextTurn(fleet, gameOf(state, vsBot), 0, { shot: 63 });
+      if (!turn.ok) throw new Error(turn.error);
+      const botShots = turn.save.state.shots[1];
+      expect(botShots.length).toBe(turn.save.moves.length - 1);
+      // Every bot shot but the last hit; the last missed and handed the turn back.
+      const last = botShots.at(-1) ?? -1;
+      expect(cells(HUMAN)).not.toContain(last);
+      expect(botShots.slice(0, -1).every((cell) => cells(HUMAN).includes(cell))).toBe(true);
+      expect(turn.save.state.turn).toBe(0);
+    });
+
+    it('allows a run of bot hits longer than the human has cells left', () => {
+      // The human has three cells left (one water) and the bot has shot every water cell: after
+      // the human's miss the bot hits 12 times in a row and wins.
+      const human = water(BOT).slice(0, -1).concat(cells(BOT).slice(0, -2));
+      const lastWater = water(BOT).at(-1) ?? 0;
+      const state: FleetState = {
+        fleets: [HUMAN, BOT],
+        shots: [human, water(HUMAN)],
+        starting: 0,
+        turn: 0,
+      };
+      expect(fleet.legalMoves(state)).toHaveLength(3);
+      const turn = nextTurn(fleet, gameOf(state, vsBot), 0, { shot: lastWater });
+      if (!turn.ok) throw new Error(turn.error);
+      expect(turn.save.moves).toHaveLength(13);
+      expect(turn.save).toMatchObject({ status: 'finished', result: 'win', winnerSeat: 1 });
     });
   });
 });

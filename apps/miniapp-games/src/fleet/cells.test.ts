@@ -1,6 +1,6 @@
 import type { FleetView } from '@xesmona/games/fleet';
 import { describe, expect, it } from 'vitest';
-import { around, cellStates, lastShotAt, moveShip, shipsLeft } from './cells';
+import { cellStates, lastShotAt, moveShip, newShots, shipsLeft } from './cells';
 
 const FOUR = { cell: 0, length: 4, vertical: false };
 const TWO = { cell: 7, length: 2, vertical: true };
@@ -42,8 +42,11 @@ describe('cellStates', () => {
 });
 
 describe('helpers', () => {
-  it('finds the cells around a ship, inside the grid', () => {
-    expect(around(TWO).sort((a, b) => a - b)).toEqual([6, 14, 22, 23]);
+  it('finds the shots that arrived since the previous view', () => {
+    const before: FleetView = { ...view, shots: [view.shots[0].slice(0, 1), []] };
+    expect(newShots(before, view, 1)).toEqual([7, 15]);
+    expect(newShots(before, view, 0)).toEqual([0]);
+    expect(newShots(view, before, 1)).toEqual([]);
   });
 
   it('finds the last shot at each grid', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyMove,
+  around,
   cellName,
   fits,
   initialState,
@@ -79,6 +80,12 @@ describe('fleets', () => {
   it('checks one ship against the others with fits', () => {
     expect(fits(FLEET_A, 3, { cell: 51, length: 2, vertical: false })).toBe(true);
     expect(fits(FLEET_A, 3, { cell: 40, length: 2, vertical: false })).toBe(false);
+  });
+
+  it('finds the cells around a ship, inside the grid', () => {
+    expect(around({ cell: 7, length: 2, vertical: true }).sort((a, b) => a - b)).toEqual([
+      6, 14, 22, 23,
+    ]);
   });
 
   it('names cells', () => {

@@ -21,7 +21,10 @@ The game also needed a board, and a place to play it.
    Nothing else infers turns from move counts or versions.
 2. **The bot plays while it's the bot's turn.** `nextTurn` loops while the game is vs bot, not
    over, and `state.turn` is the bot's seat, adding each move to the same save. The loop is
-   capped by the number of legal moves, so a broken engine fails loudly instead of hanging.
+   capped, so a broken engine fails loudly instead of hanging. The cap was first the number of
+   legal moves before the human's move; Sink the Fleet's bot can legally hit more times in a
+   row than the human has cells left, so it is now a fixed `MAX_BOT_MOVES` (100), far above any
+   game's longest run (2026-12-05).
    Every other game hands the turn back after each move, so for them the loop runs exactly
    once, as before.
 3. **One save, one edit.** The human move and all the bot's moves are one `save_game` call: one

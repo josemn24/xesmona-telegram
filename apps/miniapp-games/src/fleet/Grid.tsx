@@ -71,6 +71,8 @@ interface GridProps {
   ships?: readonly Ship[];
   /** The last shot at this grid, highlighted. */
   last?: number | undefined;
+  /** Other shots that arrived with the last update (a bot's run), highlighted more lightly. */
+  fresh?: readonly number[];
   /** A shot sent and not answered yet. */
   pending?: number | undefined;
   /** Tapping a cell shoots at it; undefined when the grid can't be tapped now. */
@@ -90,6 +92,7 @@ export function Grid({
   cells,
   ships = [],
   last,
+  fresh = [],
   pending,
   onCell,
   className = '',
@@ -130,8 +133,9 @@ export function Grid({
               rx={6}
               fill={FILL[state]}
               opacity={state === 'sunk' ? 0.55 : 1}
-              stroke={cell === last ? 'var(--color-tg-button)' : 'none'}
-              strokeWidth={3}
+              stroke={cell === last || fresh.includes(cell) ? 'var(--color-tg-button)' : 'none'}
+              strokeWidth={cell === last ? 3 : 2}
+              strokeDasharray={cell !== last && fresh.includes(cell) ? '5 4' : undefined}
               role="gridcell"
               aria-label={`${cellName(cell)}: ${cell === pending ? 'sending' : LABELS[state]}`}
               aria-disabled={!canShoot}

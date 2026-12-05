@@ -9,7 +9,7 @@ import { GameShell } from '../games/GameShell';
 import { isMyTurn, playerName } from '../games/status';
 import { useGame } from '../games/useGame';
 import { tap } from '../telegram';
-import { cellStates, lastShotAt, shipsLeft } from './cells';
+import { cellStates, lastShotAt, newShots, shipsLeft } from './cells';
 import { FLEET_COLORS, Grid } from './Grid';
 import { SetupBoard } from './SetupBoard';
 
@@ -57,6 +57,17 @@ export default function FleetScreen({ snapshot: lookup }: { snapshot: GameLookup
   const [showOwn, setShowOwn] = useState(false);
   const view = snapshot.state;
   const me = snapshot.you;
+  // The shots each grid got with the last update (a bot's run), derived from the previous view
+  // during render (React's pattern for state from props).
+  const [seen, setSeen] = useState(view);
+  const [fresh, setFresh] = useState<[number[], number[]]>([[], []]);
+  if (seen !== view) {
+    const next: [number[], number[]] = [newShots(seen, view, 0), newShots(seen, view, 1)];
+    const count = (v: FleetView) => v.shots[0].length + v.shots[1].length;
+    // A refresh with the same shots (the broadcast after our own move) keeps the highlight.
+    if (count(view) !== count(seen)) setFresh(next);
+    setSeen(view);
+  }
   const starting = startingSeat(snapshot.mode ?? 'pvp', snapshot.round);
   const seatColor = (seat: Seat) => (seat === starting ? FLEET_COLORS.hit : FLEET_COLORS.ship);
   const playing = snapshot.status === 'playing';
@@ -117,6 +128,7 @@ export default function FleetScreen({ snapshot: lookup }: { snapshot: GameLookup
       cells={cellStates(view, target)}
       ships={view.fleets[target]}
       last={lastShotAt(view, target)}
+      fresh={fresh[target]}
       pending={pendingShot}
       onCell={
         canShoot
@@ -135,6 +147,7 @@ export default function FleetScreen({ snapshot: lookup }: { snapshot: GameLookup
       cells={cellStates(view, own)}
       ships={view.fleets[own]}
       last={lastShotAt(view, own)}
+      fresh={fresh[own]}
       className={short ? 'max-w-[calc(100dvh-14rem)]' : 'max-w-[45%]'}
     />
   );

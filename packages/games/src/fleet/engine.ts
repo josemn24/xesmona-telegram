@@ -77,6 +77,22 @@ export function touching(a: Ship, b: Ship): boolean {
   return shipCells(a).some((cell) => cells.some((other) => near(cell, other)));
 }
 
+/** The cells around a ship, inside the grid, not part of it: water once the ship sinks. */
+export function around(ship: Ship): number[] {
+  const cells = shipCells(ship);
+  const near = new Set<number>();
+  for (const cell of cells) {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const row = rowOf(cell) + dr;
+        const column = columnOf(cell) + dc;
+        if (row >= 0 && row < SIZE && column >= 0 && column < SIZE) near.add(row * SIZE + column);
+      }
+    }
+  }
+  return [...near].filter((cell) => !cells.includes(cell));
+}
+
 /** `ship` may take the place of `fleet[index]`: inside the grid and touching no other ship. */
 export function fits(fleet: readonly Ship[], index: number, ship: Ship): boolean {
   return onGrid(ship) && fleet.every((other, i) => i === index || !touching(ship, other));

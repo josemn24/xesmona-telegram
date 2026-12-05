@@ -201,13 +201,17 @@ describe('inline results', () => {
         description: 'Easy, Normal or Hard',
       },
       {
-        // No bot in phase 1, so no "vs the bot" result.
         id: 'sf-challenge',
         title: 'Challenge someone to Sink the Fleet',
         description: 'Played in the Mini App; anyone in this chat can join',
       },
+      {
+        id: 'sf-vs-bot',
+        title: 'Play Sink the Fleet vs the bot',
+        description: 'Easy, Normal or Hard',
+      },
     ]);
-    expect(results).toHaveLength(13);
+    expect(results).toHaveLength(14);
   });
 
   it('leave out a Mini App game when there is no Mini App', () => {
