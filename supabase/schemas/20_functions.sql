@@ -141,7 +141,7 @@ begin
 end;
 $$;
 
--- Saves accepted moves (one, or two when the bot replies) or a rematch (no moves).
+-- Saves accepted moves (one, plus the bot's replies vs bot) or a rematch (no moves).
 -- p_moves: [{ "seat": 0, "move": { "cell": 4 } }, …]; each move gets the next version.
 -- Optional arguments have `default null` so they can be left out (generated types need it).
 create function public.save_game(

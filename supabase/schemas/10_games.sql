@@ -18,7 +18,8 @@ create table public.games (
   id uuid primary key default gen_random_uuid(),
   bot_id text not null references public.bots (id),
   game_type text not null check (game_type in (
-    'tic-tac-toe', 'four-in-a-row', 'walls', 'wall-race', 'rock-paper-scissors'
+    'tic-tac-toe', 'four-in-a-row', 'walls', 'wall-race', 'rock-paper-scissors',
+    'dots-and-boxes'
   )),
   -- Null while the invitation is waiting for a second player or the vs-bot choice.
   mode text check (mode in ('pvp', 'vs_bot')),

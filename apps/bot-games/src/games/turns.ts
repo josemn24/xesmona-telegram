@@ -52,11 +52,22 @@ export function nextTurn<State extends TurnState, Move, MoveError extends string
   let state = human.state;
   const moves: SavedMove[] = [{ seat, move: engine.encodeMove(move) }];
 
-  // Vs bot: the bot replies in the same save, so the move and the reply are one change.
-  if (game.mode === 'vs_bot' && game.botLevel && !engine.outcome(state)) {
+  // Vs bot: the bot replies in the same save, so the move and the reply are one change. The
+  // engine says whose turn it is: a player who completes a box in Dots and boxes moves again,
+  // so the bot may not reply at all, or play several moves in a row (ADR 0015).
+  const botSeat = other(seat);
+  while (
+    game.mode === 'vs_bot' &&
+    game.botLevel &&
+    !engine.outcome(state) &&
+    state.turn === botSeat
+  ) {
     // Games vs bot are only created for engines with a bot (ADR 0012).
     if (!engine.chooseMove) throw new Error(`${engine.type} has no bot: game ${game.id}`);
-    const botSeat = other(seat);
+    // Every move uses up a legal move, so a bot that never hands the turn back still ends.
+    if (moves.length > engine.legalMoves(game.state).length + 1) {
+      throw new Error(`Bot kept the turn too long: game ${game.id}`);
+    }
     const botMove = engine.chooseMove(state, botSeat, game.botLevel, rng);
     const reply = engine.applyMove(state, botSeat, botMove);
     if (!reply.ok) throw new Error(`Bot chose an illegal move: ${reply.reason}`);

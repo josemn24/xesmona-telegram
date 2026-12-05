@@ -4,6 +4,7 @@ import type { TurnState } from '@xesmona/games';
 import type { InlineKeyboard } from 'grammy';
 import { describe, expect, it } from 'vitest';
 import { CHAT_GAMES, MINIAPP_GAMES } from '../catalog';
+import { dotsAndBoxesGame } from '../dots-and-boxes/game';
 import { fourInARowGame } from '../four-in-a-row/game';
 import { rockPaperScissorsGame } from '../rock-paper-scissors/game';
 import { ticTacToeGame } from '../tic-tac-toe/game';
@@ -189,8 +190,18 @@ describe('inline results', () => {
         title: 'Play rock, paper, scissors vs the bot',
         description: 'Against the bot',
       },
+      {
+        id: 'db-challenge',
+        title: 'Challenge someone to Dots and boxes',
+        description: 'Played in the Mini App; anyone in this chat can join',
+      },
+      {
+        id: 'db-vs-bot',
+        title: 'Play Dots and boxes vs the bot',
+        description: 'Easy, Normal or Hard',
+      },
     ]);
-    expect(results).toHaveLength(10);
+    expect(results).toHaveLength(12);
   });
 
   it('leave out a Mini App game when there is no Mini App', () => {
@@ -367,6 +378,56 @@ describe('Rock, paper, scissors', () => {
       '✊✋✌️ Ada vs 🤖 Bot\n\nThis game expired: nobody played for a week.',
     );
     expect(buttons(expired.keyboard)).toEqual([`rpr:${HEX}:3`]);
+  });
+});
+
+describe('Dots and boxes', () => {
+  const BOT = { seat: 1, kind: 'bot', telegramUserId: null, displayName: '🤖 Bot' } as const;
+  const view = chatView<TurnState>(dotsAndBoxesGame, MINIAPP_URL) ?? fail();
+  const boxes = (fields: Partial<Game<TurnState>>, owners?: number[]) =>
+    gameFor(dotsAndBoxesGame, {
+      players: [ADA, BOT],
+      mode: 'vs_bot',
+      botLevel: 'hard',
+      round: 0,
+      version: 3,
+      ...fields,
+      state: {
+        ...dotsAndBoxesGame.engine.initialState(0),
+        ...(owners ? { lines: Array(31).fill(true), boxes: owners } : {}),
+      },
+    });
+
+  it('is offered in chats with /boxes and served by the Mini App API', () => {
+    expect(CHAT_GAMES).toContain(dotsAndBoxesGame);
+    expect(MINIAPP_GAMES.map((engine) => engine.type)).toContain('dots-and-boxes');
+    expect(startLine(dotsAndBoxesGame)).toBe('/boxes: Dots and boxes in the Mini App');
+    expect(chatView(dotsAndBoxesGame, undefined)).toBeUndefined();
+  });
+
+  it('shows the players and a link to the Mini App while playing', () => {
+    const playing = view(boxes({ status: 'playing' }));
+    expect(playing.text).toBe(
+      'Dots and boxes\n🟥 Ada vs 🟦 🤖 Bot (Hard)\n\nThe game is on: open it to play.',
+    );
+    expect(buttons(playing.keyboard)).toEqual([`${MINIAPP_URL}?startapp=${HEX}`]);
+  });
+
+  it('shows the final score and the result, with a rematch', () => {
+    const draw = view(
+      boxes({ status: 'finished', result: 'draw' }, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]),
+    );
+    expect(draw.text).toBe('Dots and boxes\n🟥 Ada vs 🟦 🤖 Bot (Hard)\n\n🟥 6 – 6 🟦\nDraw! 🤝');
+    expect(buttons(draw.keyboard)).toEqual([`dbr:${HEX}:3`, `${MINIAPP_URL}?startapp=${HEX}`]);
+    const lost = view(
+      boxes(
+        { status: 'finished', result: 'win', winnerSeat: 1 },
+        [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      ),
+    );
+    expect(lost.text).toBe(
+      'Dots and boxes\n🟥 Ada vs 🟦 🤖 Bot (Hard)\n\n🟥 5 – 7 🟦\nThe bot wins! 🤖',
+    );
   });
 });
 

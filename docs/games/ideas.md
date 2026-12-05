@@ -19,17 +19,8 @@ next to a wall, previewing a wall, the bot) are answered there.
 
 ## Dots and boxes
 
-- **Status:** idea
-- **Where:** chat for small boards, Mini App for larger ones. A 3×3-box board is a 7×7 grid of
-  dots, lines and boxes, which fits an inline keyboard (at most 8 buttons per row). A 4×4-box
-  board needs 9×9, so 4×4 and up (e.g. 5×5) go to the Mini App.
-- **Why it's worth it:** real strategy (chain control, not giving away the third side of a
-  box), so the three bot levels are meaningful. Generic name, no trademark issue.
-- A player who completes a box moves again, so turns are not strictly alternating. The engine
-  contract assumes `turn` changes after each move, so this is a useful stress test for
-  `GameEngine`.
-- Bot: Easy = random lines; Normal = take any box that completes, avoid giving the third side;
-  Hard = chain-counting or search.
+Moved to its own page: [dots-and-boxes.md](dots-and-boxes.md). It is played in the Mini App on
+4×5 dots, the smallest fair board; 5×6 dots, also a tie, could be a second size.
 
 ## Rock, paper, scissors
 

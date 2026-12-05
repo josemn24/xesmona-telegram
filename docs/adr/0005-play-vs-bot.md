@@ -20,7 +20,8 @@ a single Telegram account.
 - The bot is a **player** in the game with `kind = 'bot'` and no Telegram user id. Vs-bot games
   use the same validation, versioning and persistence as two-player games.
 - After a human move the server computes the bot's reply and **saves both moves in one
-  transaction** (two consecutive versions), then edits the message **once**.
+  transaction** (two consecutive versions), then edits the message **once**. With extra turns
+  (ADR 0015) the bot may play no move or several, all in that same save.
 - In vs-bot rematches the human keeps the first move.
 - Vs-bot games **don't count towards rankings**.
 
