@@ -17,6 +17,8 @@ interface GameShellProps<State extends TurnState> {
   seatColor: (seat: Seat) => string;
   /** Extra detail after a player's name (Walls: the walls left). */
   seatDetail?: (seat: Seat) => ReactNode;
+  /** Replaces the status line, for phases it doesn't know (Sink the Fleet's setup). */
+  status?: string | undefined;
   /** The board. */
   children: ReactNode;
 }
@@ -29,6 +31,7 @@ export function GameShell<State extends TurnState>({
   channel,
   seatColor,
   seatDetail,
+  status,
   children,
 }: GameShellProps<State>) {
   const starting = startingSeat(snapshot.mode ?? 'pvp', snapshot.round);
@@ -59,7 +62,7 @@ export function GameShell<State extends TurnState>({
       {children}
 
       <p className="text-center text-lg font-semibold" aria-live="polite">
-        {statusText(snapshot, outcome, sending)}
+        {status ?? statusText(snapshot, outcome, sending)}
       </p>
       {notice && <p className="text-tg-hint text-center text-sm">{notice}</p>}
       {channel === 'offline' && snapshot.status === 'playing' && (

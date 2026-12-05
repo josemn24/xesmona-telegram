@@ -1,7 +1,7 @@
 // Game persistence shared by every game. The engine decides; the SQL functions in
 // supabase/schemas/20_functions.sql make sure only one change per version is saved.
 import type { Database, Db, Json } from '@xesmona/contracts';
-import type { BotLevel, Mode, Seat } from '@xesmona/games';
+import type { BotLevel, JsonObject, Mode, Seat } from '@xesmona/games';
 import type { User } from 'grammy/types';
 
 export const BOT_PLAYER_NAME = '🤖 Bot';
@@ -49,7 +49,7 @@ export type NewPlayer = Omit<Player, 'telegramUserId'> & { telegramUserId?: numb
 /** A move as stored in `game_moves.move` (the engine's `encodeMove`). */
 export interface SavedMove {
   seat: Seat;
-  move: Record<string, number>;
+  move: JsonObject;
 }
 
 export function displayName(user: {

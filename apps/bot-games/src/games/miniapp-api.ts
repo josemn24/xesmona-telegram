@@ -17,11 +17,23 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AuthEnv } from '../api/auth';
 import { renderGame, type GameView } from './render';
 import { findGame, humanSeat, loadGame, type Game } from './store';
-import { playTurn, type TurnError } from './turns';
+import { playTurn, retryStale, type TurnError } from './turns';
 
 const NOT_FOUND = { code: 'not_found' satisfies ApiErrorCode };
 
-export function toSnapshot<State>(game: Game<State>, userId: number): GameSnapshot<State> {
+/** What a viewer's snapshot needs from the engine: games with hidden information send views. */
+type Viewer<State> = Pick<GameEngine<State & TurnState, unknown, string>, 'viewFor'>;
+
+/**
+ * The game as `userId` may see it. A game with hidden information sends the caller's view, never
+ * the state (ADR 0016); spectators get the view of `null`.
+ */
+export function toSnapshot<State>(
+  game: Game<State>,
+  userId: number,
+  engine: Viewer<State> = {},
+): GameSnapshot<unknown> {
+  const you = humanSeat(game, userId) ?? null;
   return {
     id: game.id,
     gameType: game.gameType,
@@ -30,11 +42,11 @@ export function toSnapshot<State>(game: Game<State>, userId: number): GameSnapsh
     botLevel: game.botLevel,
     version: game.version,
     round: game.round,
-    state: game.state,
+    state: engine.viewFor ? engine.viewFor(game.state as State & TurnState, you) : game.state,
     result: game.result,
     winnerSeat: game.winnerSeat,
     players: game.players.map(({ seat, kind, displayName }) => ({ seat, kind, displayName })),
-    you: humanSeat(game, userId) ?? null,
+    you,
   };
 }
 
@@ -62,12 +74,14 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
   app.get('/:id', async (c) => {
     const game = await load(c.req.param('id'));
     if (!game) return c.json(NOT_FOUND, 404);
-    return c.json(toSnapshot(game, c.var.user.id));
+    return c.json(toSnapshot(game, c.var.user.id, engine));
   });
 
   app.post('/:id/moves', async (c) => {
-    const game = await load(c.req.param('id'));
-    if (!game) return c.json(NOT_FOUND, 404);
+    const id = c.req.param('id');
+    const found = await load(id);
+    if (!found) return c.json(NOT_FOUND, 404);
+    let game = found;
     const seat = humanSeat(game, c.var.user.id);
     if (seat === undefined) return c.json({ code: 'not_player' satisfies ApiErrorCode }, 403);
 
@@ -75,10 +89,21 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
     if (typeof body?.version !== 'number') {
       return c.json({ code: 'invalid_move' satisfies ApiErrorCode }, 422);
     }
-    if (body.version !== game.version) {
+    // A move either seat may make in any order isn't refused for an old version: it can't
+    // conflict with the other seat's move, so a lost race is retried on the fresh game
+    // (ADR 0014). Any other move must have been chosen on the latest version.
+    const move = engine.parseMove(body.move);
+    const simultaneous = move !== undefined && engine.simultaneous?.(move) === true;
+    if (!simultaneous && body.version !== game.version) {
       return c.json({ code: 'stale' satisfies ApiErrorCode }, 409);
     }
-    const turn = await playTurn(db, engine, game, seat, body.move);
+    const turn = await retryStale(async () => {
+      const played = await playTurn(db, engine, game, seat, body.move);
+      if (played.ok || played.error !== 'stale' || !simultaneous) return played;
+      game = (await load(id)) ?? game;
+      return 'stale' as const;
+    });
+    if (turn === 'stale') return c.json({ code: 'stale' satisfies ApiErrorCode }, 409);
     if (!turn.ok) {
       return c.json({ code: turn.error satisfies ApiErrorCode }, TURN_ERROR_STATUS[turn.error]);
     }
@@ -87,24 +112,25 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
     if (turn.game.status === 'finished' && view) {
       await renderGame(api, db, turn.game, view(turn.game));
     }
-    return c.json(toSnapshot(turn.game, c.var.user.id));
+    return c.json(toSnapshot(turn.game, c.var.user.id, engine));
   });
 
   return app;
 }
 
 /**
- * `GET /:id` for a game of any of `types` (the Mini App games), so the Mini App can pick the
+ * `GET /:id` for a game of any of `engines` (the Mini App games), so the Mini App can pick the
  * screen from a game id alone. Other types are "not found": the Mini App can't show them.
  */
-export function gameLookupApi(db: Db, types: readonly string[]) {
+export function gameLookupApi(db: Db, engines: readonly (Viewer<unknown> & { type: string })[]) {
   const app = new Hono<AuthEnv>();
 
   app.get('/:id', async (c) => {
     const id = c.req.param('id');
     const game = isGameId(id) ? await loadGame(db, id) : undefined;
-    if (!game || !types.includes(game.gameType)) return c.json(NOT_FOUND, 404);
-    return c.json(toSnapshot(game, c.var.user.id) satisfies GameLookup);
+    const engine = game && engines.find((e) => e.type === game.gameType);
+    if (!game || !engine) return c.json(NOT_FOUND, 404);
+    return c.json(toSnapshot(game, c.var.user.id, engine) satisfies GameLookup);
   });
 
   return app;

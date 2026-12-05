@@ -200,8 +200,18 @@ describe('inline results', () => {
         title: 'Play Dots and boxes vs the bot',
         description: 'Easy, Normal or Hard',
       },
+      {
+        id: 'sf-challenge',
+        title: 'Challenge someone to Sink the Fleet',
+        description: 'Played in the Mini App; anyone in this chat can join',
+      },
+      {
+        id: 'sf-vs-bot',
+        title: 'Play Sink the Fleet vs the bot',
+        description: 'Easy, Normal or Hard',
+      },
     ]);
-    expect(results).toHaveLength(12);
+    expect(results).toHaveLength(14);
   });
 
   it('leave out a Mini App game when there is no Mini App', () => {

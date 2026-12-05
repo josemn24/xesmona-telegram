@@ -44,7 +44,21 @@ export function statusText<State extends TurnState>(
   return `Waiting for ${playerName(snapshot, turn)}…`;
 }
 
-/** The snapshot after a Realtime `game` broadcast; players and the viewer's seat don't change. */
+/**
+ * The result the server saved, for games whose snapshot holds a view rather than the engine's
+ * state (ADR 0016): the client can't run the engine on it.
+ */
+export function savedOutcome<State>(snapshot: GameSnapshot<State>): Outcome {
+  if (snapshot.status !== 'finished') return null;
+  if (snapshot.result === 'draw') return 'draw';
+  return snapshot.winnerSeat === null ? null : { winner: snapshot.winnerSeat };
+}
+
+/**
+ * The snapshot after a Realtime `game` broadcast; players and the viewer's seat don't change. A
+ * broadcast without state (hidden information, ADR 0016) keeps the current one: the caller
+ * fetches its view instead.
+ */
 export function applyBroadcast<State>(
   snapshot: GameSnapshot<State>,
   payload: GameBroadcast<State>,
@@ -52,7 +66,7 @@ export function applyBroadcast<State>(
   return {
     ...snapshot,
     version: payload.version,
-    state: payload.state,
+    state: payload.state ?? snapshot.state,
     status: payload.status,
     result: payload.result,
     winnerSeat: payload.winner_seat,

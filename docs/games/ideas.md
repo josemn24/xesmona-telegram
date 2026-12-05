@@ -46,19 +46,9 @@ duels, than as a game of its own.
 
 ## Battleship-style game
 
-- **Status:** idea. The most popular of these, and the most expensive.
-- **Where:** Mini App.
-- **Name:** "Battleship" is a Hasbro trademark. "Hundir la flota" is the generic Spanish name;
-  use it or an original one.
-- **Hidden information:** today clients get the whole game state through Realtime, which would
-  show the opponent's fleet. It needs per-seat views: the server sends each seat only what it
-  may see. This is an architecture change, not only an engine change.
-- **Simultaneous setup:** both players place their fleet at the same time, the same mechanic
-  as [Rock, paper, scissors](rock-paper-scissors.md), already built
-  ([ADR 0014](../adr/0014-simultaneous-hidden-moves.md)). Per-seat views are the step left.
-- **Bot:** Easy = random shots; Normal = hunt and target (after a hit, shoot around it);
-  Hard = shoot where a ship is most likely (probability density).
-- **Cost:** high.
+Moved to its own page: [sink-the-fleet.md](sink-the-fleet.md). Two players first in the Mini
+App; the bot is a second phase. Its main cost, per-seat views for hidden information, is
+planned there.
 
 ## Five in a row
 

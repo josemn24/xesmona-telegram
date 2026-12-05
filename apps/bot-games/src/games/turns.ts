@@ -6,6 +6,9 @@ import type { Db } from '@xesmona/contracts';
 import { other, type GameEngine, type Seat, type TurnState } from '@xesmona/games';
 import { saveGame, type Game, type SaveInput, type SavedMove } from './store';
 
+/** Most bot moves saved after one human move (ADR 0015). */
+export const MAX_BOT_MOVES = 100;
+
 /** Why a move is refused. Each is also an `ApiErrorCode`, so the API returns it as `code`. */
 export type TurnError = 'not_playing' | 'invalid_move' | 'not_your_turn' | 'stale';
 
@@ -64,8 +67,10 @@ export function nextTurn<State extends TurnState, Move, MoveError extends string
   ) {
     // Games vs bot are only created for engines with a bot (ADR 0012).
     if (!engine.chooseMove) throw new Error(`${engine.type} has no bot: game ${game.id}`);
-    // Every move uses up a legal move, so a bot that never hands the turn back still ends.
-    if (moves.length > engine.legalMoves(game.state).length + 1) {
+    // Runs end on their own (a miss, a line that closes no box, the end of the game); the cap
+    // only stops an engine bug from looping forever. It is far above the longest real run: 31
+    // lines in Dots and boxes, 12 hits in Sink the Fleet.
+    if (moves.length > MAX_BOT_MOVES) {
       throw new Error(`Bot kept the turn too long: game ${game.id}`);
     }
     const botMove = engine.chooseMove(state, botSeat, game.botLevel, rng);
@@ -79,6 +84,22 @@ export function nextTurn<State extends TurnState, Move, MoveError extends string
     ok: true,
     save: { state, round: game.round, moves, ...outcomeFields(engine, state) },
   };
+}
+
+/** Saves lost to the other player's simultaneous move before giving up (ADR 0014). */
+export const MAX_SAVE_TRIES = 3;
+
+/**
+ * Runs `attempt` again while it answers `'stale'`, up to `MAX_SAVE_TRIES` times: for moves
+ * either seat may make in any order (`GameEngine.simultaneous`, ADR 0014), a save that lost the
+ * version race to the other seat's move is tried again. `attempt` reloads the game each time,
+ * and makes its own checks on it. Answers `'stale'` if every try lost.
+ */
+export async function retryStale<T>(attempt: () => Promise<T | 'stale'>): Promise<T | 'stale'> {
+  for (let tries = 1; ; tries++) {
+    const result = await attempt();
+    if (result !== 'stale' || tries >= MAX_SAVE_TRIES) return result;
+  }
 }
 
 /** Plays a turn and saves it in one transaction. */

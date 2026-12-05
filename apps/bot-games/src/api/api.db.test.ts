@@ -6,6 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
 import type { GameLookup, GameSnapshot, SessionResponse } from '@xesmona/games/api';
+import {
+  fleet,
+  randomFleet,
+  shipCells,
+  type FleetView,
+  type Ship,
+  type State as FleetState,
+} from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { ticTacToe } from '@xesmona/games/tic-tac-toe';
 import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
@@ -383,6 +391,142 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       const game = await raceGame();
       const res = await app.request(`/lookup/${game.id}`, { headers: auth(BEN) });
       expect(await res.json()).toMatchObject({ gameType: 'wall-race', you: 1 });
+    });
+  });
+
+  describe('sink the fleet', () => {
+    const fleetMove = (gameId: string, user: typeof ADA, body: unknown) =>
+      app.request(`/fleet/${gameId}/moves`, {
+        method: 'POST',
+        headers: { ...auth(user), 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const getFleet = async (gameId: string, user: typeof ADA) =>
+      (await (
+        await app.request(`/fleet/${gameId}`, { headers: auth(user) })
+      ).json()) as GameSnapshot<FleetView>;
+    let seed = 1;
+    const rng = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const ships = (): [Ship[], Ship[]] => [randomFleet(rng), randomFleet(rng)];
+
+    async function fleetGame(state: Partial<FleetState> = {}) {
+      const game = await createGame<FleetState>(db, {
+        botId: 'games',
+        gameType: fleet.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'pvp',
+        state: { ...fleet.initialState(0), ...state },
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
+        ],
+      });
+      if (!game) throw new Error('no game');
+      created.push(game.id);
+      return game;
+    }
+
+    /** Any ship of `hidden` anywhere in a response body. */
+    const leaked = (body: unknown, hidden: Ship[]) =>
+      hidden.filter((ship) => JSON.stringify(body).includes(JSON.stringify(ship)));
+
+    it('saves both fleets when both players are ready at the same version', async () => {
+      const game = await fleetGame();
+      const [a, b] = ships();
+      const [resA, resB] = await Promise.all([
+        fleetMove(game.id, ADA, { version: 0, move: { fleet: a } }),
+        fleetMove(game.id, BEN, { version: 0, move: { fleet: b } }),
+      ]);
+      expect([resA.status, resB.status]).toEqual([200, 200]);
+      const view = await getFleet(game.id, ADA);
+      expect(view).toMatchObject({ version: 2, state: { ready: [true, true], turn: 0 } });
+      expect(view.state.fleets[0]).toEqual(a);
+      expect(leaked(view, b)).toEqual([]);
+      expect(leaked(await resA.json(), b)).toEqual([]);
+      expect(leaked(await resB.json(), a)).toEqual([]);
+    });
+
+    it('refuses shots before both are ready, and stale shots', async () => {
+      const [a, b] = ships();
+      const setup = await fleetGame({ fleets: [a, null], turn: 1 });
+      const early = await fleetMove(setup.id, ADA, { version: 0, move: { shot: 0 } });
+      expect(early.status).toBe(422);
+      const again = await fleetMove(setup.id, ADA, { version: 0, move: { fleet: a } });
+      expect(again.status).toBe(422);
+
+      const game = await fleetGame({ fleets: [a, b] });
+      expect((await fleetMove(game.id, ADA, { version: 3, move: { shot: 0 } })).status).toBe(409);
+      expect((await fleetMove(game.id, BEN, { version: 0, move: { shot: 0 } })).status).toBe(409);
+      expect((await fleetMove(game.id, CY, { version: 0, move: { shot: 0 } })).status).toBe(403);
+    });
+
+    it('never sends a ship that is still afloat to the opponent or a spectator', async () => {
+      const [a, b] = ships();
+      const game = await fleetGame({ fleets: [a, b] });
+      const target = shipCells(b[0] as Ship)[0] ?? 0;
+      const res = await fleetMove(game.id, ADA, { version: 0, move: { shot: target } });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as GameSnapshot<FleetView>;
+      expect(body.state.shots[0]).toEqual([{ cell: target, result: 'hit' }]);
+      expect(body.state.turn).toBe(0);
+      expect(leaked(body, b)).toEqual([]);
+      expect(leaked(await getFleet(game.id, BEN), a)).toEqual([]);
+      const spectator = await getFleet(game.id, CY);
+      expect(spectator.you).toBeNull();
+      expect(leaked(spectator, [...a, ...b])).toEqual([]);
+      const lookup = await app.request(`/lookup/${game.id}`, { headers: auth(BEN) });
+      expect(await lookup.json()).toMatchObject({ gameType: 'fleet', you: 1 });
+      expect(
+        leaked(await (await app.request(`/lookup/${game.id}`, { headers: auth(BEN) })).json(), a),
+      ).toEqual([]);
+    });
+
+    it('vs bot, places the bot fleet with the human one and keeps it hidden', async () => {
+      const game = await createGame<FleetState>(db, {
+        botId: 'games',
+        gameType: fleet.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'vs_bot',
+        botLevel: 'hard',
+        state: fleet.initialState(0),
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME },
+        ],
+      });
+      if (!game) throw new Error('no game');
+      created.push(game.id);
+      const [mine] = ships();
+      const res = await fleetMove(game.id, ADA, { version: 0, move: { fleet: mine } });
+      expect(res.status).toBe(200);
+      const view = (await res.json()) as GameSnapshot<FleetView>;
+      expect(view).toMatchObject({ version: 2, state: { ready: [true, true], turn: 0 } });
+      expect(view.state.fleets).toEqual([mine, []]);
+      const { data } = await db.from('games').select('state').eq('id', game.id).single();
+      const botFleet = (data?.state as unknown as FleetState).fleets[1] ?? [];
+      expect(botFleet).toHaveLength(4);
+      expect(leaked(view, botFleet)).toEqual([]);
+    });
+
+    it('edits the chat message once, at the end, and then shows both fleets', async () => {
+      const [a, b] = ships();
+      const cells = b.flatMap(shipCells);
+      const last = cells.pop() ?? 0;
+      const game = await fleetGame({ fleets: [a, b], shots: [cells, [0]] });
+      await attachMessage(db, game.id, -100123, 61);
+      const res = await fleetMove(game.id, ADA, { version: 0, move: { shot: last } });
+      expect(res.status).toBe(200);
+      const snapshot = (await res.json()) as GameSnapshot<FleetView>;
+      expect(snapshot).toMatchObject({ status: 'finished', result: 'win', winnerSeat: 0 });
+      expect(snapshot.state.fleets).toEqual([a, b]);
+      expect(editMessageText).toHaveBeenCalledTimes(1);
+      expect(String(editMessageText.mock.calls[0]?.[2])).toContain('Ada wins with 4 ships afloat');
+      expect((await getFleet(game.id, CY)).state.fleets).toEqual([a, b]);
     });
   });
 

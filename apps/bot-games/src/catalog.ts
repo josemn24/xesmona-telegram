@@ -3,6 +3,7 @@
 import type { BotEnv } from '@xesmona/contracts';
 import type { TurnState } from '@xesmona/games';
 import { dotsAndBoxesGame } from './dots-and-boxes/game';
+import { fleetGame } from './fleet/game';
 import { fourInARowGame } from './four-in-a-row/game';
 import { chatView, type ChatGame } from './games/invitations';
 import type { GameViews } from './games/render';
@@ -19,6 +20,7 @@ export const CHAT_GAMES: readonly ChatGame<TurnState>[] = [
   wallRaceGame,
   rockPaperScissorsGame,
   dotsAndBoxesGame,
+  fleetGame,
 ];
 
 /** Games played in the Mini App: each gets its routes at /api/games/<type>. */

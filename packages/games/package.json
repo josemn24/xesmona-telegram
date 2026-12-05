@@ -10,6 +10,7 @@
     "./walls": "./src/walls/index.ts",
     "./rock-paper-scissors": "./src/rock-paper-scissors/index.ts",
     "./dots-and-boxes": "./src/dots-and-boxes/index.ts",
+    "./fleet": "./src/fleet/index.ts",
     "./api": "./src/api.ts"
   },
   "scripts": {

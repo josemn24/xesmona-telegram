@@ -17,6 +17,11 @@ export const BOT_LEVEL_NAMES: Record<BotLevel, string> = {
 /** `line` lists the cells that made the win, when the game can show them. */
 export type Outcome = { winner: Seat; line?: readonly number[] } | 'draw' | null;
 
+/** A JSON value, as moves are stored (`game_moves.move` is jsonb) and sent by clients. */
+export type JsonValue =
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+export type JsonObject = { [key: string]: JsonValue };
+
 export type MoveResult<State, MoveError extends string> =
   { ok: true; state: State } | { ok: false; reason: MoveError };
 
@@ -32,7 +37,7 @@ export interface GameEngine<State extends TurnState, Move, MoveError extends str
   /** Reads a move from untrusted JSON (API body, stored move). Undefined if malformed. */
   parseMove(input: unknown): Move | undefined;
   /** The JSON form of a move, as stored in `game_moves.move` and sent by clients. */
-  encodeMove(move: Move): Record<string, number>;
+  encodeMove(move: Move): JsonObject;
   applyMove(state: State, seat: Seat, move: Move): MoveResult<State, MoveError>;
   outcome(state: State): Outcome;
   legalMoves(state: State): Move[];
@@ -42,6 +47,18 @@ export interface GameEngine<State extends TurnState, Move, MoveError extends str
    * rejects `vs_bot` games of its type (ADR 0012).
    */
   chooseMove?(state: State, seat: Seat, level: BotLevel, rng?: () => number): Move;
+  /**
+   * What `seat` may see of the state; `null` is a spectator. Games with hidden information
+   * define it, and the server sends clients only views, never the state (ADR 0016). Without it
+   * clients get the whole state.
+   */
+  viewFor?(state: State, seat: Seat | null): unknown;
+  /**
+   * True for a move either seat may make in any order, which can't conflict with the other
+   * seat's (ADR 0014). A save of such a move that loses the version race is retried on the
+   * fresh game instead of being refused as stale.
+   */
+  simultaneous?(move: Move): boolean;
 }
 
 export const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);

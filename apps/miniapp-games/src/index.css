@@ -30,3 +30,20 @@ body {
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
 }
+
+/* Sink the Fleet: a ship that doesn't fit when turned shakes briefly. */
+@keyframes fleet-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+.fleet-shake {
+  animation: fleet-shake 0.15s ease-in-out 2;
+}

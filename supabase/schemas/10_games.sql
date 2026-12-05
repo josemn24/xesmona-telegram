@@ -19,7 +19,7 @@ create table public.games (
   bot_id text not null references public.bots (id),
   game_type text not null check (game_type in (
     'tic-tac-toe', 'four-in-a-row', 'walls', 'wall-race', 'rock-paper-scissors',
-    'dots-and-boxes'
+    'dots-and-boxes', 'fleet'
   )),
   -- Null while the invitation is waiting for a second player or the vs-bot choice.
   mode text check (mode in ('pvp', 'vs_bot')),

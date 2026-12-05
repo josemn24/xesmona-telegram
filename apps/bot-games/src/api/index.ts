@@ -39,13 +39,7 @@ export function gamesApi(bot: Bot, config: BotEnv, { db, realtime }: BotServices
   for (const engine of MINIAPP_GAMES) {
     app.route(`/${engine.type}`, miniAppGameApi(db, bot.api, engine, views[engine.type]));
   }
-  app.route(
-    '/lookup',
-    gameLookupApi(
-      db,
-      MINIAPP_GAMES.map((engine) => engine.type),
-    ),
-  );
+  app.route('/lookup', gameLookupApi(db, MINIAPP_GAMES));
   // The server mounts a plain Hono app; the auth variables stay inside.
   return new Hono().route('/', app);
 }
