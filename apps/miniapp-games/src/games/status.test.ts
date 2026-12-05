@@ -2,7 +2,7 @@
 import type { GameSnapshot } from '@xesmona/games/api';
 import { ticTacToe, type State } from '@xesmona/games/tic-tac-toe';
 import { describe, expect, it } from 'vitest';
-import { applyBroadcast, isMyTurn, playerName, statusText } from './status';
+import { applyBroadcast, isMyTurn, playerName, savedOutcome, statusText } from './status';
 
 const ADA = { seat: 0, kind: 'human', displayName: 'Ada' } as const;
 const BOB = { seat: 1, kind: 'human', displayName: 'Bob' } as const;
@@ -113,5 +113,34 @@ describe('applyBroadcast', () => {
       winnerSeat: 1,
       round: 2,
     });
+  });
+});
+
+describe('applyBroadcast without state', () => {
+  it('keeps the current state for a game with hidden information', () => {
+    const before = snapshotOf();
+    const after = applyBroadcast(before, {
+      version: 4,
+      state: null,
+      status: 'playing',
+      result: null,
+      winner_seat: null,
+      round: 0,
+      mode: 'pvp',
+    });
+    expect(after).toEqual({ ...before, version: 4 });
+  });
+});
+
+describe('savedOutcome', () => {
+  it('is null while the game is on', () => {
+    expect(savedOutcome(snapshotOf())).toBeNull();
+  });
+
+  it('is the saved winner or draw once the game is over', () => {
+    expect(savedOutcome(snapshotOf({ status: 'finished', result: 'win', winnerSeat: 1 }))).toEqual({
+      winner: 1,
+    });
+    expect(savedOutcome(snapshotOf({ status: 'finished', result: 'draw' }))).toBe('draw');
   });
 });

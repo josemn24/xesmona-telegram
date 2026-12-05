@@ -15,7 +15,7 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 | Dots and boxes        | Implemented | Mini App          | Outside phases | Easy, Normal, Hard (endgame search) | [dots-and-boxes.md](dots-and-boxes.md)           |
 | Dice game (original)  | Planned     | Mini App          | 6              | To be decided                       | [ideas.md](ideas.md#dice-game)                   |
 | Checkers              | Idea        | Mini App          | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [ideas.md](ideas.md#checkers)                    |
-| Sink the Fleet        | Designed    | Mini App          | Not scheduled  | Phase 2 (probability)               | [sink-the-fleet.md](sink-the-fleet.md)           |
+| Sink the Fleet        | Implemented | Mini App          | Outside phases | Phase 2 (probability)               | [sink-the-fleet.md](sink-the-fleet.md)           |
 | Five in a row         | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#five-in-a-row)               |
 | Mills                 | Idea        | Mini App          | Not scheduled  | Minimax                             | [ideas.md](ideas.md#mills)                       |
 | Hex                   | Idea        | Mini App          | Not scheduled  | To be decided (MCTS for Hard)       | [ideas.md](ideas.md#hex)                         |

@@ -15,12 +15,9 @@ import { answerAfterCommit } from '../games/messages';
 import { renderGame } from '../games/render';
 import { findGame, humanSeat } from '../games/store';
 import { MESSAGES as SHARED } from '../games/texts';
-import { playTurn } from '../games/turns';
+import { playTurn, retryStale } from '../games/turns';
 import { HAND_EMOJI } from './keyboard';
 import { throwView } from './text';
-
-/** Saves lost to the other player's simultaneous choice before giving up. */
-const MAX_TRIES = 3;
 
 const MESSAGES = {
   chooseAgain: 'It was a tie: choose again.',
@@ -41,7 +38,7 @@ export function registerMoves(bot: Bot, db: Db): void {
     const attempt = Number(match(ctx, 3));
     if (!hand) return toast(ctx, SHARED.stale);
 
-    for (let tries = 0; tries < MAX_TRIES; tries++) {
+    const answer = await retryStale(async () => {
       const game = await findGame<State>(db, rockPaperScissors.type, id);
       if (!game) return toast(ctx, SHARED.gone);
       const seat = humanSeat(game, ctx.from.id);
@@ -64,11 +61,10 @@ export function registerMoves(bot: Bot, db: Db): void {
         await answerAfterCommit(ctx, `You chose ${HAND_EMOJI[hand]}`);
         return renderGame(ctx.api, db, turn.game, throwView(turn.game));
       }
-      if (turn.error !== 'stale') {
-        return toast(ctx, turn.reason ? MOVE_ERRORS[turn.reason] : SHARED.stale);
-      }
       // The other player saved first: try again on the game as it is now.
-    }
-    return toast(ctx, SHARED.stale);
+      if (turn.error === 'stale') return 'stale';
+      return toast(ctx, turn.reason ? MOVE_ERRORS[turn.reason] : SHARED.stale);
+    });
+    if (answer === 'stale') return toast(ctx, SHARED.stale);
   });
 }

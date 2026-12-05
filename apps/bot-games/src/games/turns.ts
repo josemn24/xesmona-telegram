@@ -81,6 +81,22 @@ export function nextTurn<State extends TurnState, Move, MoveError extends string
   };
 }
 
+/** Saves lost to the other player's simultaneous move before giving up (ADR 0014). */
+export const MAX_SAVE_TRIES = 3;
+
+/**
+ * Runs `attempt` again while it answers `'stale'`, up to `MAX_SAVE_TRIES` times: for moves
+ * either seat may make in any order (`GameEngine.simultaneous`, ADR 0014), a save that lost the
+ * version race to the other seat's move is tried again. `attempt` reloads the game each time,
+ * and makes its own checks on it. Answers `'stale'` if every try lost.
+ */
+export async function retryStale<T>(attempt: () => Promise<T | 'stale'>): Promise<T | 'stale'> {
+  for (let tries = 1; ; tries++) {
+    const result = await attempt();
+    if (result !== 'stale' || tries >= MAX_SAVE_TRIES) return result;
+  }
+}
+
 /** Plays a turn and saves it in one transaction. */
 export async function playTurn<State extends TurnState, Move, MoveError extends string>(
   db: Db,

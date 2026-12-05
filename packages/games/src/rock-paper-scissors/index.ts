@@ -30,4 +30,6 @@ export const rockPaperScissors = {
   outcome,
   legalMoves,
   chooseMove,
+  // Both players choose at the same time (ADR 0014).
+  simultaneous: () => true,
 } satisfies GameEngine<State, Hand, MoveError>;

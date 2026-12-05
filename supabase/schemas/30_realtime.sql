@@ -25,7 +25,9 @@ $$;
 -- client (another player, the bot reply, the chat inline keyboard). Private: only players
 -- may subscribe (policy below). `realtime.send` never raises (it logs a warning), so a
 -- Realtime problem can't make a move fail. Security definer so it doesn't depend on the
--- caller being allowed to insert into `realtime.messages`.
+-- caller being allowed to insert into `realtime.messages`. Games with hidden information (Sink
+-- the Fleet) are broadcast without `state`: each player fetches their own view from the server
+-- API instead, so nothing secret goes through Realtime (ADR 0016).
 create function public.broadcast_game_change()
 returns trigger
 language plpgsql
@@ -36,7 +38,7 @@ begin
   perform realtime.send(
     jsonb_build_object(
       'version', new.version,
-      'state', new.state,
+      'state', case when new.game_type = 'fleet' then null else new.state end,
       'status', new.status,
       'result', new.result,
       'winner_seat', new.winner_seat,

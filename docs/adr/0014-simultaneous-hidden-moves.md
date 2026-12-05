@@ -40,7 +40,8 @@ game code assumes the opposite:
   with a single level.
 - Hiding works by keeping the state server-side. A game that needs hidden information in the
   Mini App (the Battleship-style idea) still needs per-seat views: the server sends each seat
-  only what it may see. That will be its own decision. This ADR covers simultaneous choices in
+  only what it may see. That is [ADR 0016](0016-per-seat-views.md). This ADR covers simultaneous choices in
   the chat.
 - A future game with simultaneous moves can reuse the attempt-and-retry pattern. If a second
-  one appears, move it into the shared turn code.
+  one appears, move it into the shared turn code. Done with Sink the Fleet's setup:
+  `GameEngine.simultaneous` and `retryStale` ([ADR 0016](0016-per-seat-views.md)).

@@ -239,4 +239,63 @@ describe.skipIf(!url || !key)('game realtime (local database)', () => {
     },
     20_000,
   );
+
+  // Runs after the first broadcast test, so Realtime is already delivering database broadcasts.
+  it.skipIf(!isLocal)(
+    'broadcasts Sink the Fleet without its state, which holds both fleets (ADR 0016)',
+    async () => {
+      const fleets = [[{ cell: 0, length: 4, vertical: false }], null];
+      const { data: game, error } = await db.rpc('create_game', {
+        p_bot_id: 'games',
+        p_game_type: 'fleet',
+        p_created_by: ADA,
+        p_status: 'playing',
+        p_state: { fleets: [null, null] },
+        p_mode: 'pvp',
+        p_players: [
+          { seat: 0, kind: 'human', telegram_user_id: ADA, display_name: 'Ada' },
+          { seat: 1, kind: 'human', telegram_user_id: OUTSIDER, display_name: 'Ben' },
+        ],
+      });
+      if (error) throw error;
+      if (!game) throw new Error('no game');
+
+      const client = createClient(url ?? '', publishableKey, { auth: { persistSession: false } });
+      const received: unknown[] = [];
+      try {
+        await client.realtime.setAuth(signJwt(ADA));
+        const status = await new Promise<string>((resolve) => {
+          client
+            .channel(`game:${game.id}`, { config: { private: true } })
+            .on('broadcast', { event: 'game' }, ({ payload }) => received.push(payload))
+            .subscribe((next) => {
+              if (next !== 'CLOSED') resolve(next);
+            });
+        });
+        expect(status).toBe('SUBSCRIBED');
+
+        const save = await db.rpc('save_game', {
+          p_game_id: game.id,
+          p_expected_version: 0,
+          p_state: { fleets },
+          p_status: 'playing',
+          p_round: 0,
+          p_moves: [{ seat: 0, move: { fleet: fleets[0] } }],
+        });
+        if (save.error) throw save.error;
+
+        const giveUpAt = Date.now() + 10_000;
+        while (received.length === 0 && Date.now() < giveUpAt) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        expect(received).toEqual([
+          expect.objectContaining({ version: 1, state: null, status: 'playing' }),
+        ]);
+      } finally {
+        await client.removeAllChannels();
+        await db.from('games').delete().eq('id', game.id);
+      }
+    },
+    20_000,
+  );
 });

@@ -1,12 +1,17 @@
 # Sink the Fleet
 
-- **Status:** designed (2026-12-05), not built. Outside the roadmap phases.
+- **Status:** phase 1 implemented (2026-12-05), not released yet. Outside the roadmap phases.
+  Plan: [plans/sink-the-fleet-phase-1.md](../plans/sink-the-fleet-phase-1.md).
+- **Engine:** [packages/games/src/fleet/](../../packages/games/src/fleet/)
+- **Bot:** [apps/bot-games/src/fleet/](../../apps/bot-games/src/fleet/) (prefix `sf`, command
+  `/fleet`)
+- **Mini App:** [apps/miniapp-games/src/fleet/](../../apps/miniapp-games/src/fleet/)
 - **Where:** invited to in the chat, played in the Mini App.
 - **Name:** "Battleship" is a Hasbro trademark. The game is known in Spain as "Hundir la
   flota", its generic name; in English the user-facing name is **Sink the Fleet**. Command
   `/fleet`, game type `fleet`.
 - **Phases:** 1, two players (this page). 2, play vs bot, once phase 1 is released.
-- **Decisions to record when it is built:** per-seat views (a new ADR, see
+- **Decisions:** [ADR 0016](../adr/0016-per-seat-views.md) (per-seat views, see
   [Hidden information](#hidden-information)); it builds on
   [ADR 0014](../adr/0014-simultaneous-hidden-moves.md) (simultaneous, hidden moves) and
   [ADR 0015](../adr/0015-extra-turns.md) (extra turns).
@@ -65,7 +70,8 @@ Both players can press "Ready" at nearly the same moment. The Mini App sends the
 so the second save loses the version race and would get `stale`. As in ADR 0014, the server
 reloads the game and retries a fleet move (up to 3 times), since it can't conflict with the
 other one. This is the second game with that pattern: move it into the shared move code, as
-ADR 0014 says.
+ADR 0014 says. Built as `GameEngine.simultaneous` and `retryStale` in
+`apps/bot-games/src/games/turns.ts`.
 
 ## Hidden information
 
@@ -76,7 +82,7 @@ Realtime trigger broadcasts it after every change
 player could read the other's ships from the network. Rock, paper, scissors avoided this by not
 being in the Mini App at all; this game can't.
 
-The plan, to record in an ADR when it is built:
+As built ([ADR 0016](../adr/0016-per-seat-views.md)):
 
 1. **A view per seat, in the engine.** The engine exports a pure `viewFor(state, seat)` that
    returns what that seat may see: its own fleet and shots received; its shots at the opponent

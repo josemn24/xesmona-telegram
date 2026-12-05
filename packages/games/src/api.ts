@@ -26,6 +26,7 @@ export interface GameSnapshot<State> {
   botLevel: BotLevel | null;
   version: number;
   round: number;
+  /** The state, or for a game with hidden information the caller's view of it (ADR 0016). */
   state: State;
   result: 'win' | 'draw' | null;
   winnerSeat: Seat | null;
@@ -37,10 +38,13 @@ export interface GameSnapshot<State> {
 /** `GET /api/games/lookup/:id`: any game type; the Mini App picks its screen by `gameType`. */
 export type GameLookup = GameSnapshot<unknown>;
 
-/** Payload of the Realtime `game` broadcast (supabase/schemas/30_realtime.sql). */
+/**
+ * Payload of the Realtime `game` broadcast (supabase/schemas/30_realtime.sql). `state` is null
+ * for games with hidden information: the client fetches its own view instead (ADR 0016).
+ */
 export interface GameBroadcast<State> {
   version: number;
-  state: State;
+  state: State | null;
   status: GameSnapshot<State>['status'];
   result: GameSnapshot<State>['result'];
   winner_seat: Seat | null;
