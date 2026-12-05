@@ -82,7 +82,8 @@ The plan, to record in an ADR when it is built:
    returns what that seat may see: its own fleet and shots received; its shots at the opponent
    with their result (miss, hit, sunk); the opponent's sunk ships; whether the opponent is
    ready. Both fleets once the game is over. A spectator (`you: null` in the lookup) sees the
-   shots and sunk ships only.
+   shots and sunk ships only while the game is on, and the whole final board, like the
+   players, once it is over.
 2. **The server sends only views.** `toSnapshot` (and the lookup route) apply `viewFor` with the
    caller's seat. Since the result of a shot is only known on the server, the client doesn't
    apply moves optimistically for this game (`useGame` does today); the board shows the shot
@@ -131,7 +132,10 @@ information (cards, for instance).
 5. Ships left are listed for both sides (sunk ones crossed out).
 6. At the end both fleets are revealed in the Mini App, and the invitation is edited with the
    result, the ships the winner had afloat and each player's hits, for example
-   `Ana wins with 2 ships afloat · 14/22 vs 11/20 hits`, plus a rematch button.
+   `Ana wins with 2 ships afloat · 14/22 vs 11/20 hits`. Its buttons are the shared ones of
+   every Mini App game (`miniAppGameKeyboard`): "🔁 Rematch" and "🎮 See the board", which
+   opens the finished game in the Mini App, as in Four in a row. Anyone in the chat can open
+   it and see the final board: both grids with every ship, hit and miss.
 
 ## Phase 2: the bot
 
@@ -160,4 +164,7 @@ Settled on 2026-12-05, before building:
   one. The random starting fleet makes "Ready" a single tap, so stalls should be rare.
 - **The chat message shows only the result.** Editing it on every shot would run into
   Telegram's limits in groups, more so with runs of hits (ADR 0008, ADR 0010). The end-of-game
-  edit tells the story instead: ships left and each player's hits.
+  edit tells the story instead: ships left, each player's hits and the "See the board" button
+  to the final board in the Mini App, as in Four in a row. The board is not drawn in the
+  message itself: two 8×8 grids of emoji would make a very long message, and no other Mini
+  App game does it.
