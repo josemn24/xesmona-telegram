@@ -10,6 +10,7 @@ export const SCREENS: Record<string, () => Promise<{ default: GameScreen }>> = {
   'four-in-a-row': () => import('../four-in-a-row/FourInARowScreen'),
   walls: () => import('../walls/WallsScreen'),
   'wall-race': () => import('../walls/WallRaceScreen'),
+  'dots-and-boxes': () => import('../dots-and-boxes/DotsAndBoxesScreen'),
 };
 
 /** The loader of a game type's screen; undefined for a type this build doesn't know. */
