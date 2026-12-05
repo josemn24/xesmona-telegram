@@ -19,14 +19,28 @@ as $$
   );
 $$;
 
+-- The game types whose whole state every player may see: their engines have no `viewFor`
+-- (ADR 0016). Only these are broadcast with `state`; any other type, a new one included, is
+-- broadcast without it, so forgetting a game here costs an extra fetch, never a leak.
+-- apps/bot-games/src/realtime.db.test.ts checks this list against the engines.
+create function public.game_state_is_public(p_game_type text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select p_game_type in ('tic-tac-toe', 'four-in-a-row', 'walls', 'wall-race', 'dots-and-boxes');
+$$;
+
 -- Broadcasts the game snapshot after every accepted change. Done in the database, inside the
 -- same transaction as the save, so a broadcast is only sent for a committed change and the
 -- server can't forget one. Players see the new version even if the move came from another
 -- client (another player, the bot reply, the chat inline keyboard). Private: only players
 -- may subscribe (policy below). `realtime.send` never raises (it logs a warning), so a
 -- Realtime problem can't make a move fail. Security definer so it doesn't depend on the
--- caller being allowed to insert into `realtime.messages`. Games with hidden information (Sink
--- the Fleet) are broadcast without `state`: each player fetches their own view from the server
+-- caller being allowed to insert into `realtime.messages`. Only public games
+-- (`game_state_is_public`) are broadcast with `state`. The rest, such as Sink the Fleet, whose
+-- state holds both fleets, go without it: each player fetches their own view from the server
 -- API instead, so nothing secret goes through Realtime (ADR 0016).
 create function public.broadcast_game_change()
 returns trigger
@@ -38,7 +52,7 @@ begin
   perform realtime.send(
     jsonb_build_object(
       'version', new.version,
-      'state', case when new.game_type = 'fleet' then null else new.state end,
+      'state', case when public.game_state_is_public(new.game_type) then new.state end,
       'status', new.status,
       'result', new.result,
       'winner_seat', new.winner_seat,
@@ -92,9 +106,12 @@ create policy "game players receive game broadcasts"
   );
 
 -- `db diff` ignores privileges, so these are also applied by the hand-written migration
--- (*_privileges_and_bootstrap_data.sql): keep them in sync.
+-- (*_privileges_and_bootstrap_data.sql, *_game_state_is_public_privileges.sql): keep them in
+-- sync.
 -- The trigger function is only for the trigger.
 revoke execute on function public.broadcast_game_change from public, anon, authenticated;
+-- Only the trigger and the server's tests need it.
+revoke execute on function public.game_state_is_public from public, anon, authenticated;
 -- The policy runs as `authenticated`, so it needs `is_game_player`; `anon` doesn't.
 revoke execute on function public.is_game_player from public, anon;
 grant execute on function public.is_game_player to authenticated;

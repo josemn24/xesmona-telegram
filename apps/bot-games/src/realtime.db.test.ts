@@ -1,12 +1,14 @@
 // Runs against the local Supabase (`pnpm db:start`, and the `db` job in CI); skipped when it
 // isn't configured.
-// Checks supabase/schemas/30_realtime.sql: only a game's players receive its broadcasts.
+// Checks supabase/schemas/30_realtime.sql: only a game's players receive its broadcasts, and
+// only games without hidden information are broadcast with their state.
 import { createHmac } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CHAT_GAMES } from './catalog';
 
 const envFile = fileURLToPath(new URL('../../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -73,6 +75,22 @@ describe.skipIf(!url || !key)('game realtime (local database)', () => {
   afterAll(async () => {
     if (gameId) await db.from('games').delete().eq('id', gameId);
     await db.from('telegram_users').delete().in('id', [ADA, OUTSIDER]);
+  });
+
+  // `game_state_is_public` (30_realtime.sql) decides which broadcasts carry `state`. A game
+  // with hidden information on that list would send its secret state to every player.
+  it('broadcasts state only for games without hidden information (game_state_is_public)', async () => {
+    const actual: Record<string, boolean | null> = {};
+    const expected: Record<string, boolean> = {};
+    for (const { engine } of CHAT_GAMES) {
+      const { data, error } = await db.rpc('game_state_is_public', { p_game_type: engine.type });
+      if (error) throw error;
+      actual[engine.type] = data;
+      // Rock, paper, scissors hides the first hand without a `viewFor` (ADR 0014).
+      expected[engine.type] = !engine.viewFor && engine.type !== 'rock-paper-scissors';
+    }
+    // A failure names the type: add a public game to the list, take a hidden one off it.
+    expect(actual).toEqual(expected);
   });
 
   it('is_game_player is true for a player and false for an outsider', async () => {

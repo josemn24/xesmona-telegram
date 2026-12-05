@@ -29,8 +29,10 @@ the same time, so a fleet move can lose the version race to the other player's.
 2. **The server sends only views.** `toSnapshot` applies `viewFor` with the caller's seat, in
    the game routes, the move answers and the lookup (which now takes the engines, not just their
    types). Engines without `viewFor` are served their state, as before.
-3. **Broadcasts carry no state for these games.** The trigger sends `state: null` for `fleet`;
-   the rest of the payload (version, status, result) is unchanged. The Mini App fetches its view
+3. **Broadcasts carry no state for these games.** The trigger sends `state` only for the types
+   listed in `game_state_is_public` (the games without `viewFor`) and `state: null` for every
+   other type, so a new game is hidden until someone lists it. A db test
+   (`realtime.db.test.ts`) checks that list against the engines' `viewFor`. The rest of the payload (version, status, result) is unchanged. The Mini App fetches its view
    when it sees a newer version with no state (`useGame`). That is one extra request per move,
    fine for a turn-based game, and nothing secret goes through Realtime. A topic per seat with a
    view in each broadcast was rejected: it puts game rules in SQL, or moves broadcasting out of

@@ -71,5 +71,10 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
    If it is a Mini App game, add its board and a `<Game>Screen.tsx` (the shared `useGame` and
    `GameShell` around the board) in `apps/miniapp-games/src/<game>/`, and one entry in
    `SCREENS` ([games/screens.ts](../../apps/miniapp-games/src/games/screens.ts)).
+   In the database, add its type to the `game_type` check in `supabase/schemas/10_games.sql`.
+   If its engine has no `viewFor`, also add it to `game_state_is_public` in
+   `supabase/schemas/30_realtime.sql`, so its broadcasts carry the state. Otherwise leave it
+   out: it is then broadcast without state (ADR 0016). `realtime.db.test.ts` fails until the
+   list matches the engines.
 4. Record any decision that is not obvious from the code in an ADR.
 5. Update the roadmap in the overview.
