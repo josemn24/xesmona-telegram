@@ -150,5 +150,8 @@ the first game with simultaneous, hidden moves ([games/rock-paper-scissors.md](g
 [ADR 0014](adr/0014-simultaneous-hidden-moves.md)). Dots and boxes in the Mini App on 4×5 dots
 (built 2026-12-05, not released yet), the first game with extra turns
 ([games/dots-and-boxes.md](games/dots-and-boxes.md), [ADR 0015](adr/0015-extra-turns.md)).
+Sink the Fleet, a Battleship-style game in the Mini App, designed (2026-12-05), not built: two
+players first, the bot later; it needs per-seat views for hidden information
+([games/sink-the-fleet.md](games/sink-the-fleet.md)).
 
 **Backlog:** chess.

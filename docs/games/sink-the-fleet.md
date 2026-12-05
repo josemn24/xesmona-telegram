@@ -1,0 +1,152 @@
+# Sink the Fleet
+
+- **Status:** designed (2026-12-05), not built. Outside the roadmap phases.
+- **Where:** invited to in the chat, played in the Mini App.
+- **Name:** "Battleship" is a Hasbro trademark. The game is known in Spain as "Hundir la
+  flota", its generic name; in English the user-facing name is **Sink the Fleet**. Command
+  `/fleet`, game type `fleet`.
+- **Phases:** 1, two players (this page). 2, play vs bot, once phase 1 is released.
+- **Decisions to record when it is built:** per-seat views (a new ADR, see
+  [Hidden information](#hidden-information)); it builds on
+  [ADR 0014](../adr/0014-simultaneous-hidden-moves.md) (simultaneous, hidden moves) and
+  [ADR 0015](../adr/0015-extra-turns.md) (extra turns).
+
+## Rules
+
+Each player hides a fleet on their own 8×8 grid, then they take turns shooting at a cell of
+the opponent's grid. The opponent's answer is _miss_, _hit_ or _sunk_. The first player to sink
+the whole opposing fleet wins. There are no draws.
+
+- **Grid:** 8×8, columns A–H and rows 1–8. On a 360 px wide phone a cell is about 40 px, so
+  both grids fit on screen and taps are easy.
+- **Fleet:** 4 ships and 12 cells: 1 of 4 cells, 2 of 3 and 1 of 2. Ships are straight,
+  horizontal or vertical. Placing 4 ships is quick, and with no single-cell ships the end of
+  the game isn't a search for one lost cell. The fleet covers 19% of the grid, about the same
+  as the classic 10×10 fleets (17–20%), so hits come as often.
+- **Why smaller:** the classic Spanish game (10×10, 10 ships from 4 cells down to 1) takes long
+  to set up and to play on a phone, in a group chat between other things.
+- **Placement:** ships may not overlap or touch, not even diagonally. This is the usual rule in
+  Spain, and it lets the board mark the cells around a sunk ship as water.
+- **Setup:** both players place their fleet at the same time and in secret. The grid opens
+  with a random valid fleet already placed; the player may move or rotate ships, shuffle again,
+  or accept it as it is. Firing starts when both are ready.
+- **Who shoots first:** the starting seat, which alternates each round as in every game
+  ([ADR 0005](../adr/0005-play-vs-bot.md)).
+- **A hit shoots again:** after a _hit_ or _sunk_ the same player shoots again; after a _miss_
+  the turn passes. It is the common rule in Spain, it shortens the game, and it reuses the extra
+  turn of Dots and boxes (ADR 0015). Decided (2026-12-05): it gives lucky first hits more
+  weight, which is accepted for a short, casual game.
+- **Sunk ships are revealed:** when a ship sinks, the shooter sees the whole ship and the cells
+  around it are marked as water.
+- **End:** when the game ends, both fleets are shown to both players.
+
+## State and moves
+
+| Field      | Meaning                                                             |
+| ---------- | ------------------------------------------------------------------- |
+| `fleets`   | Per seat, the list of ships, or `null` until that seat is ready     |
+| `shots`    | Per seat, the cells (0..63) it has shot at on the opponent's grid   |
+| `starting` | The seat that shoots first                                          |
+| `turn`     | During setup, informational only (ADR 0014); then the seat to shoot |
+
+A ship is `{ cell, length, vertical }`, where `cell` is its top-left cell (row × 8 + column).
+The phase follows from the state: setup while a fleet is `null`, firing after. Whether a shot
+was a hit and which ships are sunk are computed from `fleets` and `shots`, never stored.
+
+Two kinds of move:
+
+- `{ fleet: Ship[] }`, during setup. Either seat may place while its fleet is `null`, as in
+  Rock, paper, scissors. `applyMove` refuses `already_placed`, `invalid_fleet` (wrong ships,
+  outside the grid, overlapping or touching) and `finished`, never `not_your_turn`.
+- `{ shot: 0..63 }`, while firing. `applyMove` refuses `not_your_turn`, `not_ready` (setup not
+  over), `already_shot`, `invalid_cell` and `finished`.
+
+Both players can press "Ready" at nearly the same moment. The Mini App sends the version it saw,
+so the second save loses the version race and would get `stale`. As in ADR 0014, the server
+reloads the game and retries a fleet move (up to 3 times), since it can't conflict with the
+other one. This is the second game with that pattern: move it into the shared move code, as
+ADR 0014 says.
+
+## Hidden information
+
+Today every client gets the **whole** state: the Mini App API returns it in the snapshot
+(`toSnapshot` in [miniapp-api.ts](../../apps/bot-games/src/games/miniapp-api.ts)) and the
+Realtime trigger broadcasts it after every change
+([30_realtime.sql](../../supabase/schemas/30_realtime.sql)). With a fleet in the state, either
+player could read the other's ships from the network. Rock, paper, scissors avoided this by not
+being in the Mini App at all; this game can't.
+
+The plan, to record in an ADR when it is built:
+
+1. **A view per seat, in the engine.** The engine exports a pure `viewFor(state, seat)` that
+   returns what that seat may see: its own fleet and shots received; its shots at the opponent
+   with their result (miss, hit, sunk); the opponent's sunk ships; whether the opponent is
+   ready. Both fleets once the game is over. A spectator (`you: null` in the lookup) sees the
+   shots and sunk ships only.
+2. **The server sends only views.** `toSnapshot` (and the lookup route) apply `viewFor` with the
+   caller's seat. Since the result of a shot is only known on the server, the client doesn't
+   apply moves optimistically for this game (`useGame` does today); the board shows the shot
+   as pending until the answer arrives.
+3. **Realtime carries no state for this game.** The trigger broadcasts `version`, `status`
+   and the result fields without `state`, and the client fetches its view from the API when it
+   sees a newer version. One extra request per move is fine for a turn-based game, and nothing
+   secret ever goes through Realtime. The alternative, a topic per seat with a view in each
+   broadcast, puts game rules in SQL or moves broadcasting out of the save transaction, so it
+   is rejected for now.
+4. **Moves stay server-side.** `games` and `game_moves` already have no client policies, so the
+   stored fleets can't be read directly.
+5. **The chat message shows no board:** players, whose turn it is (edited only at the end, ADR
+   0010), the result with the ships left and a rematch button.
+
+Per-seat views are the main cost of this game. Once built, they unlock other games with hidden
+information (cards, for instance).
+
+## How it is played in Telegram
+
+1. `/fleet` in a group or `@bot` in any chat (inline mode) posts an invitation. In phase 1 a
+   second player joins; there is no "Play vs bot" button (the engine has no `chooseMove`).
+2. The message has a `url` button that opens the game in the Mini App
+   ([ADR 0007](../adr/0007-opening-mini-apps-from-chats.md)).
+3. **Setup screen:** the player's grid opens with a random valid fleet, so "Ready" works from
+   the first second. To change it:
+   - **Move:** drag a ship to another place. While dragging, its cells turn red where it would
+     overlap or touch another ship or leave the grid; dropping there puts it back where it was.
+   - **Rotate:** tap a ship. It turns around its first cell; if it doesn't fit, it stays as it
+     was and shakes briefly.
+   - **Shuffle:** a button that places a new random fleet.
+   - **Ready** sends the fleet and then shows "Waiting for Ben…". The fleet can't change after
+     that.
+
+   The random fleet and the edits happen only in the Mini App: nothing is saved until "Ready",
+   and the server validates the fleet then, as any move. The generator is a pure function in
+   the engine (`randomFleet(rng)`), shared by the Mini App now and by the bot in phase 2. With
+   12 cells in 64 it can simply retry random placements until all four ships fit.
+
+4. **Firing screen:** the opponent's grid on top, large, where the player taps to shoot; the
+   player's own grid below, small, with the opponent's shots. On a short screen, a toggle
+   between the two grids. The last shot on each grid is highlighted, so a run of hits can be
+   followed.
+5. Ships left are listed for both sides (sunk ones crossed out).
+6. At the end both fleets are revealed and the invitation is edited with the result.
+
+## Phase 2: the bot
+
+Not part of phase 1. When it comes, the bot places a random valid fleet and shoots by level:
+
+- **Easy:** random shots at cells not tried yet.
+- **Normal:** hunt and target: random shots until a hit, then shoot around it until the ship
+  sinks; skips cells next to sunk ships.
+- **Hard:** probability density: for each cell, count how many placements of the remaining ships
+  fit there given the misses, hits and sunk ships, and shoot at the most likely cell. Hunting
+  only on a checkerboard pattern is a cheaper variant.
+
+The bot's fleet is hidden like a human's. Its moves are saved with the human's move, as in Dots
+and boxes, so a run of bot hits is one request and one update.
+
+## Open questions
+
+- Fleet: 4, 3, 3, 2 as above, or 5 ships (4, 3, 3, 2, 2) if games feel too short. Check with
+  play tests, and that a random fleet always fits (it should: 12 cells in 64, with room around
+  each ship).
+- A time limit for setup, or rely on game expiry (ADR 0010) for a player who never places.
+- Whether to show "hit" and "sunk" in the chat message or keep it to the result.
