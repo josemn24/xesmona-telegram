@@ -1,6 +1,11 @@
 // The turn logic without a database: the save it builds, the refusals, and the bot's reply.
 // Saving itself is covered by the *.db.test.ts suites.
 import type { Seat } from '@xesmona/games';
+import {
+  LINES_OF_BOX,
+  dotsAndBoxes,
+  type State as BoxesState,
+} from '@xesmona/games/dots-and-boxes';
 import { fourInARow, type State as FourState } from '@xesmona/games/four-in-a-row';
 import { ticTacToe, type State } from '@xesmona/games/tic-tac-toe';
 import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
@@ -121,5 +126,44 @@ describe('nextTurn', () => {
       expect(turn.ok && turn.save.moves.map((m) => m.seat), botLevel).toEqual([0, 1]);
       expect(turn.ok && turn.save.state.turn).toBe(0);
     }
+  });
+
+  describe('extra turns (Dots and boxes)', () => {
+    /** A board with `lines` drawn and `turn` to move. */
+    const boxes = (lines: number[], turn: Seat): BoxesState => {
+      const state = dotsAndBoxes.initialState(turn);
+      return { ...state, lines: state.lines.map((_, i) => lines.includes(i)) };
+    };
+    const [top, bottom, left, right] = LINES_OF_BOX[0] as [number, number, number, number];
+
+    it('does not reply when the player completes a box and keeps the turn', () => {
+      const game = gameOf(boxes([top, bottom, left], 0), vsBot);
+      const turn = nextTurn(dotsAndBoxes, game, 0, { line: right }, first);
+      expect(turn.ok && turn.save.moves).toEqual([{ seat: 0, move: { line: right } }]);
+      expect(turn.ok && turn.save.state.turn).toBe(0);
+    });
+
+    it('lets the bot play several moves in one save while it keeps completing boxes', () => {
+      // Box 0 has three sides; after the human's quiet move the bot takes it and moves again.
+      const quiet = LINES_OF_BOX[11]?.[0] ?? 0;
+      const game = gameOf(boxes([top, bottom, left], 0), { mode: 'vs_bot', botLevel: 'normal' });
+      const turn = nextTurn(dotsAndBoxes, game, 0, { line: quiet }, first);
+      if (!turn.ok) throw new Error(turn.error);
+      expect(turn.save.moves.map((m) => m.seat)).toEqual([0, 1, 1]);
+      expect(turn.save.moves[1]).toEqual({ seat: 1, move: { line: right } });
+      expect(turn.save.state.boxes[0]).toBe(1);
+      expect(turn.save.state.turn).toBe(0);
+    });
+
+    it('plays a whole game vs bot, each save ending on the human or the end', () => {
+      let state = dotsAndBoxes.initialState(0);
+      while (!dotsAndBoxes.outcome(state)) {
+        const line = dotsAndBoxes.legalMoves(state)[0] ?? 0;
+        const turn = nextTurn(dotsAndBoxes, gameOf(state, vsBot), 0, { line }, first);
+        if (!turn.ok) throw new Error(turn.error);
+        state = turn.save.state;
+        expect(dotsAndBoxes.outcome(state) !== null || state.turn === 0).toBe(true);
+      }
+    });
   });
 });
