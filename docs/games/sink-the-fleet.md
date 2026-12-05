@@ -95,8 +95,8 @@ The plan, to record in an ADR when it is built:
    is rejected for now.
 4. **Moves stay server-side.** `games` and `game_moves` already have no client policies, so the
    stored fleets can't be read directly.
-5. **The chat message shows no board:** players, whose turn it is (edited only at the end, ADR
-   0010), the result with the ships left and a rematch button.
+5. **The chat message shows no board and no shots,** only the players while the game is on.
+   It is edited once, at the end, with the result (see [Decisions](#decisions)).
 
 Per-seat views are the main cost of this game. Once built, they unlock other games with hidden
 information (cards, for instance).
@@ -120,14 +120,18 @@ information (cards, for instance).
    The random fleet and the edits happen only in the Mini App: nothing is saved until "Ready",
    and the server validates the fleet then, as any move. The generator is a pure function in
    the engine (`randomFleet(rng)`), shared by the Mini App now and by the bot in phase 2. With
-   12 cells in 64 it can simply retry random placements until all four ships fit.
+   12 cells in 64 random placements fit easily; when a ship finds no room, the generator
+   starts the whole fleet again instead of searching, so it never gets stuck. A test builds
+   thousands of fleets from different seeds and checks every one is valid.
 
 4. **Firing screen:** the opponent's grid on top, large, where the player taps to shoot; the
    player's own grid below, small, with the opponent's shots. On a short screen, a toggle
    between the two grids. The last shot on each grid is highlighted, so a run of hits can be
    followed.
 5. Ships left are listed for both sides (sunk ones crossed out).
-6. At the end both fleets are revealed and the invitation is edited with the result.
+6. At the end both fleets are revealed in the Mini App, and the invitation is edited with the
+   result, the ships the winner had afloat and each player's hits, for example
+   `Ana wins with 2 ships afloat · 14/22 vs 11/20 hits`, plus a rematch button.
 
 ## Phase 2: the bot
 
@@ -143,10 +147,17 @@ Not part of phase 1. When it comes, the bot places a random valid fleet and shoo
 The bot's fleet is hidden like a human's. Its moves are saved with the human's move, as in Dots
 and boxes, so a run of bot hits is one request and one update.
 
-## Open questions
+## Decisions
 
-- Fleet: 4, 3, 3, 2 as above, or 5 ships (4, 3, 3, 2, 2) if games feel too short. Check with
-  play tests, and that a random fleet always fits (it should: 12 cells in 64, with room around
-  each ship).
-- A time limit for setup, or rely on game expiry (ADR 0010) for a player who never places.
-- Whether to show "hit" and "sunk" in the chat message or keep it to the result.
+Settled on 2026-12-05, before building:
+
+- **Fleet of 4 ships** (4, 3, 3, 2) on 8×8. A fifth ship of 2 is a one-constant change if play
+  tests show games are too short.
+- **A hit shoots again** (see [Rules](#rules)).
+- **No setup time limit** in phase 1. A player who never presses "Ready" is handled by game
+  expiry (ADR 0010: 7 days for a game being played). No other game has turn timers; if many
+  games stall in setup, that is the reason to design turn timers for every game, not only this
+  one. The random starting fleet makes "Ready" a single tap, so stalls should be rare.
+- **The chat message shows only the result.** Editing it on every shot would run into
+  Telegram's limits in groups, more so with runs of hits (ADR 0008, ADR 0010). The end-of-game
+  edit tells the story instead: ships left and each player's hits.
