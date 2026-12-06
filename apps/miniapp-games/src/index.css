@@ -165,7 +165,122 @@ body {
   filter: brightness(1.15);
 }
 
+/* Walls and Wall Race: a running track. Tartan lanes mixed with the Telegram theme, the darker
+   track in the grooves, and the dust a dropped hurdle kicks up. */
+:root {
+  --walls-track: color-mix(in srgb, #7a2c1d 80%, var(--tg-theme-bg-color, #ffffff));
+  --walls-lane: color-mix(in srgb, #c94f35 68%, var(--tg-theme-bg-color, #ffffff));
+  --walls-lane-alt: color-mix(in srgb, #c94f35 58%, var(--tg-theme-bg-color, #ffffff));
+  --walls-dust: color-mix(in srgb, #d9b38c 70%, var(--tg-theme-bg-color, #ffffff));
+}
+
+/* A finish flag waves from its pole; faster when someone has won. */
+@keyframes walls-flag {
+  0%,
+  100% {
+    transform: skewY(0deg) scaleX(1);
+  }
+  50% {
+    transform: skewY(-12deg) scaleX(0.85);
+  }
+}
+.walls-flag,
+.walls-flag-cheer {
+  transform-box: fill-box;
+  animation: walls-flag 1.6s ease-in-out infinite;
+}
+.walls-flag-cheer {
+  animation-duration: 0.45s;
+}
+
+/* A hurdle just placed drops in with a bounce... */
+@keyframes walls-drop {
+  0% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.95);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.walls-drop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: walls-drop 0.4s ease-out;
+}
+
+/* ...and its ends puff dust that spreads and fades. */
+@keyframes walls-dust {
+  0% {
+    transform: scale(0.2);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.walls-dust {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: walls-dust 0.6s ease-out 0.2s;
+}
+
+/* The footprints on the squares you can move to fade in and out. */
+@keyframes walls-steps {
+  50% {
+    opacity: 0.35;
+  }
+}
+.walls-steps {
+  opacity: 0.85;
+  animation: walls-steps 1.4s ease-in-out infinite;
+}
+
+/* The winner's ring pulses. */
+@keyframes walls-winner {
+  50% {
+    transform: scale(1.12);
+    opacity: 0.6;
+  }
+}
+.walls-winner {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: walls-winner 1s ease-in-out infinite;
+}
+
+/* Confetti flies out from the winner and fades, once. */
+@keyframes walls-confetti {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) rotate(540deg);
+    opacity: 0;
+  }
+}
+.walls-confetti {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: walls-confetti 1.2s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .walls-flag,
+  .walls-flag-cheer,
+  .walls-drop,
+  .walls-dust,
+  .walls-steps,
+  .walls-winner,
+  .walls-confetti,
   .fleet-waves,
   .fleet-ripple,
   .fleet-boom,
