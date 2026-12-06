@@ -10,7 +10,7 @@ import { isMyTurn, playerName } from '../games/status';
 import { useGame } from '../games/useGame';
 import { tap } from '../telegram';
 import { cellStates, lastShotAt, newShots, shipsLeft } from './cells';
-import { FLEET_COLORS, Grid } from './Grid';
+import { FLEET_COLORS, Grid, ShipIcon } from './Grid';
 import { FLEET_FEEDBACK } from './moments';
 import { SetupBoard } from './SetupBoard';
 
@@ -30,20 +30,20 @@ function useShortScreen() {
   return short;
 }
 
-function ShipsLeft({ view, owner, name }: { view: FleetView; owner: Seat; name: string }) {
+/** A player's fleet under their name: one small ship each, faded once sunk. */
+function ShipsLeft({ view, owner }: { view: FleetView; owner: Seat }) {
+  const ships = shipsLeft(view, owner);
+  const afloat = ships.filter((ship) => !ship.sunk).length;
   return (
-    <p className="text-tg-hint flex flex-wrap items-center justify-center gap-x-2 text-xs">
-      <span>{name}:</span>
-      {shipsLeft(view, owner).map(({ length, sunk }, i) => (
-        <span
-          key={i}
-          className={sunk ? 'line-through opacity-50' : undefined}
-          aria-label={`${length}-cell ship${sunk ? ', sunk' : ''}`}
-        >
-          {'■'.repeat(length)}
-        </span>
+    <span
+      className="flex w-full max-w-32 items-center gap-1"
+      role="img"
+      aria-label={`${afloat} of ${ships.length} ships afloat`}
+    >
+      {ships.map(({ length, sunk }, i) => (
+        <ShipIcon key={i} length={length} sunk={sunk} />
       ))}
-    </p>
+    </span>
   );
 }
 
@@ -75,7 +75,6 @@ export default function FleetScreen({ snapshot: lookup }: { snapshot: GameLookup
   const playing = snapshot.status === 'playing';
   const bothReady = view.ready[0] && view.ready[1];
 
-  const afloat = (seat: Seat) => shipsLeft(view, seat).filter((ship) => !ship.sunk).length;
   const shell = {
     snapshot,
     outcome,
@@ -83,11 +82,7 @@ export default function FleetScreen({ snapshot: lookup }: { snapshot: GameLookup
     notice,
     channel,
     seatColor,
-    seatDetail: (seat: Seat) => (
-      <span className="tabular-nums" aria-label={`${afloat(seat)} ships afloat`}>
-        🚢{afloat(seat)}
-      </span>
-    ),
+    seatBelow: (seat: Seat) => <ShipsLeft view={view} owner={seat} />,
   };
 
   // Setup: place my fleet, then wait for the other player's.
@@ -110,7 +105,7 @@ export default function FleetScreen({ snapshot: lookup }: { snapshot: GameLookup
         }
       >
         {me !== null && (
-          <Grid label="Your fleet" cells={cellStates(view, me)} ships={view.fleets[me]} />
+          <Grid label="Your fleet" cells={cellStates(view, me)} ships={view.fleets[me]} quiet />
         )}
       </GameShell>
     );
@@ -146,6 +141,7 @@ export default function FleetScreen({ snapshot: lookup }: { snapshot: GameLookup
   const ownGrid = (
     <Grid
       label={ownName}
+      quiet
       cells={cellStates(view, own)}
       ships={view.fleets[own]}
       last={lastShotAt(view, own)}
@@ -182,10 +178,6 @@ export default function FleetScreen({ snapshot: lookup }: { snapshot: GameLookup
           {ownGrid}
         </>
       )}
-      <div className="flex flex-col gap-1">
-        <ShipsLeft view={view} owner={target} name={targetName} />
-        <ShipsLeft view={view} owner={own} name={ownName} />
-      </div>
     </GameShell>
   );
 }

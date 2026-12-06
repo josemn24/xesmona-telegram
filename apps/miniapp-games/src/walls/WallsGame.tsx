@@ -15,7 +15,7 @@ import { MOVE_ERRORS } from './placement';
 import { useWallDrag } from './useWallDrag';
 import { WallTray } from './WallTray';
 
-/** Walls left as ten small bars and a count, next to a player's name. */
+/** Walls left as ten small bars and a count, under a player's name. */
 function WallsLeft({ left }: { left: number }) {
   return (
     <span
@@ -26,7 +26,7 @@ function WallsLeft({ left }: { left: number }) {
         {Array.from({ length: WALLS_PER_PLAYER }, (_, i) => (
           <span
             key={i}
-            className={`h-2.5 w-0.5 rounded-full ${i < left ? 'bg-tg-button' : 'bg-tg-hint opacity-30'}`}
+            className={`h-2.5 w-0.5 rounded-full ${i < left ? 'bg-[#e5484d]' : 'bg-tg-hint opacity-30'}`}
           />
         ))}
       </span>
@@ -71,7 +71,7 @@ export function WallsGame({ lookup, variant, name, turnForSeat1 }: WallsGameProp
       notice={drag.notice ?? notice}
       channel={channel}
       seatColor={(seat: Seat) => PAWN_COLORS[seat].fill}
-      seatDetail={(seat: Seat) => <WallsLeft left={state.wallsLeft[seat]} />}
+      seatBelow={(seat: Seat) => <WallsLeft left={state.wallsLeft[seat]} />}
     >
       <Board
         variant={variant}

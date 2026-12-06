@@ -15,8 +15,10 @@ interface GameShellProps<State extends TurnState> {
   channel: ChannelStatus;
   /** The colour of a seat's pieces, shown next to its name. */
   seatColor: (seat: Seat) => string;
-  /** Extra detail after a player's name (Walls: the walls left). */
+  /** Extra detail after a player's name (Walls: the walls left). Kept on one line. */
   seatDetail?: (seat: Seat) => ReactNode;
+  /** A line under a player's name, for detail too wide to sit beside it (Sink the Fleet's ships). */
+  seatBelow?: (seat: Seat) => ReactNode;
   /** Replaces the status line, for phases it doesn't know (Sink the Fleet's setup). */
   status?: string | undefined;
   /** The board. */
@@ -31,6 +33,7 @@ export function GameShell<State extends TurnState>({
   channel,
   seatColor,
   seatDetail,
+  seatBelow,
   status,
   children,
 }: GameShellProps<State>) {
@@ -39,13 +42,14 @@ export function GameShell<State extends TurnState>({
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-      <header className="flex items-center justify-between gap-2 text-sm">
+      {/* Each player gets half the header, so a long name only shortens its own half. */}
+      <header className="flex items-center gap-2 text-sm">
         {[starting, other(starting)].map((seat) => (
           <span
             key={seat}
-            className={`flex min-w-0 items-center gap-2 rounded-full px-3 py-1 ${
-              seat === turn && outcome === null ? 'bg-tg-surface font-semibold' : ''
-            }`}
+            className={`flex min-w-0 flex-1 basis-0 items-center gap-2 px-2.5 py-1 ${
+              seatBelow ? 'rounded-2xl' : 'rounded-full'
+            } ${seat === turn && outcome === null ? 'bg-tg-surface font-semibold' : ''}`}
           >
             <span
               // The outline keeps a dot that matches the background visible.
@@ -53,8 +57,15 @@ export function GameShell<State extends TurnState>({
               style={{ background: seatColor(seat) }}
               aria-hidden
             />
-            <span className="truncate">{playerName(snapshot, seat)}</span>
-            {seatDetail?.(seat)}
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="truncate">{playerName(snapshot, seat)}</span>
+                {seatDetail && (
+                  <span className="shrink-0 whitespace-nowrap">{seatDetail(seat)}</span>
+                )}
+              </span>
+              {seatBelow?.(seat)}
+            </span>
           </span>
         ))}
       </header>

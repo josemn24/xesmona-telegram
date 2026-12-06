@@ -1,4 +1,4 @@
-// The two wall pieces under the board. Pressing one starts a drag (useWallDrag); they're inert
+// The two wall pieces (hurdles, like on the board) under the board. Pressing one starts a drag (useWallDrag); they're inert
 // when the viewer can't place a wall.
 import type { Orientation } from '@xesmona/games/walls';
 import type { PointerEvent as ReactPointerEvent } from 'react';
@@ -32,8 +32,11 @@ export function WallTray({ enabled, dragging, handlers }: WallTrayProps) {
           {...(enabled ? handlers(orientation) : {})}
         >
           <div
-            className="bg-tg-button rounded-full"
-            style={orientation === 'h' ? { width: 64, height: 8 } : { width: 8, height: 40 }}
+            className="rounded-full border-2 border-[#3a1d16]"
+            style={{
+              ...(orientation === 'h' ? { width: 64, height: 10 } : { width: 10, height: 40 }),
+              background: 'repeating-linear-gradient(45deg, #e5484d 0 6px, #ffffff 6px 12px)',
+            }}
           />
         </div>
       ))}

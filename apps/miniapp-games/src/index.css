@@ -47,3 +47,247 @@ body {
 .fleet-shake {
   animation: fleet-shake 0.15s ease-in-out 2;
 }
+
+/* Sink the Fleet's sea, mixed with the Telegram theme so it suits light and dark themes: open
+   sea (unknown), calm water (known to be empty), the deep where a ship sank, and a hit. */
+:root {
+  --fleet-sea: color-mix(in srgb, #2b7bd1 55%, var(--tg-theme-bg-color, #ffffff));
+  --fleet-calm: color-mix(in srgb, #2b7bd1 18%, var(--tg-theme-bg-color, #ffffff));
+  --fleet-deep: color-mix(in srgb, #0b2e52 70%, var(--tg-theme-bg-color, #ffffff));
+  --fleet-hit: color-mix(in srgb, #e5484d 45%, var(--fleet-sea));
+  --fleet-foam: color-mix(in srgb, #ffffff 85%, #2b7bd1);
+  --fleet-splash: color-mix(in srgb, #2b7bd1 60%, var(--tg-theme-text-color, #000000));
+  --fleet-smoke: color-mix(in srgb, #9aa4ae 85%, var(--tg-theme-text-color, #000000));
+}
+
+/* Waves drift one pattern tile (20px) to the left, forever. */
+@keyframes fleet-waves {
+  to {
+    transform: translateX(-20px);
+  }
+}
+.fleet-waves {
+  animation: fleet-waves 6s linear infinite;
+}
+
+/* A miss: a ring spreads out and fades. */
+@keyframes fleet-ripple {
+  from {
+    transform: scale(0.3);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+.fleet-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: fleet-ripple 0.7s ease-out;
+}
+
+/* A hit: the burst pops in with an overshoot. */
+@keyframes fleet-boom {
+  0% {
+    transform: scale(0) rotate(-30deg);
+  }
+  60% {
+    transform: scale(1.35) rotate(8deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+.fleet-boom {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fleet-boom 0.45s ease-out;
+}
+
+/* A ship sinks: it shudders and settles lower, as it darkens. */
+@keyframes fleet-sinking {
+  0% {
+    transform: translate(0, -3px) rotate(0);
+    filter: brightness(1.8);
+  }
+  20% {
+    transform: translate(-2px, 0) rotate(-2deg);
+  }
+  40% {
+    transform: translate(2px, 0) rotate(2deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0);
+    filter: brightness(1);
+  }
+}
+.fleet-sinking {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fleet-sinking 0.8s ease-out;
+}
+
+/* Smoke over a sunk ship rises a little and thins, over and over. */
+@keyframes fleet-smoke {
+  0%,
+  100% {
+    transform: translate(0, 0);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate(1px, -3px);
+    opacity: 0.5;
+  }
+}
+.fleet-smoke {
+  opacity: 0.85;
+  animation: fleet-smoke 2.4s ease-in-out infinite;
+}
+
+/* A shot waiting for the server: the crosshair breathes. */
+@keyframes fleet-aim {
+  50% {
+    transform: scale(0.8);
+    opacity: 0.6;
+  }
+}
+.fleet-aim {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fleet-aim 0.8s ease-in-out infinite;
+}
+
+/* A cell you can shoot brightens under the finger or pointer. */
+.fleet-target:hover,
+.fleet-target:active {
+  filter: brightness(1.15);
+}
+
+/* Walls and Wall Race: a running track. Tartan lanes mixed with the Telegram theme, the darker
+   track in the grooves, and the dust a dropped hurdle kicks up. */
+:root {
+  --walls-track: color-mix(in srgb, #7a2c1d 80%, var(--tg-theme-bg-color, #ffffff));
+  --walls-lane: color-mix(in srgb, #c94f35 68%, var(--tg-theme-bg-color, #ffffff));
+  --walls-lane-alt: color-mix(in srgb, #c94f35 58%, var(--tg-theme-bg-color, #ffffff));
+  --walls-dust: color-mix(in srgb, #d9b38c 70%, var(--tg-theme-bg-color, #ffffff));
+}
+
+/* A finish flag waves from its pole; faster when someone has won. */
+@keyframes walls-flag {
+  0%,
+  100% {
+    transform: skewY(0deg) scaleX(1);
+  }
+  50% {
+    transform: skewY(-12deg) scaleX(0.85);
+  }
+}
+.walls-flag,
+.walls-flag-cheer {
+  transform-box: fill-box;
+  animation: walls-flag 1.6s ease-in-out infinite;
+}
+.walls-flag-cheer {
+  animation-duration: 0.45s;
+}
+
+/* A hurdle just placed drops in with a bounce... */
+@keyframes walls-drop {
+  0% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.95);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.walls-drop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: walls-drop 0.4s ease-out;
+}
+
+/* ...and its ends puff dust that spreads and fades. */
+@keyframes walls-dust {
+  0% {
+    transform: scale(0.2);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.walls-dust {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: walls-dust 0.6s ease-out 0.2s;
+}
+
+/* The footprints on the squares you can move to fade in and out. */
+@keyframes walls-steps {
+  50% {
+    opacity: 0.35;
+  }
+}
+.walls-steps {
+  opacity: 0.85;
+  animation: walls-steps 1.4s ease-in-out infinite;
+}
+
+/* The winner's ring pulses. */
+@keyframes walls-winner {
+  50% {
+    transform: scale(1.12);
+    opacity: 0.6;
+  }
+}
+.walls-winner {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: walls-winner 1s ease-in-out infinite;
+}
+
+/* Confetti flies out from the winner and fades, once. */
+@keyframes walls-confetti {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) rotate(540deg);
+    opacity: 0;
+  }
+}
+.walls-confetti {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: walls-confetti 1.2s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walls-flag,
+  .walls-flag-cheer,
+  .walls-drop,
+  .walls-dust,
+  .walls-steps,
+  .walls-winner,
+  .walls-confetti,
+  .fleet-waves,
+  .fleet-ripple,
+  .fleet-boom,
+  .fleet-sinking,
+  .fleet-aim,
+  .fleet-smoke,
+  .fleet-shake {
+    animation: none;
+  }
+}
