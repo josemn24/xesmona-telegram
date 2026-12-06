@@ -3,6 +3,9 @@
 import { initData } from '@tma.js/sdk-react';
 import { ApiError } from './games/errors';
 
+/** Longest an API request may take before the Mini App gives up on it. */
+const API_TIMEOUT_MS = 10_000;
+
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}) {
   let res: Response;
   try {
@@ -13,6 +16,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
         ...(init.body !== undefined && { 'content-type': 'application/json' }),
       },
       ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
+      // A hung request would keep `sending` on and block the board; this reports it as offline.
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });
   } catch {
     throw new ApiError(0, 'offline');

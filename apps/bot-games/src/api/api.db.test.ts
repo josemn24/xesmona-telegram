@@ -19,15 +19,9 @@ import { ticTacToe } from '@xesmona/games/tic-tac-toe';
 import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
 import { signInitData } from '@xesmona/telegram-auth/testing';
 import type { Bot } from 'grammy';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  BOT_PLAYER_NAME,
-  attachMessage,
-  createGame,
-  upsertUser,
-  type Game,
-  type NewPlayer,
-} from '../games/store';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { BOT_PLAYER_NAME, type Game, type NewPlayer } from '../games/model';
+import { attachMessage, createGame, upsertUser } from '../games/store';
 import { gamesApi } from '.';
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
@@ -47,9 +41,8 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
   beforeAll(() => {
     db = createClient<Database>(url ?? '', key ?? '', { auth: { persistSession: false } });
   });
-  const editMessageText = vi.fn();
-  const editMessageTextInline = vi.fn();
-  const bot = { api: { editMessageText, editMessageTextInline } } as unknown as Bot;
+  // The API never calls Telegram: the database queues a finished game's message for the worker.
+  const bot = {} as Bot;
   let app: ReturnType<typeof gamesApi>;
   beforeAll(() => {
     app = gamesApi(
@@ -66,6 +59,12 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
     );
   });
   const created: string[] = [];
+  /** The game's pending chat message render, if any. */
+  async function queued(gameId: string) {
+    const { data, error } = await db.from('message_renders').select().eq('game_id', gameId);
+    if (error) throw new Error(error.message);
+    return data;
+  }
 
   const auth = (user: { id: number; first_name: string }, authDate?: Date) => ({
     authorization: `tma ${signInitData({ user, ...(authDate && { authDate }) }, TOKEN)}`,
@@ -100,10 +99,6 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
   beforeAll(async () => {
     for (const user of [ADA, BEN, CY]) await upsertUser(db, user);
-  });
-  beforeEach(() => {
-    editMessageText.mockReset();
-    editMessageTextInline.mockReset();
   });
   afterAll(async () => {
     await db.from('games').delete().in('id', created);
@@ -201,9 +196,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
         snapshot = (await res.json()) as GameSnapshot<State>;
       }
       expect(snapshot).toMatchObject({ status: 'finished', result: 'win', winnerSeat: 0 });
-      expect(editMessageText).toHaveBeenCalledTimes(1);
-      expect(editMessageText.mock.calls[0]?.slice(0, 2)).toEqual([-100123, 42]);
-      expect(String(editMessageText.mock.calls[0]?.[2])).toContain('Ada wins');
+      expect(await queued(game.id)).toHaveLength(1);
       game = { ...game, version: snapshot?.version ?? 0 };
       expect(
         (await move(game.id, BEN, { version: game.version, move: { column: 2 } })).status,
@@ -284,9 +277,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       expect(res.status).toBe(200);
       const snapshot = (await res.json()) as GameSnapshot<WallsState>;
       expect(snapshot).toMatchObject({ status: 'finished', result: 'win', winnerSeat: 0 });
-      expect(editMessageText).toHaveBeenCalledTimes(1);
-      expect(editMessageText.mock.calls[0]?.slice(0, 2)).toEqual([-100123, 43]);
-      expect(String(editMessageText.mock.calls[0]?.[2])).toContain('🏁 Ada wins!');
+      expect(await queued(game.id)).toHaveLength(1);
       expect(
         (await wallsMove(game.id, BEN, { version: snapshot.version, move: { to: 31 } })).status,
       ).toBe(409);
@@ -383,8 +374,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       const res = await raceMove(game.id, BEN, { version: 0, move: { to: 6 } });
       expect(res.status).toBe(200);
       expect(await res.json()).toMatchObject({ status: 'finished', winnerSeat: 1 });
-      expect(editMessageText).toHaveBeenCalledTimes(1);
-      expect(String(editMessageText.mock.calls[0]?.[2])).toContain('🏁 Ben wins the race!');
+      expect(await queued(game.id)).toHaveLength(1);
     });
 
     it('is found by the lookup', async () => {
@@ -524,8 +514,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       const snapshot = (await res.json()) as GameSnapshot<FleetView>;
       expect(snapshot).toMatchObject({ status: 'finished', result: 'win', winnerSeat: 0 });
       expect(snapshot.state.fleets).toEqual([a, b]);
-      expect(editMessageText).toHaveBeenCalledTimes(1);
-      expect(String(editMessageText.mock.calls[0]?.[2])).toContain('Ada wins with 4 ships afloat');
+      expect(await queued(game.id)).toHaveLength(1);
       expect((await getFleet(game.id, CY)).state.fleets).toEqual([a, b]);
     });
   });

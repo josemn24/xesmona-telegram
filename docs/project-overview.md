@@ -65,10 +65,7 @@ Use generic or original game names: avoid trademarks such as "Connect Four", "Qu
 3. **Verified identity.** In the Mini App, always validate the original `initData` with the
    token of the bot that opened it; never `initDataUnsafe`. In the chat, identity is the `from`
    of the callback query Telegram sends.
-4. **Abstractions at the second case.** The `GameEngine` contract gets a minimal first version
-   with Four in a row and is settled with Walls (two kinds of move, limited resources and a
-   different win condition); the module SDK, when the second bot or module arrives.
-5. **Telegram in groups:** `web_app` buttons are not allowed in groups; use `url` buttons with
+4. **Telegram in groups:** `web_app` buttons are not allowed in groups; use `url` buttons with
    a direct link (`https://t.me/<bot>/<app>?startapp=<param>`). Inline mode allows inviting from
    any chat.
 

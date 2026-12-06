@@ -7,7 +7,7 @@ import { fleetGame } from './fleet/game';
 import { fourInARowGame } from './four-in-a-row/game';
 import { chatView, type ChatGame } from './games/invitations';
 import type { GameViews } from './games/render';
-import type { Game } from './games/store';
+import type { Game } from './games/model';
 import { rockPaperScissorsGame } from './rock-paper-scissors/game';
 import { ticTacToeGame } from './tic-tac-toe/game';
 import { wallRaceGame } from './wall-race/game';

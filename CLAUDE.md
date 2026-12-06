@@ -35,7 +35,6 @@ Monorepo of Xesmona Telegram bots and Mini Apps. Vision, stack and roadmap in
 
 - The server is the authority: never trust the client or `initDataUnsafe`.
 - Game engines are pure functions with no dependency on React, grammY or Supabase.
-- Don't create new abstractions or packages until there is a second real case.
 - In groups, the Mini App opens with `url` buttons + direct link, not `web_app` buttons.
 - Bot variables use the `BOT_<ID>_` prefix; document any new variable in `.env.example`.
 - Secrets only on the server and never in git.

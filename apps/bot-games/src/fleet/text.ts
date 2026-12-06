@@ -3,7 +3,7 @@ import { BOT_LEVEL_NAMES, startingSeat, type Seat } from '@xesmona/games';
 import { stats, type State } from '@xesmona/games/fleet';
 import { miniAppGameKeyboard } from '../games/invitations';
 import type { GameView } from '../games/render';
-import type { Game } from '../games/store';
+import type { Game } from '../games/model';
 import { PREFIX } from './keyboard';
 
 const ships = (count: number) => `${count} ${count === 1 ? 'ship' : 'ships'}`;

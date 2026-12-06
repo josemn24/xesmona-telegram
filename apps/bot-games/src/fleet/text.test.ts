@@ -1,7 +1,7 @@
 import { fleet, shipCells, type Ship, type State } from '@xesmona/games/fleet';
 import { describe, expect, it } from 'vitest';
 import { gameOf } from '../games/fixtures';
-import { BOT_PLAYER_NAME } from '../games/store';
+import { BOT_PLAYER_NAME } from '../games/model';
 import { gameText } from './text';
 
 const HUMAN: Ship[] = [

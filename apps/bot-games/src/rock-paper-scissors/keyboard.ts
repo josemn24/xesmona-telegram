@@ -6,7 +6,7 @@ import { HANDS, outcome, type Hand, type State } from '@xesmona/games/rock-paper
 import { InlineKeyboard } from 'grammy';
 import { callbackData } from '../games/callback';
 import { rematchData } from '../games/invitations';
-import type { Game } from '../games/store';
+import type { Game } from '../games/model';
 
 /** Starts rock, paper, scissors' callback_data: `rpj`, `rpb`, `rpl`, `rpi`, `rpr`, and `rpm` for hands. */
 export const PREFIX = 'rp';

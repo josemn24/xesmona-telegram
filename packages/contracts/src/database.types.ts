@@ -375,6 +375,7 @@ export type Database = {
         Args: { p_idle?: string; p_waiting?: string }
         Returns: number
       }
+      game_state_is_public: { Args: { p_game_type: string }; Returns: boolean }
       is_game_player: {
         Args: { p_game_id: string; p_user_id: number }
         Returns: boolean

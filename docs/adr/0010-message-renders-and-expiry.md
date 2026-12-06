@@ -31,6 +31,14 @@ state. So a pending edit is just "this game's message is behind", not a list of 
     waits inside a handler;
   - on **400/403** (message deleted, bot removed): drop it, since it won't work later either;
   - on anything else: queue it with backoff (5 s doubling, at most 10 minutes).
+- **Status changes queue their render in the database** (amended 2026-12-06). A trigger on
+  `games` queues a render, 5 s ahead, whenever a game with a message changes status (start,
+  finish, rematch, expiry), in the same transaction as the change. It's a safety net: a crash or
+  a failed call after the commit can't leave a result out of the chat. When the handler's edit
+  succeeds, `mark_rendered` deletes the row before the worker sees it. This is also how a Mini
+  App game's end reaches the chat: the API no longer queues it after the save. Moves that don't
+  change the status aren't queued: a Mini App game's message shows only its status, and a lost
+  in-chat edit is redrawn on the next tap.
 - **Cooldowns per chat** use the rate-limit bucket: `chat:<chat_id>` for chat messages and
   `inline:<chat_instance>` for inline messages (ADR 0006, ADR 0008). While a chat is cooling
   down, renders for any game in it are queued without calling Telegram. Cooldowns live in the

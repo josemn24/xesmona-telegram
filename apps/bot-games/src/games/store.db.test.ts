@@ -6,7 +6,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BOT_PLAYER_NAME, createGame, findGame, saveGame, upsertUser } from './store';
+import { BOT_PLAYER_NAME } from './model';
+import { createGame, findGame, saveGame, upsertUser } from './store';
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);

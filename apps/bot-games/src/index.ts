@@ -4,7 +4,8 @@ import { gamesApi } from './api';
 import { CHAT_GAMES, gameViews } from './catalog';
 import { chatView, inlineResults, registerInvitations } from './games/invitations';
 import { startWorker } from './games/render';
-import { displayName, upsertUser } from './games/store';
+import { displayName } from './games/model';
+import { upsertUser } from './games/store';
 import { startLine } from './games/texts';
 
 export const gamesBot = defineBot({

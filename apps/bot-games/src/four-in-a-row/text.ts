@@ -3,7 +3,7 @@ import { BOT_LEVEL_NAMES, startingSeat, type Seat } from '@xesmona/games';
 import type { State } from '@xesmona/games/four-in-a-row';
 import { miniAppGameKeyboard } from '../games/invitations';
 import type { GameView } from '../games/render';
-import type { Game } from '../games/store';
+import type { Game } from '../games/model';
 import { PREFIX } from './keyboard';
 
 /** The seat that starts the round plays red. */

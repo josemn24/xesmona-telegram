@@ -21,7 +21,7 @@ import {
   levelKeyboard,
   type ChatGame,
 } from './invitations';
-import type { Game } from './store';
+import type { Game } from './model';
 import {
   expiredInvitationText,
   invitationText,

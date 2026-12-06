@@ -5,15 +5,14 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initialState, ticTacToe, type State } from '@xesmona/games/tic-tac-toe';
+import { BOT_PLAYER_NAME, type Game } from '../games/model';
 import {
-  BOT_PLAYER_NAME,
   createGame,
   findGame,
   joinGame,
   saveGame,
   upsertUser,
   type CreateGameInput,
-  type Game,
 } from '../games/store';
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));

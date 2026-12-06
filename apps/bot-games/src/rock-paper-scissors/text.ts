@@ -2,7 +2,7 @@
 // shown once both players have chosen: until then each player is "has chosen" or "choosing".
 import { outcome, type Seat, type State } from '@xesmona/games/rock-paper-scissors';
 import type { GameView } from '../games/render';
-import type { Game } from '../games/store';
+import type { Game } from '../games/model';
 import { HAND_EMOJI, throwKeyboard } from './keyboard';
 
 export function throwText(game: Game<State>): string {

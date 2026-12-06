@@ -4,7 +4,8 @@
 // differs (the chat also queues a redraw).
 import type { Db } from '@xesmona/contracts';
 import { other, type GameEngine, type Seat, type TurnState } from '@xesmona/games';
-import { saveGame, type Game, type SaveInput, type SavedMove } from './store';
+import type { Game, SavedMove } from './model';
+import { saveGame, type SaveInput } from './store';
 
 /** Most bot moves saved after one human move (ADR 0015). */
 export const MAX_BOT_MOVES = 100;

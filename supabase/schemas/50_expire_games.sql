@@ -3,7 +3,8 @@
 --
 -- Expiring bumps `version`, so the Realtime trigger tells open Mini Apps (30_realtime.sql)
 -- and buttons still showing the old version are rejected as stale. Games with a chat message
--- get a queued render so the message says it expired.
+-- get a queued render so the message says it expired: the status change queues it
+-- (`queue_render_on_status_change`, 40_message_renders.sql).
 -- Returns how many games expired.
 create function public.expire_games(
   p_waiting interval default interval '24 hours',
@@ -21,12 +22,7 @@ begin
     set status = 'expired', version = version + 1, updated_at = now()
     where (status = 'waiting' and updated_at < now() - p_waiting)
       or (status = 'playing' and updated_at < now() - p_idle)
-    returning id, chat_id, inline_message_id
-  ),
-  queued as (
-    insert into public.message_renders (game_id)
-    select id from expired where chat_id is not null or inline_message_id is not null
-    on conflict (game_id) do nothing
+    returning id
   )
   select count(*) into v_count from expired;
   return v_count;

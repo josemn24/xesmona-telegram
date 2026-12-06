@@ -11,7 +11,8 @@ import type { Update, UserFromGetMe } from 'grammy/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerInvitations } from '../games/invitations';
 import { markRendered } from '../games/store';
-import { createGame, findGame, saveGame, upsertUser, type Game as AnyGame } from '../games/store';
+import type { Game as AnyGame } from '../games/model';
+import { createGame, findGame, saveGame, upsertUser } from '../games/store';
 import { ticTacToeGame } from './game';
 
 type Game = AnyGame<State>;
