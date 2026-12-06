@@ -9,6 +9,7 @@ import {
   themeParams,
   viewport,
 } from '@tma.js/sdk-react';
+import type { Feedback } from './games/feedback';
 
 /**
  * Outside Telegram (browser in development) we mock the environment so we can
@@ -84,7 +85,33 @@ export async function initTelegram() {
   miniApp.ready();
 }
 
+// Haptics: the events of games/feedback.ts. Each call checks that the client has haptics, so on
+// desktop and in the browser it does nothing.
+
+function impact(style: 'light' | 'medium' | 'heavy') {
+  if (hapticFeedback.impactOccurred.isAvailable()) hapticFeedback.impactOccurred(style);
+}
+
+function notify(type: 'success' | 'warning' | 'error') {
+  if (hapticFeedback.notificationOccurred.isAvailable()) hapticFeedback.notificationOccurred(type);
+}
+
 /** The light haptic of a tap on a board. */
-export function tap() {
-  if (hapticFeedback.impactOccurred.isAvailable()) hapticFeedback.impactOccurred('light');
+export const tap = () => impact('light');
+
+/** A move was refused: by the server, or by the engine with a notice. */
+export const rejected = () => notify('error');
+
+const GAME_OVER = { won: 'success', lost: 'error', draw: 'warning' } as const;
+
+/** The haptic of a change in the game (games/feedback.ts). */
+export function feel(feedback: Feedback) {
+  switch (feedback.kind) {
+    case 'gameOver':
+      return notify(GAME_OVER[feedback.result]);
+    case 'moment':
+      return impact(feedback.strength);
+    case 'yourTurn':
+      return impact('medium');
+  }
 }

@@ -2,19 +2,32 @@
 // from Realtime, and optimistic moves with the shared engine. The server's answer always wins.
 // A game with hidden information (`viewFor`, ADR 0016) holds the player's view, not the state:
 // its moves wait for the server, and its broadcasts carry no state, so they trigger a fetch.
+// Every change the player sees also gets its haptic (games/feedback.ts).
 import type { GameEngine, TurnState } from '@xesmona/games';
 import type { GameSnapshot, MoveRequest } from '@xesmona/games/api';
 import { on } from '@tma.js/sdk-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { subscribeToGame, type ChannelStatus } from '../realtime';
+import { feel, rejected } from '../telegram';
 import { ApiError, GENERIC_ERROR, messageFor } from './errors';
+import { feedbackFor, type GameFeedback, type Seen } from './feedback';
 import { applyBroadcast, savedOutcome } from './status';
+
+/** A game with no haptics of its own; one object, so the feedback effect runs only on changes. */
+const NO_FEEDBACK = {};
+
+/**
+ * How long after a refused move "your turn" stays quiet: the refresh that undoes the optimistic
+ * move gives the turn back, which would buzz again right after the error.
+ */
+const QUIET_AFTER_REJECTED_MS = 1500;
 
 /**
  * `initial` is the lookup's snapshot, so opening a game makes no extra request (ADR 0012).
  * `moveErrors` are the notices for moves the engine refuses before sending; others say nothing.
  * `View` is what the snapshot holds: the engine's state, or for a game with `viewFor` its view.
+ * `game` adds the game's own haptics; pass a constant, not an object made in the render.
  */
 export function useGame<
   State extends TurnState,
@@ -25,6 +38,7 @@ export function useGame<
   engine: GameEngine<State, Move, MoveError>,
   initial: GameSnapshot<View>,
   moveErrors?: Partial<Record<MoveError, string>>,
+  game: GameFeedback<View> = NO_FEEDBACK,
 ) {
   const hidden = engine.viewFor !== undefined;
   const [snapshot, setSnapshot] = useState(initial);
@@ -35,6 +49,8 @@ export function useGame<
   const [pending, setPending] = useState<Move>();
   // The latest server version seen: older answers or broadcasts never overwrite newer state.
   const serverVersion = useRef(initial.version);
+  // When the last move was refused (see QUIET_AFTER_REJECTED_MS).
+  const rejectedAt = useRef(0);
   const gameId = initial.id;
   const path = `/${engine.type}/${gameId}`;
 
@@ -116,7 +132,11 @@ export function useGame<
         const optimistic = engine.applyMove(snapshot.state as unknown as State, snapshot.you, move);
         if (!optimistic.ok) {
           const message = moveErrors?.[optimistic.reason];
-          if (message) setNotice(message);
+          if (message) {
+            setNotice(message);
+            rejectedAt.current = Date.now();
+            rejected();
+          }
           return;
         }
         setSnapshot({ ...snapshot, state: optimistic.state as unknown as View });
@@ -127,6 +147,8 @@ export function useGame<
         accept(await api<GameSnapshot<View>>(`${path}/moves`, { method: 'POST', body }));
       } catch (error) {
         setNotice(messageFor(error, GENERIC_ERROR));
+        rejectedAt.current = Date.now();
+        rejected();
         await refresh();
       } finally {
         setSending(false);
@@ -136,8 +158,23 @@ export function useGame<
     [accept, engine, hidden, moveErrors, path, refresh, sending, snapshot],
   );
 
-  const outcome = hidden
-    ? savedOutcome(snapshot)
-    : engine.outcome(snapshot.state as unknown as State);
+  const outcome = useMemo(
+    () => (hidden ? savedOutcome(snapshot) : engine.outcome(snapshot.state as unknown as State)),
+    [engine, hidden, snapshot],
+  );
+
+  // The last snapshot the player felt, starting with the one they opened: nothing buzzes on load,
+  // and a change felt once (StrictMode runs effects twice) is not felt again.
+  const felt = useRef<Seen<View>>({ snapshot, outcome });
+  useEffect(() => {
+    const next = { snapshot, outcome };
+    const feedback = feedbackFor(felt.current, next, game);
+    felt.current = next;
+    if (!feedback) return;
+    const justRejected = Date.now() - rejectedAt.current < QUIET_AFTER_REJECTED_MS;
+    if (feedback.kind === 'yourTurn' && justRejected) return;
+    feel(feedback);
+  }, [game, outcome, snapshot]);
+
   return { snapshot, outcome, notice, channel, sending, pending, play };
 }

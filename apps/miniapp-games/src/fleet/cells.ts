@@ -12,6 +12,7 @@ import {
   sunkIn,
   type FleetView,
   type Ship,
+  type ShotView,
 } from '@xesmona/games/fleet';
 
 /**
@@ -42,10 +43,15 @@ export const lastShotAt = (view: FleetView, owner: Seat): number | undefined =>
  * the app was in the background. Empty when a new round started.
  */
 export function newShots(previous: FleetView, next: FleetView, owner: Seat): number[] {
+  return arrivedShots(previous, next, owner).map((shot) => shot.cell);
+}
+
+/** The shots behind `newShots`, with what each did. */
+export function arrivedShots(previous: FleetView, next: FleetView, owner: Seat): ShotView[] {
   const before = previous.shots[other(owner)];
   const after = next.shots[other(owner)];
   if (after.length < before.length) return [];
-  return after.slice(before.length).map((shot) => shot.cell);
+  return after.slice(before.length);
 }
 
 /** `owner`'s ships, longest first, each with whether the viewer knows it is sunk. */

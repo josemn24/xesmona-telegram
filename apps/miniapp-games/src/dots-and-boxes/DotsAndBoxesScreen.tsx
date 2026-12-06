@@ -8,6 +8,7 @@ import { isMyTurn } from '../games/status';
 import { useGame } from '../games/useGame';
 import { tap } from '../telegram';
 import { BOX_COLORS, Board } from './Board';
+import { DOTS_AND_BOXES_FEEDBACK } from './moments';
 
 const MOVE_ERRORS: Partial<Record<MoveError, string>> = { taken: 'That line is already drawn.' };
 
@@ -17,6 +18,7 @@ export default function DotsAndBoxesScreen({ snapshot: lookup }: { snapshot: Gam
     dotsAndBoxes,
     lookup as GameSnapshot<State>,
     MOVE_ERRORS,
+    DOTS_AND_BOXES_FEEDBACK,
   );
   const starting = startingSeat(snapshot.mode ?? 'pvp', snapshot.round);
   const seatColor = (seat: Seat) => (seat === starting ? BOX_COLORS.red : BOX_COLORS.blue);
