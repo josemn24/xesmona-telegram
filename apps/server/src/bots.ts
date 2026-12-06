@@ -86,13 +86,30 @@ export const TELEGRAM_TIMEOUT_MS = 10_000;
 export function timeoutRequests(bot: Bot, ms = TELEGRAM_TIMEOUT_MS) {
   bot.api.config.use((prev, method, payload, signal) => {
     if (method === 'getUpdates') return prev(method, payload, signal);
-    // grammY types signals with the abort-controller polyfill; at runtime they're Node's.
     const timeout = AbortSignal.timeout(ms);
-    const combined = signal
-      ? AbortSignal.any([signal as unknown as AbortSignal, timeout])
-      : timeout;
+    const combined = signal ? AbortSignal.any([nativeSignal(signal), timeout]) : timeout;
+    // grammY types signals with the abort-controller polyfill; node-fetch takes Node's too.
     return prev(method, payload, combined as unknown as typeof signal);
   });
+}
+
+/** The polyfill signal grammY passes some calls, as one `AbortSignal.any` accepts. */
+interface AnySignal {
+  readonly aborted: boolean;
+  addEventListener(type: 'abort', listener: () => void, options?: { once?: boolean }): void;
+}
+
+/**
+ * `signal` as a Node `AbortSignal`. Callers may pass their own, but grammY's long polling passes
+ * the abort-controller polyfill's (to `deleteWebhook` on start, for one), which
+ * `AbortSignal.any` rejects with a TypeError: that crashed the server in polling mode.
+ */
+function nativeSignal(signal: AnySignal): AbortSignal {
+  if (signal instanceof AbortSignal) return signal;
+  const controller = new AbortController();
+  if (signal.aborted) controller.abort();
+  else signal.addEventListener('abort', () => controller.abort(), { once: true });
+  return controller.signal;
 }
 
 /** `getServices` is called only if at least one bot starts (it may exit when misconfigured). */

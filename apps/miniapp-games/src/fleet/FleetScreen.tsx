@@ -11,6 +11,7 @@ import { useGame } from '../games/useGame';
 import { tap } from '../telegram';
 import { cellStates, lastShotAt, newShots, shipsLeft } from './cells';
 import { FLEET_COLORS, Grid } from './Grid';
+import { FLEET_FEEDBACK } from './moments';
 import { SetupBoard } from './SetupBoard';
 
 const MOVE_ERRORS: Partial<Record<MoveError, string>> = {};
@@ -52,6 +53,7 @@ export default function FleetScreen({ snapshot: lookup }: { snapshot: GameLookup
     fleet,
     lookup as GameSnapshot<FleetView>,
     MOVE_ERRORS,
+    FLEET_FEEDBACK,
   );
   const short = useShortScreen();
   const [showOwn, setShowOwn] = useState(false);

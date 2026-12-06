@@ -47,6 +47,9 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
 - **Message edits** go through the render queue and game expiry in
   [ADR 0010](../adr/0010-message-renders-and-expiry.md), because of Telegram's rate limits
   ([ADR 0008](../adr/0008-telegram-rate-limits.md)).
+- **Haptics** in the Mini App: a tap on the board, your turn, the end of the game, a refused
+  move and each game's big moments, at most one per update, none vs bot for "your turn"
+  ([ADR 0017](../adr/0017-mini-app-haptics.md), `games/feedback.ts`).
 - **Naming.** Use generic or original names. Avoid trademarks: "Connect Four", "Quoridor",
   "Barricade", "Battleship".
 
@@ -70,7 +73,9 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
    come from that list ([games/invitations.ts](../../apps/bot-games/src/games/invitations.ts)).
    If it is a Mini App game, add its board and a `<Game>Screen.tsx` (the shared `useGame` and
    `GameShell` around the board) in `apps/miniapp-games/src/<game>/`, and one entry in
-   `SCREENS` ([games/screens.ts](../../apps/miniapp-games/src/games/screens.ts)).
+   `SCREENS` ([games/screens.ts](../../apps/miniapp-games/src/games/screens.ts)). If the game
+   has big moments (a capture, a hit) or a setup phase, pass `useGame` a `GameFeedback` with a
+   `moment` or `inSetup` (ADR 0017; `dots-and-boxes/moments.ts` is the smallest example).
    In the database, add its type to the `game_type` check in `supabase/schemas/10_games.sql`.
    If its engine has no `viewFor`, also add it to `game_state_is_public` in
    `supabase/schemas/30_realtime.sql`, so its broadcasts carry the state. Otherwise leave it

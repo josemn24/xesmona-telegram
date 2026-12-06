@@ -1,6 +1,6 @@
 # Dots and boxes
 
-- **Status:** implemented (2026-12-05), outside the roadmap phases. Not released yet.
+- **Status:** implemented (2026-12-05), outside the roadmap phases. Released, in production.
 - **Where:** invited to in the chat, played in the Mini App (an SVG board).
 - **Engine:** [packages/games/src/dots-and-boxes/](../../packages/games/src/dots-and-boxes/)
 - **Bot:** [apps/bot-games/src/dots-and-boxes/](../../apps/bot-games/src/dots-and-boxes/) (prefix

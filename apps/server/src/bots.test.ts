@@ -186,6 +186,30 @@ describe('Telegram call timeouts', () => {
     expect(inspect(error)).not.toContain(token);
   });
 
+  it("takes grammY's polyfill signals, which long polling passes to deleteWebhook", async () => {
+    const { apiRoot } = await silentApi();
+    const bot = new Bot(token, { client: { apiRoot } });
+    timeoutRequests(bot, 5_000);
+    // Not a Node AbortSignal, like abort-controller's: AbortSignal.any used to throw on it.
+    const polyfill = Object.assign(new EventTarget(), { aborted: false });
+    const started = Date.now();
+    const call = bot.api
+      .deleteWebhook(undefined, polyfill as unknown as Parameters<typeof bot.api.deleteWebhook>[1])
+      .then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+    setTimeout(() => {
+      polyfill.aborted = true;
+      polyfill.dispatchEvent(new Event('abort'));
+    }, 50);
+    const error = await call;
+    // Aborted by the caller's signal, long before the timeout.
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(TypeError);
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
   it('leaves getUpdates alone: long polling holds it open', async () => {
     const { apiRoot, methods } = await silentApi();
     const bot = new Bot(token, { client: { apiRoot } });

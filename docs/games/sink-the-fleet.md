@@ -1,7 +1,7 @@
 # Sink the Fleet
 
-- **Status:** phases 1 (two players) and 2 (vs bot) implemented (2026-12-05), not released
-  yet. Outside the roadmap phases. Plans: [phase 1](../plans/sink-the-fleet-phase-1.md),
+- **Status:** phases 1 (two players) and 2 (vs bot) implemented (2026-12-05) and
+  released, in production. Outside the roadmap phases. Plans: [phase 1](../plans/sink-the-fleet-phase-1.md),
   [phase 2](../plans/sink-the-fleet-phase-2.md).
 - **Engine:** [packages/games/src/fleet/](../../packages/games/src/fleet/)
 - **Bot:** [apps/bot-games/src/fleet/](../../apps/bot-games/src/fleet/) (prefix `sf`, command
@@ -11,7 +11,7 @@
 - **Name:** "Battleship" is a Hasbro trademark. The game is known in Spain as "Hundir la
   flota", its generic name; in English the user-facing name is **Sink the Fleet**. Command
   `/fleet`, game type `fleet`.
-- **Phases:** 1, two players (this page). 2, play vs bot, once phase 1 is released.
+- **Phases:** 1, two players (this page). 2, play vs bot. Both in production.
 - **Decisions:** [ADR 0016](../adr/0016-per-seat-views.md) (per-seat views, see
   [Hidden information](#hidden-information)); it builds on
   [ADR 0014](../adr/0014-simultaneous-hidden-moves.md) (simultaneous, hidden moves) and
