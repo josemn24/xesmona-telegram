@@ -2,8 +2,9 @@
 -- Every edit renders the whole message from the latest database state, so a pending edit is
 -- just "this game's message is behind": one row per game, and a second enqueue for the same
 -- game coalesces into the first. Chat handlers edit right away when they can and only queue after
--- a 429 (waiting `retry_after`) or a transient error; the Mini App API always queues, so its
--- routes never wait on Telegram. A worker in the server drains the queue.
+-- a 429 (waiting `retry_after`) or a transient error. Every status change of a game with a
+-- message is also queued by a trigger in the same transaction (below), which is how Mini App
+-- games reach the chat: their routes never call Telegram. A worker in the server drains the queue.
 
 create table public.message_renders (
   game_id uuid primary key references public.games (id) on delete cascade,
@@ -75,8 +76,36 @@ begin
 end;
 $$;
 
+-- Safety net: a status change (start, finish, rematch, expiry) of a game with a message queues
+-- its render in the same transaction, so a committed change can't be left out of the chat by a
+-- crash or a failed call after the commit. The 5 s delay leaves time for the handler's own edit:
+-- when it succeeds, `mark_rendered` deletes the row before the worker sees it. Only status
+-- changes: a Mini App game's message shows only its status, so other versions need no edit, and
+-- an in-chat move whose edit is lost is redrawn on the next tap (`redrawIfBehind`).
+create function public.queue_render_on_status_change()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  perform public.enqueue_render(new.id, 5);
+  return null;
+end;
+$$;
+
+create trigger games_queue_render_on_status_change
+  after update on public.games
+  for each row
+  when (
+    new.status is distinct from old.status
+    and (new.message_id is not null or new.inline_message_id is not null)
+  )
+  execute function public.queue_render_on_status_change();
+
 -- Only the server (service role) may call these. `db diff` ignores privileges, so these are
 -- also applied by the hand-written *_privileges_and_bootstrap_data.sql migration: keep them in sync.
 revoke execute on function public.enqueue_render from public, anon, authenticated;
+-- Only for the trigger; applied by *_render_on_status_change_privileges.sql.
+revoke execute on function public.queue_render_on_status_change from public, anon, authenticated;
 revoke execute on function public.claim_renders from public, anon, authenticated;
 revoke execute on function public.mark_rendered from public, anon, authenticated;

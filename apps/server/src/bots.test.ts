@@ -1,10 +1,12 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { format, inspect } from 'node:util';
 import { Bot, webhookCallback } from 'grammy';
 import type { UserFromGetMe } from 'grammy/types';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '@xesmona/contracts';
-import { catchBotErrors, createBots, redactToken } from './bots';
+import { catchBotErrors, createBots, redactToken, timeoutRequests } from './bots';
 
 const SECRET = 'test-secret';
 // Only what the handlers read; the full getMe shape grows with every Bot API release.
@@ -148,5 +150,59 @@ describe('bot token in network errors', () => {
     expect(logged).toContain('[bot:games] update 7 failed');
     expect(logged).toContain('ECONNREFUSED');
     expect(logged).not.toContain(token);
+  });
+});
+
+describe('Telegram call timeouts', () => {
+  const token = '1:FAKE-secret-token';
+  let server: Server | undefined;
+  afterEach(() => {
+    server?.closeAllConnections();
+    server?.close();
+    server = undefined;
+  });
+
+  /** A Telegram API root that accepts requests and never answers them. */
+  async function silentApi(): Promise<{ apiRoot: string; methods: string[] }> {
+    const methods: string[] = [];
+    server = createServer((req) => void methods.push(req.url?.split('/').pop() ?? ''));
+    await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    return { apiRoot: `http://127.0.0.1:${port}`, methods };
+  }
+
+  it('aborts a call that takes too long, without the token in the error', async () => {
+    const { apiRoot } = await silentApi();
+    const bot = new Bot(token, { client: { apiRoot } });
+    redactToken(bot, token);
+    timeoutRequests(bot, 50);
+    const started = Date.now();
+    const error: unknown = await bot.api.sendMessage(1, 'hi').then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(error).toBeInstanceOf(Error);
+    expect(inspect(error)).not.toContain(token);
+  });
+
+  it('leaves getUpdates alone: long polling holds it open', async () => {
+    const { apiRoot, methods } = await silentApi();
+    const bot = new Bot(token, { client: { apiRoot } });
+    timeoutRequests(bot, 50);
+    const controller = new AbortController();
+    const call = bot.api
+      .getUpdates(
+        { timeout: 30 },
+        controller.signal as unknown as Parameters<typeof bot.api.getUpdates>[1],
+      )
+      .catch(() => 'aborted');
+    let settled = false;
+    void call.then(() => (settled = true));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(methods).toContain('getUpdates');
+    expect(settled).toBe(false);
+    controller.abort();
+    expect(await call).toBe('aborted');
   });
 });

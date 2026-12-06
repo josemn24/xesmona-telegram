@@ -41,7 +41,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
   beforeAll(() => {
     db = createClient<Database>(url ?? '', key ?? '', { auth: { persistSession: false } });
   });
-  // The API never calls Telegram: a finished game's message is queued for the render worker.
+  // The API never calls Telegram: the database queues a finished game's message for the worker.
   const bot = {} as Bot;
   let app: ReturnType<typeof gamesApi>;
   beforeAll(() => {

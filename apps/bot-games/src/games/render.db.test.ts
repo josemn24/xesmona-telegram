@@ -160,6 +160,55 @@ describe.skipIf(!url || !key)('message renders (local database)', () => {
     );
   });
 
+  /** Ends the game in a draw: a status change. */
+  async function finish(game: Game<State>) {
+    const saved = await saveGame(db, game, {
+      state: game.state,
+      status: 'finished',
+      round: 0,
+      moves: [],
+      result: 'draw',
+    });
+    if (!saved) throw new Error('stale');
+    return saved;
+  }
+
+  it('queues a render, a few seconds ahead, in the transaction that changes the status', async () => {
+    const game = await newGame();
+    const before = Date.now();
+    const finished = await finish(game);
+    const rows = await pending(game.id);
+    expect(rows).toHaveLength(1);
+    // The grace delay leaves time for the handler's own edit (40_message_renders.sql).
+    const notBefore = new Date(rows[0]?.not_before ?? 0).getTime();
+    expect(notBefore).toBeGreaterThan(before + 3_000);
+    expect(notBefore).toBeLessThan(Date.now() + 10_000);
+    // The handler's edit succeeded: the safety net goes away before the worker sees it.
+    await markRendered(db, game.id, finished.version);
+    expect(await pending(game.id)).toHaveLength(0);
+  });
+
+  it('queues nothing for a move without a status change, or a game without a message', async () => {
+    const game = await newGame();
+    await move(game, 4);
+    expect(await pending(game.id)).toHaveLength(0);
+
+    const noMessage = await createGame<State>(db, {
+      botId: 'games',
+      gameType: ticTacToe.type,
+      createdBy: ADA.id,
+      status: 'playing',
+      state: ticTacToe.initialState(0),
+      mode: 'vs_bot',
+      botLevel: 'easy',
+      players: [{ seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' }],
+    });
+    if (!noMessage) throw new Error('no game');
+    created.push(noMessage.id);
+    await finish(noMessage);
+    expect(await pending(noMessage.id)).toHaveLength(0);
+  });
+
   it('edits and marks the version on success, treating "not modified" as success', async () => {
     const game = await newGame();
     await renderGame(fakeApi().api, db, game, view);

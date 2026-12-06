@@ -74,6 +74,27 @@ export function redactToken(bot: Bot, token: string) {
   });
 }
 
+/** Longest a Telegram call may take before it's aborted. */
+export const TELEGRAM_TIMEOUT_MS = 10_000;
+
+/**
+ * Aborts Telegram calls that take longer than `ms`; install it after `redactToken`. grammY's own
+ * default is 500 s, so a hung call would hold a handler, or the render worker, which renders in
+ * sequence. `getUpdates` is left alone: long polling holds it open on purpose (about 30 s). An
+ * aborted call fails with an `HttpError`, which renders treat as transient and retry.
+ */
+export function timeoutRequests(bot: Bot, ms = TELEGRAM_TIMEOUT_MS) {
+  bot.api.config.use((prev, method, payload, signal) => {
+    if (method === 'getUpdates') return prev(method, payload, signal);
+    // grammY types signals with the abort-controller polyfill; at runtime they're Node's.
+    const timeout = AbortSignal.timeout(ms);
+    const combined = signal
+      ? AbortSignal.any([signal as unknown as AbortSignal, timeout])
+      : timeout;
+    return prev(method, payload, combined as unknown as typeof signal);
+  });
+}
+
 /** `getServices` is called only if at least one bot starts (it may exit when misconfigured). */
 export function createBots(
   env: Record<string, string | undefined>,
@@ -90,6 +111,7 @@ export function createBots(
     const config = readBotEnv(definition.id, env);
     const bot = new Bot(config.TOKEN);
     redactToken(bot, config.TOKEN);
+    timeoutRequests(bot);
     services ??= getServices();
     catchBotErrors(bot, definition.id);
     definition.setup(bot, config, services);

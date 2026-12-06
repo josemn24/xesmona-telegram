@@ -1,8 +1,9 @@
 // The Mini App's game routes, the same for every Mini App game (ADR 0009, ADR 0012). The server
 // is the authority: every move is validated with the engine, saved with its version and, vs
 // bot, saved together with the bot's reply (ADR 0005). The Realtime broadcast comes from the
-// database (supabase/schemas/30_realtime.sql). The routes never call Telegram: the chat message is
-// edited by the render worker (games/render.ts).
+// database (supabase/schemas/30_realtime.sql). The routes never call Telegram: a status change
+// queues the chat message's render in the database, and the render worker (games/render.ts)
+// edits it.
 import type { Db } from '@xesmona/contracts';
 import type { GameEngine, TurnState } from '@xesmona/games';
 import {
@@ -16,7 +17,7 @@ import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AuthEnv } from '../api/auth';
 import { humanSeat, type Game } from './model';
-import { enqueueRender, findGame, loadGame } from './store';
+import { findGame, loadGame } from './store';
 import { playTurn, retryStale, type TurnError } from './turns';
 
 const NOT_FOUND = { code: 'not_found' satisfies ApiErrorCode };
@@ -59,21 +60,9 @@ const TURN_ERROR_STATUS: Record<TurnError, ContentfulStatusCode> = {
 };
 
 /**
- * Queues the edit of a finished game's chat message for the render worker. The move is already
- * committed, so a failure here is logged rather than failing the request.
- */
-async function queueRender(db: Db, game: Game<unknown>): Promise<void> {
-  if (!game.message) return;
-  try {
-    await enqueueRender(db, game.id);
-  } catch (error) {
-    console.error('[games] could not queue render', game.id, error);
-  }
-}
-
-/**
  * `GET /:id` and `POST /:id/moves` for one game type, mounted at `/api/<bot>/<type>`. When a game
- * ends, its chat message is queued for the render worker, which skips types without a view.
+ * ends, the database queues its chat message for the render worker, which skips types without a
+ * view.
  */
 export function miniAppGameApi<State extends TurnState, Move, MoveError extends string>(
   db: Db,
@@ -119,8 +108,8 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
       return c.json({ code: turn.error satisfies ApiErrorCode }, TURN_ERROR_STATUS[turn.error]);
     }
 
-    // The chat message only changes when the game ends (ADR 0008).
-    if (turn.game.status === 'finished') await queueRender(db, turn.game);
+    // The chat message only changes with the status (ADR 0008): when the game ends, `save_game`
+    // queues its render in the same transaction (supabase/schemas/40_message_renders.sql).
     return c.json(toSnapshot(turn.game, c.var.user.id, engine));
   });
 
