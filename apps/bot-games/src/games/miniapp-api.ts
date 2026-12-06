@@ -1,7 +1,8 @@
 // The Mini App's game routes, the same for every Mini App game (ADR 0009, ADR 0012). The server
 // is the authority: every move is validated with the engine, saved with its version and, vs
 // bot, saved together with the bot's reply (ADR 0005). The Realtime broadcast comes from the
-// database (supabase/schemas/30_realtime.sql).
+// database (supabase/schemas/30_realtime.sql). The routes never call Telegram: the chat message is
+// edited by the render worker (games/render.ts).
 import type { Db } from '@xesmona/contracts';
 import type { GameEngine, TurnState } from '@xesmona/games';
 import {
@@ -11,12 +12,10 @@ import {
   type GameSnapshot,
   type MoveRequest,
 } from '@xesmona/games/api';
-import type { Api } from 'grammy';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AuthEnv } from '../api/auth';
-import { renderGame, type GameView } from './render';
-import { findGame, humanSeat, loadGame, type Game } from './store';
+import { enqueueRender, findGame, humanSeat, loadGame, type Game } from './store';
 import { playTurn, retryStale, type TurnError } from './turns';
 
 const NOT_FOUND = { code: 'not_found' satisfies ApiErrorCode };
@@ -59,14 +58,25 @@ const TURN_ERROR_STATUS: Record<TurnError, ContentfulStatusCode> = {
 };
 
 /**
- * `GET /:id` and `POST /:id/moves` for one game type, mounted at `/api/<bot>/<type>`. `view`
- * shows a game in its chat message; without it, the message isn't edited when a game ends.
+ * Queues the edit of a finished game's chat message for the render worker. The move is already
+ * committed, so a failure here is logged rather than failing the request.
+ */
+async function queueRender(db: Db, game: Game<unknown>): Promise<void> {
+  if (!game.message) return;
+  try {
+    await enqueueRender(db, game.id);
+  } catch (error) {
+    console.error('[games] could not queue render', game.id, error);
+  }
+}
+
+/**
+ * `GET /:id` and `POST /:id/moves` for one game type, mounted at `/api/<bot>/<type>`. When a game
+ * ends, its chat message is queued for the render worker, which skips types without a view.
  */
 export function miniAppGameApi<State extends TurnState, Move, MoveError extends string>(
   db: Db,
-  api: Api,
   engine: GameEngine<State, Move, MoveError>,
-  view: ((game: Game<State>) => GameView) | undefined,
 ) {
   const app = new Hono<AuthEnv>();
   const load = (id: string) => (isGameId(id) ? findGame<State>(db, engine.type, id) : undefined);
@@ -109,9 +119,7 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
     }
 
     // The chat message only changes when the game ends (ADR 0008).
-    if (turn.game.status === 'finished' && view) {
-      await renderGame(api, db, turn.game, view(turn.game));
-    }
+    if (turn.game.status === 'finished') await queueRender(db, turn.game);
     return c.json(toSnapshot(turn.game, c.var.user.id, engine));
   });
 

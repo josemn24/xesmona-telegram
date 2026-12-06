@@ -3,13 +3,13 @@ import type { BotEnv, BotServices } from '@xesmona/contracts';
 import type { ApiErrorCode, SessionResponse } from '@xesmona/games/api';
 import type { Bot } from 'grammy';
 import { Hono } from 'hono';
-import { MINIAPP_GAMES, gameViews } from '../catalog';
+import { MINIAPP_GAMES } from '../catalog';
 import { gameLookupApi, miniAppGameApi } from '../games/miniapp-api';
 import { upsertUser } from '../games/store';
 import { tmaAuth, type AuthEnv } from './auth';
 import { signPlayerJwt } from './session';
 
-export function gamesApi(bot: Bot, config: BotEnv, { db, realtime }: BotServices) {
+export function gamesApi(_bot: Bot, config: BotEnv, { db, realtime }: BotServices) {
   const app = new Hono<AuthEnv>();
   app.use('*', tmaAuth(config.TOKEN));
 
@@ -35,9 +35,8 @@ export function gamesApi(bot: Bot, config: BotEnv, { db, realtime }: BotServices
   });
 
   // Each Mini App game's routes at /<type>, and the lookup that tells a game's type by its id.
-  const views = gameViews(config);
   for (const engine of MINIAPP_GAMES) {
-    app.route(`/${engine.type}`, miniAppGameApi(db, bot.api, engine, views[engine.type]));
+    app.route(`/${engine.type}`, miniAppGameApi(db, engine));
   }
   app.route('/lookup', gameLookupApi(db, MINIAPP_GAMES));
   // The server mounts a plain Hono app; the auth variables stay inside.

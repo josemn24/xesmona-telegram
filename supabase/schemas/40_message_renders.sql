@@ -1,8 +1,9 @@
 -- Chat messages that still have to show their game's latest state (ADR 0010).
 -- Every edit renders the whole message from the latest database state, so a pending edit is
 -- just "this game's message is behind": one row per game, and a second enqueue for the same
--- game coalesces into the first. The server edits right away when it can and only queues after
--- a 429 (waiting `retry_after`) or a transient error; a worker in the server drains the queue.
+-- game coalesces into the first. Chat handlers edit right away when they can and only queue after
+-- a 429 (waiting `retry_after`) or a transient error; the Mini App API always queues, so its
+-- routes never wait on Telegram. A worker in the server drains the queue.
 
 create table public.message_renders (
   game_id uuid primary key references public.games (id) on delete cascade,
