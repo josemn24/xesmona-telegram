@@ -3,7 +3,7 @@ import { BOT_LEVEL_NAMES } from '@xesmona/games';
 import { markOf, outcome, startingSeat, type Seat, type State } from '@xesmona/games/tic-tac-toe';
 import type { GameView } from '../games/render';
 import { MARK_EMOJI, boardKeyboard } from './keyboard';
-import type { Game } from '../games/store';
+import type { Game } from '../games/model';
 
 export function boardText(game: Game<State>): string {
   const starting = startingSeat(game.mode ?? 'pvp', game.round);

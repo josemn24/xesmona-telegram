@@ -16,7 +16,8 @@ import type { Update, UserFromGetMe } from 'grammy/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerInvitations } from '../games/invitations';
 import { clearCooldowns } from '../games/render';
-import { createGame, findGame, upsertUser, type Game as AnyGame } from '../games/store';
+import type { Game as AnyGame } from '../games/model';
+import { createGame, findGame, upsertUser } from '../games/store';
 import { rockPaperScissorsGame } from './game';
 import { throwText } from './text';
 

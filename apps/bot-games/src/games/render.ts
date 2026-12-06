@@ -6,6 +6,7 @@
 // committed, and a failed render only leaves the message behind for a while.
 import type { Db } from '@xesmona/contracts';
 import { GrammyError, type Api, type Context, type InlineKeyboard } from 'grammy';
+import type { Game, MessageRef } from './model';
 import {
   claimRenders,
   dropRender,
@@ -13,8 +14,6 @@ import {
   expireGames,
   loadGame,
   markRendered,
-  type Game,
-  type MessageRef,
 } from './store';
 
 export interface GameView {

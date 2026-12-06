@@ -26,19 +26,16 @@ import {
 } from './callback';
 import { answerAfterCommit, attachFromCallback, postInvitation, redrawIfBehind } from './messages';
 import { renderCallbackMessage, renderGame, type GameView } from './render';
+import { BOT_PLAYER_NAME, displayName, humanSeat, type Game } from './model';
 import {
-  BOT_PLAYER_NAME,
   createGame,
-  displayName,
   findGame,
   findGameByInlineMessage,
   getUserName,
-  humanSeat,
   joinGame,
   saveGame,
   startVsBot,
   upsertUser,
-  type Game,
 } from './store';
 import {
   MESSAGES,

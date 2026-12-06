@@ -5,7 +5,7 @@ import { markOf, outcome, startingSeat, type State } from '@xesmona/games/tic-ta
 import { InlineKeyboard } from 'grammy';
 import { callbackData } from '../games/callback';
 import { rematchData } from '../games/invitations';
-import type { Game } from '../games/store';
+import type { Game } from '../games/model';
 
 /** Starts tic-tac-toe's callback_data: `ttj`, `ttl`, `tti`, `ttr`, and `ttt` for moves. */
 export const PREFIX = 'tt';

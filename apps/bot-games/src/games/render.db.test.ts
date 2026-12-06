@@ -16,6 +16,7 @@ import {
   renderGame,
   type GameViews,
 } from './render';
+import type { Game } from './model';
 import {
   attachMessage,
   claimRenders,
@@ -26,7 +27,6 @@ import {
   markRendered,
   saveGame,
   upsertUser,
-  type Game,
 } from './store';
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));

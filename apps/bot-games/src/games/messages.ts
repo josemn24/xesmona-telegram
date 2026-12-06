@@ -3,7 +3,8 @@
 import type { Db } from '@xesmona/contracts';
 import type { CallbackQueryContext, CommandContext, Context } from 'grammy';
 import type { GameView } from './render';
-import { attachMessage, enqueueRender, type Game } from './store';
+import type { Game } from './model';
+import { attachMessage, enqueueRender } from './store';
 
 /**
  * Answers a callback whose change is already saved. Answering fails when it comes too late

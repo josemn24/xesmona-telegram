@@ -20,14 +20,8 @@ import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls'
 import { signInitData } from '@xesmona/telegram-auth/testing';
 import type { Bot } from 'grammy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  BOT_PLAYER_NAME,
-  attachMessage,
-  createGame,
-  upsertUser,
-  type Game,
-  type NewPlayer,
-} from '../games/store';
+import { BOT_PLAYER_NAME, type Game, type NewPlayer } from '../games/model';
+import { attachMessage, createGame, upsertUser } from '../games/store';
 import { gamesApi } from '.';
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));

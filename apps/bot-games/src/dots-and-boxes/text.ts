@@ -3,7 +3,7 @@ import { BOT_LEVEL_NAMES, startingSeat, type Seat } from '@xesmona/games';
 import { score, type State } from '@xesmona/games/dots-and-boxes';
 import { miniAppGameKeyboard } from '../games/invitations';
 import type { GameView } from '../games/render';
-import type { Game } from '../games/store';
+import type { Game } from '../games/model';
 import { PREFIX } from './keyboard';
 
 /** The seat that starts the round has red boxes, the other blue. */

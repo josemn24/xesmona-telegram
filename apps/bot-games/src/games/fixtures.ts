@@ -1,7 +1,7 @@
 // Test fixtures shared by the tests that need no database. Not used by the bot itself.
 import type { GameEngine } from '@xesmona/games';
 import { ticTacToe, type MoveError, type State } from '@xesmona/games/tic-tac-toe';
-import type { Game } from './store';
+import type { Game } from './model';
 
 /** A game as the store would load it, with `fields` overriding the defaults. */
 export function gameOf<S>(state: S, fields: Partial<Game<S>> = {}): Game<S> {

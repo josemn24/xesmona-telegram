@@ -15,7 +15,8 @@ import {
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AuthEnv } from '../api/auth';
-import { enqueueRender, findGame, humanSeat, loadGame, type Game } from './store';
+import { humanSeat, type Game } from './model';
+import { enqueueRender, findGame, loadGame } from './store';
 import { playTurn, retryStale, type TurnError } from './turns';
 
 const NOT_FOUND = { code: 'not_found' satisfies ApiErrorCode };
