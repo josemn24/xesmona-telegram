@@ -140,9 +140,7 @@ export function SetupBoard({ sending, onReady }: SetupBoardProps) {
         onPointerCancel={() => setDrag(undefined)}
         className="max-w-[min(100%,calc(100dvh-16rem))]"
       >
-        {drag && !drag.moved && ships[drag.index] && (
-          <ShipShape ship={ships[drag.index] as Ship} color={FLEET_COLORS.ship} />
-        )}
+        {drag && !drag.moved && ships[drag.index] && <ShipShape ship={ships[drag.index] as Ship} />}
         {drag?.moved && (
           <g pointerEvents="none">
             {onGrid(drag.candidate)
@@ -160,11 +158,7 @@ export function SetupBoard({ sending, onReady }: SetupBoardProps) {
                 ))
               : null}
             {onGrid(drag.candidate) && (
-              <ShipShape
-                ship={drag.candidate}
-                color={candidateFits ? FLEET_COLORS.ship : FLEET_COLORS.hit}
-                dashed
-              />
+              <ShipShape ship={drag.candidate} tone={candidateFits ? 'afloat' : 'invalid'} ghost />
             )}
           </g>
         )}
@@ -174,7 +168,7 @@ export function SetupBoard({ sending, onReady }: SetupBoardProps) {
             className="fleet-shake"
             onAnimationEnd={() => setShaking(undefined)}
           >
-            <ShipShape ship={shakingShip} color={FLEET_COLORS.hit} />
+            <ShipShape ship={shakingShip} tone="invalid" />
           </g>
         )}
       </Grid>
