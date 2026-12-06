@@ -1,6 +1,6 @@
 # Rock, paper, scissors
 
-- **Status:** implemented (2026-12-04), outside the roadmap phases. Not released yet.
+- **Status:** implemented (2026-12-04), outside the roadmap phases. Released, in production.
 - **Where:** in the chat, with three buttons on the message. No Mini App.
 - **Engine:** [packages/games/src/rock-paper-scissors/](../../packages/games/src/rock-paper-scissors/)
 - **Bot handlers:** [apps/bot-games/src/rock-paper-scissors/](../../apps/bot-games/src/rock-paper-scissors/)
