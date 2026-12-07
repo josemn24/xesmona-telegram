@@ -50,6 +50,10 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
 - **Haptics** in the Mini App: a tap on the board, your turn, the end of the game, a refused
   move and each game's big moments, at most one per update, none vs bot for "your turn"
   ([ADR 0017](../adr/0017-mini-app-haptics.md), `games/feedback.ts`).
+- **Turn notices** in groups: when a Mini App game waits on a player who isn't watching, the
+  bot mentions them in the group after 60 s, one live notice per game
+  ([ADR 0018](../adr/0018-turn-notifications.md)). A game whose `turn` doesn't name the awaited
+  seats in some phase (Sink the Fleet's setup) defines `awaiting` in its engine.
 - **Naming.** Use generic or original names. Avoid trademarks: "Connect Four", "Quoridor",
   "Barricade", "Battleship".
 
