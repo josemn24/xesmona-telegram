@@ -22,6 +22,7 @@ function snapshotOf(fields: Partial<GameSnapshot<State>> = {}): GameSnapshot<Sta
     winnerSeat: null,
     players: [ADA, BOB],
     you: 0,
+    clock: null,
     ...fields,
   };
 }
@@ -103,6 +104,7 @@ describe('applyBroadcast', () => {
       winner_seat: 1,
       round: 2,
       mode: 'vs_bot',
+      clock: null,
     });
     expect(after).toEqual({
       ...before,
@@ -127,6 +129,7 @@ describe('applyBroadcast without state', () => {
       winner_seat: null,
       round: 0,
       mode: 'pvp',
+      clock: null,
     });
     expect(after).toEqual({ ...before, version: 4 });
   });

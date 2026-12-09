@@ -17,11 +17,44 @@ export interface SnapshotPlayer {
   displayName: string;
 }
 
+/** A competitive game's time control: Fischer, in milliseconds (ADR 0019). */
+export interface TimeControl {
+  baseMs: number;
+  incrementMs: number;
+}
+
+/**
+ * Why a competitive game is over: its own outcome, a flag (time ran out), a lobby nobody
+ * finished in time, or the usual expiry of an idle game.
+ */
+export type EndReason = 'outcome' | 'flag' | 'cancelled' | 'expired';
+
+/**
+ * A competitive game's clocks, as `public.game_clock` builds them (supabase/schemas/
+ * 70_competitive.sql). Times are epoch milliseconds of the server's clock, never ISO strings:
+ * the client only does arithmetic with them (see `remainingMs` in `@xesmona/games/clock`).
+ */
+export interface ClockSnapshot {
+  timeControl: TimeControl;
+  /** Each seat's time left at `since`; the base until the game starts. */
+  ms: [number, number];
+  /** The seat whose clock runs, or null (lobby, game over). */
+  runningSeat: Seat | null;
+  /** When `runningSeat`'s clock started; ahead of now during the 3 s start countdown. */
+  since: number | null;
+  /** The lobby before the clocks start: who is ready, and when it is cancelled. */
+  lobby: { ready: Seat[]; deadline: number } | null;
+  endReason: EndReason | null;
+}
+
 export interface GameSnapshot<State> {
   id: string;
   gameType: string;
-  /** 'expired': abandoned, with no winner (ADR 0010). */
-  status: 'waiting' | 'playing' | 'finished' | 'expired';
+  /**
+   * 'lobby': a competitive game waiting for both players to tap "Ready" (ADR 0019).
+   * 'expired': abandoned, with no winner (ADR 0010).
+   */
+  status: 'waiting' | 'lobby' | 'playing' | 'finished' | 'expired';
   mode: Mode | null;
   botLevel: BotLevel | null;
   version: number;
@@ -33,6 +66,8 @@ export interface GameSnapshot<State> {
   players: SnapshotPlayer[];
   /** The caller's seat, or null when they don't play this game (read only). */
   you: Seat | null;
+  /** Null for a casual game. */
+  clock: ClockSnapshot | null;
 }
 
 /** `GET /api/games/lookup/:id`: any game type; the Mini App picks its screen by `gameType`. */
@@ -50,6 +85,8 @@ export interface GameBroadcast<State> {
   winner_seat: Seat | null;
   round: number;
   mode: Mode | null;
+  /** Not secret, so sent for games with hidden information too. Null for a casual game. */
+  clock: ClockSnapshot | null;
 }
 
 export interface MoveRequest {
@@ -70,7 +107,12 @@ export type ApiErrorCode =
   | 'not_playing'
   | 'invalid_move'
   | 'not_your_turn'
-  | 'realtime_unavailable';
+  | 'realtime_unavailable'
+  // Competitive mode (ADR 0019): a move during the start countdown, a move that came after the
+  // time ran out, and "Ready" outside a lobby.
+  | 'not_started'
+  | 'flagged'
+  | 'not_in_lobby';
 
 /** A game id as Postgres returns it: a lowercase UUID with dashes. */
 const GAME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

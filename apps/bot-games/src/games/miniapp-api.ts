@@ -49,6 +49,8 @@ export function toSnapshot<State>(
     winnerSeat: game.winnerSeat,
     players: game.players.map(({ seat, kind, displayName }) => ({ seat, kind, displayName })),
     you,
+    // The competitive mode's clock reaches the API in its phase C (docs/plans/competitive-mode.md).
+    clock: null,
   };
 }
 
