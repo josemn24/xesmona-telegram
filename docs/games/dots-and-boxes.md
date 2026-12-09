@@ -77,6 +77,15 @@ boxes took as much room as lines and the board read as a grid of tiles. Showing 
 buttons doesn't fix it: rows of 3 horizontal and 4 vertical buttons don't line up. Hence the
 Mini App.
 
+## Competitive mode
+
+Started by `/boxes` in a group, the creator can switch the invitation to competitive mode
+([ADR 0019](../adr/0019-competitive-mode.md)): a Fischer clock per player, **2+2** (2 minutes plus 2 seconds per line).
+Both players tap Ready in a 2-minute lobby, a 3 s countdown follows and the clocks run. Every
+line adds the increment; on an extra turn the same clock keeps running. A player whose clock
+reaches zero loses on time, and there is no rematch: the chat suggests `/boxes` again. First
+drafted as 3+2; shortened after play tests in Telegram.
+
 ## Bot
 
 - **Easy:** takes a box that's ready only half the time; otherwise draws any line.

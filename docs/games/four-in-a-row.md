@@ -31,6 +31,14 @@ cells, row by row from the top, plus whose turn it is.
 5. At the end the server edits the invitation once with the result and a rematch button
    (queued and retried under rate limits, ADR 0010). Abandoned games expire.
 
+## Competitive mode
+
+Started by `/four` in a group, the creator can switch the invitation to competitive mode
+([ADR 0019](../adr/0019-competitive-mode.md)): a Fischer clock per player, **2+2** (2 minutes plus 2 seconds per move).
+Both players tap Ready in a 2-minute lobby, a 3 s countdown follows and the clocks run: the
+opponent's above the board, the player's own below. A player whose clock reaches zero loses on
+time. No rematch: the chat suggests `/four` again.
+
 ## Bot
 
 | Level  | Behaviour                                                                                |

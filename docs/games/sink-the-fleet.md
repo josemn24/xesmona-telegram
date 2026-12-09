@@ -144,6 +144,16 @@ information (cards, for instance).
    opens the finished game in the Mini App, as in Four in a row. Anyone in the chat can open
    it and see the final board: both grids with every ship, hit and miss.
 
+## Competitive mode
+
+Started by `/fleet` in a group, the creator can switch the invitation to competitive mode
+([ADR 0019](../adr/0019-competitive-mode.md)): a Fischer clock per player, **2+2** (2 minutes plus 2 seconds per shot).
+Placing the fleet is the lobby: there is no Ready button, each player has 2 minutes to place
+theirs and no clock runs until both fleets are in. A fleet missing at 2 minutes cancels the
+game with no loss for anyone. Then a 3 s countdown and the clocks run; a hit keeps the turn and
+the same clock. A player whose clock reaches zero loses on time, and there is no rematch: the
+chat suggests `/fleet` again. First drafted as 4+2; shortened after play tests in Telegram.
+
 ## Phase 2: the bot
 
 Built in [packages/games/src/fleet/ai.ts](../../packages/games/src/fleet/ai.ts). The bot places a
