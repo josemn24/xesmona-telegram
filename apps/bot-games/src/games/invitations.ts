@@ -12,7 +12,12 @@ import {
   type TurnState,
 } from '@xesmona/games';
 import { gameIdFromHex, gameIdToHex } from '@xesmona/games/api';
-import { lobbyKind } from '@xesmona/games/clock';
+import {
+  formatTimeControl,
+  lobbyKind,
+  timeControlFor,
+  type ClockSnapshot,
+} from '@xesmona/games/clock';
 import { InlineKeyboard, type Bot } from 'grammy';
 import type { InlineQueryResult } from 'grammy/types';
 import {
@@ -36,18 +41,24 @@ import {
   getUserName,
   joinGame,
   saveGame,
+  setTimeControl,
   startVsBot,
   upsertUser,
 } from './store';
 import {
   MESSAGES,
+  cancelledText,
   commandTip,
+  competitiveLine,
   expiredInvitationText,
   inlineTexts,
   invitationText,
   levelText,
+  lobbyText,
   noMiniAppText,
   ownGameText,
+  playAgainHint,
+  wonOnTimeText,
 } from './texts';
 
 /** A game the bot offers in chats. */
@@ -76,7 +87,7 @@ export interface ChatGame<State extends TurnState> {
 
 /** What the keyboards need to know about a game. */
 type Buttons = Pick<ChatGame<TurnState>, 'prefix' | 'botLevels'> & {
-  engine: { chooseMove?: unknown };
+  engine: { type: string; chooseMove?: unknown };
 };
 
 /** Games without `chooseMove` have no bot: nobody can start one vs bot (ADR 0012). */
@@ -92,15 +103,39 @@ export const singleLevel = (game: Pick<Buttons, 'botLevels'>): BotLevel | undefi
 
 // --- Keyboards -------------------------------------------------------------------------
 
-/** Waiting invitation from the game's command. */
-export function invitationKeyboard(game: Buttons, invitation: Game<unknown>): InlineKeyboard {
+/**
+ * Competitive games are only for invitations posted by the command in a group (ADR 0019): the
+ * same rule as `set_time_control` (a group chat's id is negative). Inline messages never are.
+ */
+export const inGroup = (game: Game<unknown>) =>
+  game.message !== null && 'chatId' in game.message && game.message.chatId < 0;
+
+/**
+ * Waiting invitation from the game's command. `competitive` adds the button that switches the
+ * mode (ADR 0019), for a game type that has a preset, on an invitation posted in a group.
+ */
+export function invitationKeyboard(
+  game: Buttons,
+  invitation: Game<unknown>,
+  { competitive = false }: { competitive?: boolean } = {},
+): InlineKeyboard {
   const id = gameIdToHex(invitation.id);
   const keyboard = new InlineKeyboard().text(
     '✋ Join',
     callbackData(`${game.prefix}j`, id, invitation.version),
   );
-  if (!hasBot(game)) return keyboard;
-  return keyboard.text('🤖 Play vs bot', callbackData(`${game.prefix}b`, id, invitation.version));
+  if (hasBot(game)) {
+    keyboard.text('🤖 Play vs bot', callbackData(`${game.prefix}b`, id, invitation.version));
+  }
+  if (competitive && timeControlFor(game.engine.type)) {
+    keyboard
+      .row()
+      .text(
+        invitation.clock ? '⏱ Casual' : '⏱ Competitive',
+        callbackData(`${game.prefix}c`, id, invitation.version),
+      );
+  }
+  return keyboard;
 }
 
 export function levelKeyboard(game: Buttons, invitation: Game<unknown>): InlineKeyboard {
@@ -158,7 +193,10 @@ export const rematchData = (prefix: string, game: Game<unknown>) =>
 export const miniAppGameLink = (miniAppUrl: string, gameId: string) =>
   `${miniAppUrl}?startapp=${gameIdToHex(gameId)}`;
 
-/** A started Mini App game: open it in the Mini App; once finished or expired, also a rematch. */
+/**
+ * A started Mini App game: open it in the Mini App; once finished or expired, also a rematch,
+ * except for a competitive game, which has none (ADR 0019).
+ */
 export function miniAppGameKeyboard(
   prefix: string,
   game: Game<unknown>,
@@ -166,7 +204,7 @@ export function miniAppGameKeyboard(
 ): InlineKeyboard {
   const keyboard = new InlineKeyboard();
   const over = game.status === 'finished' || game.status === 'expired';
-  if (over) keyboard.text('🔁 Rematch', rematchData(prefix, game)).row();
+  if (over && !game.clock) keyboard.text('🔁 Rematch', rematchData(prefix, game)).row();
   return keyboard.url(
     over ? '🎮 See the board' : '🎮 Open game',
     miniAppGameLink(miniAppUrl, game.id),
@@ -192,15 +230,54 @@ export function chatView<State extends TurnState>(
   return (current) => {
     if (current.status === 'waiting') {
       return {
-        text: invitationText(game, current.players[0]?.displayName ?? '?'),
-        keyboard: invitationKeyboard(game, current),
+        text: invitationText(game, current.players[0]?.displayName ?? '?', current.clock),
+        keyboard: invitationKeyboard(game, current, { competitive: inGroup(current) }),
       };
     }
     if (current.status === 'expired' && current.mode === null) {
       return { text: expiredInvitationText(game), keyboard: new InlineKeyboard() };
     }
+    if (current.clock && miniAppUrl) {
+      return competitiveView(game, current, current.clock, started, miniAppUrl);
+    }
     return started(current);
   };
+}
+
+/**
+ * A joined competitive game's message (ADR 0019): its lobby, a cancelled lobby, or the game's own
+ * message with the preset in play and, once over, how it ended and how to play again.
+ */
+function competitiveView<State extends TurnState>(
+  game: ChatGame<State>,
+  current: Game<State>,
+  clock: ClockSnapshot,
+  started: (current: Game<State>) => GameView,
+  miniAppUrl: string,
+): GameView {
+  const preset = formatTimeControl(clock.timeControl);
+  const name = (seat: Seat) => current.players.find((p) => p.seat === seat)?.displayName ?? '…';
+  const players = [name(0), name(1)] as const;
+  if (clock.lobby) {
+    return {
+      text: lobbyText(game, preset, players, lobbyKind(game.engine) === 'setup'),
+      keyboard: new InlineKeyboard().url('🎮 Open game', miniAppGameLink(miniAppUrl, current.id)),
+    };
+  }
+  if (clock.endReason === 'cancelled') {
+    return {
+      text: `${game.name}\n${players[0]} vs ${players[1]}\n\n${cancelledText(game)}`,
+      keyboard: miniAppGameKeyboard(game.prefix, current, miniAppUrl),
+    };
+  }
+  const view = started(current);
+  const footer =
+    current.status === 'playing'
+      ? competitiveLine(preset)
+      : clock.endReason === 'flag' && current.winnerSeat !== null
+        ? `${wonOnTimeText(name(current.winnerSeat))}\n${playAgainHint(game)}`
+        : playAgainHint(game);
+  return { ...view, text: `${view.text}\n\n${footer}` };
 }
 
 /**
@@ -323,7 +400,9 @@ export function registerInvitations<State extends TurnState>(
       },
       (invitation) => ({
         text: invitationText(game, displayName(from)),
-        keyboard: invitationKeyboard(game, invitation),
+        keyboard: invitationKeyboard(game, invitation, {
+          competitive: ctx.chat.type === 'group' || ctx.chat.type === 'supergroup',
+        }),
       }),
     );
   });
@@ -342,6 +421,22 @@ export function registerInvitations<State extends TurnState>(
     if (!joined) return toast(ctx, MESSAGES.started);
     await showGame(ctx, joined, show);
   });
+
+  // Switch an invitation between casual and competitive (ADR 0019). Only its creator, only while
+  // nobody has joined; the database also checks that it was posted in a group.
+  if (timeControlFor(engine.type)) {
+    on(pattern('c', `${ID}:${VERSION}`), async (ctx, show) => {
+      const invitation = await findInvitation(ctx);
+      if (!invitation) return toast(ctx, MESSAGES.gone);
+      if (invitation.status !== 'waiting') return toast(ctx, MESSAGES.started);
+      if (ctx.from.id !== invitation.createdBy) return alert(ctx, MESSAGES.onlyCreator);
+      if (Number(match(ctx, 2)) !== invitation.version) return stale(ctx, invitation);
+      const next = invitation.clock ? null : (timeControlFor(engine.type) ?? null);
+      const switched = await setTimeControl(db, invitation, ctx.from.id, next);
+      if (!switched) return toast(ctx, MESSAGES.stale);
+      await showGame(ctx, switched, show);
+    });
+  }
 
   /** Starts an invitation vs bot at `level`. */
   async function startBot(
@@ -468,6 +563,8 @@ export function registerInvitations<State extends TurnState>(
     if (current.status !== 'finished' && current.status !== 'expired') {
       return toast(ctx, MESSAGES.notOver);
     }
+    // Each competitive game is its own agreement (ADR 0019); `save_game` refuses it too.
+    if (current.clock) return toast(ctx, MESSAGES.noRematch);
     const round = current.round + 1;
     const saved = await saveGame(db, current, {
       state: initial(current.mode ?? 'pvp', round),
