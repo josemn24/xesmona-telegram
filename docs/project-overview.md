@@ -153,6 +153,9 @@ the Mini App ([games/sink-the-fleet.md](games/sink-the-fleet.md),
 [ADR 0016](adr/0016-per-seat-views.md)). Turn notifications: a mention in the group when it's
 a player's turn in a Mini App game and they aren't watching (designed 2026-12-07,
 [ADR 0018](adr/0018-turn-notifications.md), plan in
-[plans/turn-notifications.md](plans/turn-notifications.md)).
+[plans/turn-notifications.md](plans/turn-notifications.md)). Competitive mode: an optional
+mode for two-player Mini App games with a chess clock per player (one preset per game), a
+2-minute "Ready" lobby and a loss on time; casual games stay the default (designed 2026-12-09,
+[ADR 0019](adr/0019-competitive-mode.md)).
 
 **Backlog:** chess.
