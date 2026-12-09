@@ -518,14 +518,14 @@ describe('competitive mode (ADR 0019)', () => {
     const timed = { ...inGroup, clock: clock() };
     expect(label(timed)).toContain('⏱ Casual');
     expect(walls(timed).text).toBe(
-      "Ada wants to play Walls. Who's in?\n⏱ Competitive · 5+3\n\nOr play against the bot.",
+      "Ada wants to play Walls. Who's in?\n⏱ Competitive · 3+2\n\nOr play against the bot.",
     );
   });
 
   it('shows a ready lobby and a setup lobby with only the Open game button', () => {
     const ready = walls(competitive(wallsGame, { status: 'lobby', clock: lobby() }));
     expect(ready.text).toBe(
-      'Walls · ⏱ Competitive · 5+3\nAda vs Ben\n\nWaiting for both players to be ready · 2 min',
+      'Walls · ⏱ Competitive · 3+2\nAda vs Ben\n\nWaiting for both players to be ready · 2 min',
     );
     expect(buttons(ready.keyboard)).toEqual([link]);
     const setup = fleet(
@@ -535,12 +535,12 @@ describe('competitive mode (ADR 0019)', () => {
       }),
     );
     expect(setup.text).toContain('Waiting for both players to place their fleets · 2 min');
-    expect(setup.text).toContain('⏱ Competitive · 4+2');
+    expect(setup.text).toContain('⏱ Competitive · 2+2');
   });
 
   it('adds the preset in play and how the game ended, with no Rematch', () => {
     const playing = walls(competitive(wallsGame, { status: 'playing', clock: clock() }));
-    expect(playing.text).toMatch(/\n\n⏱ Competitive · 5\+3$/);
+    expect(playing.text).toMatch(/\n\n⏱ Competitive · 3\+2$/);
 
     const flagged = walls(
       competitive(wallsGame, {

@@ -153,7 +153,7 @@ describe.skipIf(!url || !key)('competitive mode in the chat (local database)', (
 
     await bot.handleUpdate(tap(ADA, toggleData(game), messageId));
     const edit = last('editMessageText') ?? {};
-    expect(edit.text).toContain('⏱ Competitive · 5+3');
+    expect(edit.text).toContain('⏱ Competitive · 3+2');
     expect(labels(edit)).toContain('⏱ Casual');
 
     // The old button is stale now; the new one switches back.
@@ -175,7 +175,7 @@ describe.skipIf(!url || !key)('competitive mode in the chat (local database)', (
     );
     const lobbyEdit = last('editMessageText') ?? {};
     expect(lobbyEdit.text).toBe(
-      'Walls · ⏱ Competitive · 5+3\nAda vs Ben\n\nWaiting for both players to be ready · 2 min',
+      'Walls · ⏱ Competitive · 3+2\nAda vs Ben\n\nWaiting for both players to be ready · 2 min',
     );
     expect(labels(lobbyEdit)).toEqual(['🎮 Open game']);
 
@@ -185,7 +185,7 @@ describe.skipIf(!url || !key)('competitive mode in the chat (local database)', (
     if (!view) throw new Error('no view');
     const started = await readyGame(db, await readyGame(db, lobby, 0, 0), 1, 0);
     expect(view(started).text).toMatch(
-      /The game is on: open it to play\.\n\n⏱ Competitive · 5\+3$/,
+      /The game is on: open it to play\.\n\n⏱ Competitive · 3\+2$/,
     );
 
     // Ada's clock ran out.
