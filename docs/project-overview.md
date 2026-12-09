@@ -150,6 +150,9 @@ the first game with simultaneous, hidden moves ([games/rock-paper-scissors.md](g
 Sink the Fleet, a Battleship-style game in the Mini App (two players and vs bot, built
 2026-12-05, in production), the first game with hidden information in
 the Mini App ([games/sink-the-fleet.md](games/sink-the-fleet.md),
-[ADR 0016](adr/0016-per-seat-views.md)).
+[ADR 0016](adr/0016-per-seat-views.md)). Turn notifications: a mention in the group when it's
+a player's turn in a Mini App game and they aren't watching (designed 2026-12-07,
+[ADR 0018](adr/0018-turn-notifications.md), plan in
+[plans/turn-notifications.md](plans/turn-notifications.md)).
 
 **Backlog:** chess.

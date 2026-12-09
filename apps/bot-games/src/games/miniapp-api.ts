@@ -16,6 +16,7 @@ import {
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AuthEnv } from '../api/auth';
+import { clearPresence, touchPresence } from '../notices/store';
 import { humanSeat, type Game } from './model';
 import { findGame, loadGame } from './store';
 import { playTurn, retryStale, type TurnError } from './turns';
@@ -108,6 +109,11 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
       return c.json({ code: turn.error satisfies ApiErrorCode }, TURN_ERROR_STATUS[turn.error]);
     }
 
+    // A move shows the player is watching (ADR 0018). A hint only: never fail the move for it.
+    await touchPresence(db, id, c.var.user.id).catch((error: unknown) => {
+      console.warn('[games] could not record presence', id, error);
+    });
+
     // The chat message only changes with the status (ADR 0008): when the game ends, `save_game`
     // queues its render in the same transaction (supabase/schemas/40_message_renders.sql).
     return c.json(toSnapshot(turn.game, c.var.user.id, engine));
@@ -129,6 +135,29 @@ export function gameLookupApi(db: Db, engines: readonly (Viewer<unknown> & { typ
     const engine = game && engines.find((e) => e.type === game.gameType);
     if (!game || !engine) return c.json(NOT_FOUND, 404);
     return c.json(toSnapshot(game, c.var.user.id, engine) satisfies GameLookup);
+  });
+
+  return app;
+}
+
+/**
+ * The players' heartbeat while a game is open in the Mini App (ADR 0018): `POST /:id` while it's
+ * visible, `DELETE /:id` when it's hidden. Turn notices skip players seen in the last seconds.
+ * Only players of a Mini App game are recorded.
+ */
+export function presenceApi(db: Db, engines: readonly { type: string }[]) {
+  const app = new Hono<AuthEnv>();
+
+  app.on(['POST', 'DELETE'], '/:id', async (c) => {
+    const id = c.req.param('id');
+    const game = isGameId(id) ? await loadGame(db, id) : undefined;
+    if (!game || !engines.some((e) => e.type === game.gameType)) return c.json(NOT_FOUND, 404);
+    if (humanSeat(game, c.var.user.id) === undefined) {
+      return c.json({ code: 'not_player' satisfies ApiErrorCode }, 403);
+    }
+    if (c.req.method === 'POST') await touchPresence(db, id, c.var.user.id);
+    else await clearPresence(db, id, c.var.user.id);
+    return c.body(null, 204);
   });
 
   return app;

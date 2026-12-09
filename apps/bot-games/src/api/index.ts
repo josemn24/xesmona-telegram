@@ -4,7 +4,7 @@ import type { ApiErrorCode, SessionResponse } from '@xesmona/games/api';
 import type { Bot } from 'grammy';
 import { Hono } from 'hono';
 import { MINIAPP_GAMES } from '../catalog';
-import { gameLookupApi, miniAppGameApi } from '../games/miniapp-api';
+import { gameLookupApi, miniAppGameApi, presenceApi } from '../games/miniapp-api';
 import { upsertUser } from '../games/store';
 import { tmaAuth, type AuthEnv } from './auth';
 import { signPlayerJwt } from './session';
@@ -39,6 +39,8 @@ export function gamesApi(_bot: Bot, config: BotEnv, { db, realtime }: BotService
     app.route(`/${engine.type}`, miniAppGameApi(db, engine));
   }
   app.route('/lookup', gameLookupApi(db, MINIAPP_GAMES));
+  // The players' heartbeat, for turn notices (ADR 0018).
+  app.route('/presence', presenceApi(db, MINIAPP_GAMES));
   // The server mounts a plain Hono app; the auth variables stay inside.
   return new Hono().route('/', app);
 }

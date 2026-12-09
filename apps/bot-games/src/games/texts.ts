@@ -52,6 +52,18 @@ export const startLine = (game: Described) =>
     : `here${withBot(game) ? ', against a friend or against me' : ''}`);
 
 /** Titles of the game's inline results. */
+/**
+ * Turn reminders only reach games started with their command in a group (ADR 0018): inline
+ * invitations from a group carry this tip.
+ */
+export const commandTip = (game: Described) =>
+  `Tip: send /${game.command} in this group to get turn reminders.`;
+
+/** In /start, after the games: how to get turn reminders (ADR 0018). */
+export const REMINDERS_LINE =
+  "In a group, start a game with its command (/walls, /four…) and I'll tell players when it's " +
+  'their turn.';
+
 export const inlineTexts = (game: Described) => ({
   challengeTitle: `Challenge someone to ${game.name}`,
   challengeDescription: game.play.miniApp

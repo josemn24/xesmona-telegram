@@ -6,7 +6,10 @@ import { ApiError } from './games/errors';
 /** Longest an API request may take before the Mini App gives up on it. */
 const API_TIMEOUT_MS = 10_000;
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}) {
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; keepalive?: boolean } = {},
+) {
   let res: Response;
   try {
     res = await fetch(`/api/games${path}`, {
@@ -16,6 +19,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
         ...(init.body !== undefined && { 'content-type': 'application/json' }),
       },
       ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
+      // Lets a request sent while the page is being hidden outlive it (presence, ADR 0018).
+      ...(init.keepalive && { keepalive: true }),
       // A hung request would keep `sending` on and block the board; this reports it as offline.
       signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });

@@ -12,6 +12,7 @@ import { subscribeToGame, type ChannelStatus } from '../realtime';
 import { feel, rejected } from '../telegram';
 import { ApiError, GENERIC_ERROR, messageFor } from './errors';
 import { feedbackFor, type GameFeedback, type Seen } from './feedback';
+import { startPresence } from './presence';
 import { applyBroadcast, savedOutcome } from './status';
 
 /** A game with no haptics of its own; one object, so the feedback effect runs only on changes. */
@@ -119,6 +120,31 @@ export function useGame<
       offActivated();
     };
   }, [gameId, refresh]);
+
+  // While a player has a running game on screen, the server knows they're watching and sends
+  // them no turn notice in the group (ADR 0018). Spectators and finished games send nothing.
+  const watching = snapshot.you !== null && snapshot.status === 'playing';
+  useEffect(() => {
+    if (!watching) return;
+    const presence = startPresence({
+      visible: () => document.visibilityState === 'visible',
+      send: (method) =>
+        void api(`/presence/${gameId}`, { method, keepalive: method === 'DELETE' }).catch(
+          () => undefined,
+        ),
+    });
+    const onVisibility = () => presence.visibility(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', onVisibility);
+    // Desktop clients don't always fire visibilitychange (see above).
+    const offVisible = on('visibility_changed', ({ is_visible }) =>
+      presence.visibility(is_visible),
+    );
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      offVisible();
+      presence.stop();
+    };
+  }, [gameId, watching]);
 
   const play = useCallback(
     async (move: Move) => {

@@ -127,6 +127,15 @@ export function shotResult(state: State, seat: Seat, cell: number, shots = state
 
 export const isReady = (state: State) => state.fleets[0] !== null && state.fleets[1] !== null;
 
+/**
+ * The seats the game waits on (ADR 0018): during setup, every seat still to place its fleet (both
+ * at first, while `turn` names only one); then the seat to shoot, until the game ends.
+ */
+export function awaiting(state: State): Seat[] {
+  if (!isReady(state)) return ([0, 1] as const).filter((seat) => state.fleets[seat] === null);
+  return outcome(state) ? [] : [state.turn];
+}
+
 /** `seat`'s hits, its shots, and how many of its own ships are still afloat. */
 export function stats(state: State, seat: Seat): { hits: number; shots: number; afloat: number } {
   const target = new Set((state.fleets[other(seat)] ?? []).flatMap(shipCells));

@@ -56,7 +56,7 @@ export function cooldownLeft(key: string, now = Date.now()): number {
   return (until - now) / 1000;
 }
 
-function startCooldown(key: string, seconds: number, now = Date.now()) {
+export function startCooldown(key: string, seconds: number, now = Date.now()) {
   cooldowns.set(key, Math.max(cooldowns.get(key) ?? 0, now + seconds * 1000));
 }
 
@@ -67,7 +67,7 @@ export function clearCooldowns() {
 
 // --- Editing ---------------------------------------------------------------------------
 
-type EditOutcome =
+export type EditOutcome =
   | { kind: 'done' }
   | { kind: 'rate_limited'; retryAfter: number }
   /** Won't work later either: message deleted, bot removed from the chat, bad request. */
@@ -75,7 +75,8 @@ type EditOutcome =
   /** Network or Telegram trouble: try again later. */
   | { kind: 'transient'; error: unknown };
 
-function classify(error: unknown): EditOutcome {
+/** What a failed Telegram call means for retrying it. */
+export function classify(error: unknown): EditOutcome {
   if (!(error instanceof GrammyError)) return { kind: 'transient', error };
   if (error.description.includes('message is not modified')) return { kind: 'done' };
   if (error.error_code === 429) {
@@ -195,6 +196,8 @@ export interface WorkerOptions {
   pollMs?: number;
   /** How often to expire abandoned games. */
   expireEveryMs?: number;
+  /** More jobs to run after the renders on every poll (turn notices, ADR 0018). */
+  jobs?: readonly (() => Promise<unknown>)[];
 }
 
 /**
@@ -205,7 +208,7 @@ export function startWorker(
   api: Api,
   db: Db,
   views: GameViews,
-  { pollMs = 2_000, expireEveryMs = 10 * 60_000 }: WorkerOptions = {},
+  { pollMs = 2_000, expireEveryMs = 10 * 60_000, jobs = [] }: WorkerOptions = {},
 ): () => Promise<void> {
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
@@ -222,6 +225,14 @@ export function startWorker(
       await processRenders(api, db, views);
     } catch (error) {
       console.error('[worker] run failed', error);
+    }
+    // After the renders, which show the games themselves; a failed job doesn't stop the others.
+    for (const job of jobs) {
+      try {
+        await job();
+      } catch (error) {
+        console.error('[worker] job failed', error);
+      }
     }
   }
 

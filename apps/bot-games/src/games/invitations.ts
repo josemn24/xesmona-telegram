@@ -8,6 +8,7 @@ import {
   type BotLevel,
   type GameEngine,
   type Mode,
+  type Seat,
   type TurnState,
 } from '@xesmona/games';
 import { gameIdFromHex, gameIdToHex } from '@xesmona/games/api';
@@ -39,6 +40,7 @@ import {
 } from './store';
 import {
   MESSAGES,
+  commandTip,
   expiredInvitationText,
   inlineTexts,
   invitationText,
@@ -64,6 +66,11 @@ export interface ChatGame<State extends TurnState> {
   botLevels?: readonly BotLevel[];
   /** Callbacks only this game has (tic-tac-toe's moves). */
   register?(bot: Bot, db: Db): void;
+  /**
+   * What a turn notice asks `seats` to do, when it isn't "it's your turn" (ADR 0018): Sink the
+   * Fleet's setup asks them to place their fleet.
+   */
+  noticePhrase?(state: State, seats: readonly Seat[]): string | undefined;
 }
 
 /** What the keyboards need to know about a game. */
@@ -195,22 +202,34 @@ export function chatView<State extends TurnState>(
   };
 }
 
-/** The game's entries in the bot's inline results; none when it can't be played here. */
+/**
+ * The game's entries in the bot's inline results; none when it can't be played here. `chatType`
+ * is where the query comes from (`inline_query.chat_type`): asked from a group, a Mini App game's
+ * challenge carries a tip to use the command instead, since inline games get no turn reminders
+ * (ADR 0018).
+ */
 export function inlineResults<State extends TurnState>(
   game: ChatGame<State>,
   miniAppUrl: string | undefined,
   player: string,
   userId: number,
+  chatType?: string,
 ): InlineQueryResult[] {
   if (!chatView(game, miniAppUrl)) return [];
   const texts = inlineTexts(game);
+  const tip =
+    game.play.miniApp && (chatType === 'group' || chatType === 'supergroup')
+      ? commandTip(game)
+      : undefined;
   const results: InlineQueryResult[] = [
     {
       type: 'article',
       id: `${game.prefix}-challenge`,
       title: texts.challengeTitle,
-      description: texts.challengeDescription,
-      input_message_content: { message_text: invitationText(game, player) },
+      description: tip ?? texts.challengeDescription,
+      input_message_content: {
+        message_text: invitationText(game, player) + (tip ? `\n\n${tip}` : ''),
+      },
       reply_markup: inlineInvitationKeyboard(game, userId),
     },
   ];
