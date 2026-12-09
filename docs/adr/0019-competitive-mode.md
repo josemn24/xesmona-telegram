@@ -58,15 +58,16 @@ casual mode stays the default and doesn't change.
   moves. Written as `base+increment`, minutes and seconds: `5+3` is 5 minutes plus 3 seconds per
   move. The increment absorbs network and Telegram latency and keeps long endgames playable.
 - **One fixed preset per game**, the same for every competitive game of that type, so results
-  are comparable when rankings come. Values to tune with play tests:
+  are comparable when rankings come. Tuned with play tests in Telegram (2026-12-09); the first
+  draft had Dots and boxes 3+2, Walls and Wall Race 5+3 and Sink the Fleet 4+2.
 
-  | Game           | Preset | Why                                             |
-  | -------------- | ------ | ----------------------------------------------- |
-  | Four in a row  | 2+2    | Short games (≤ 21 moves each)                   |
-  | Dots and boxes | 3+2    | 31 lines, many forced moves; increment per line |
-  | Walls          | 5+3    | Long games, wall placement needs thought        |
-  | Wall Race      | 5+3    | As Walls                                        |
-  | Sink the Fleet | 4+2    | The fleet setup is its lobby (section 7)        |
+  | Game           | Preset | Why                                      |
+  | -------------- | ------ | ---------------------------------------- |
+  | Four in a row  | 2+2    | Short games (≤ 21 moves each)            |
+  | Dots and boxes | 2+2    | Many forced moves; increment per line    |
+  | Walls          | 3+2    | Long games, wall placement needs thought |
+  | Wall Race      | 3+2    | As Walls                                 |
+  | Sink the Fleet | 2+2    | The fleet setup is its lobby (section 7) |
 
 ### 4. Lifecycle
 
