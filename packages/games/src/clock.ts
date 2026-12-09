@@ -21,10 +21,10 @@ const preset = (minutes: number, seconds: number): TimeControl => ({
  */
 export const TIME_CONTROLS: Readonly<Record<string, TimeControl>> = {
   'four-in-a-row': preset(2, 2),
-  'dots-and-boxes': preset(3, 2),
-  walls: preset(5, 3),
-  'wall-race': preset(5, 3),
-  fleet: preset(4, 2),
+  'dots-and-boxes': preset(2, 2),
+  walls: preset(3, 2),
+  'wall-race': preset(3, 2),
+  fleet: preset(2, 2),
 };
 
 /** The game type's preset, or undefined when it has no competitive mode. */

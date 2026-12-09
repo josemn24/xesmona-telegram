@@ -83,7 +83,8 @@ New `packages/games/src/clock.ts`, exported as the subpath `@xesmona/games/clock
 `engine.ts`, which it imports), and its API types in `api.ts`.
 
 - `TimeControl { baseMs, incrementMs }` and `TIME_CONTROLS`, keyed by game type, with the ADR's
-  presets: Four in a row 2+2, Dots and boxes 3+2, Walls and Wall Race 5+3, Sink the Fleet 4+2.
+  presets: Four in a row 2+2, Dots and boxes 2+2, Walls and Wall Race 3+2, Sink the Fleet 2+2
+  (tuned in F; first drafted as 2+2, 3+2, 5+3 and 4+2).
   `timeControlFor(type)` is undefined for games without a competitive mode (in-chat games).
 - `formatTimeControl(tc)`: `"5+3"`, for the chat and the Mini App.
 - `runningSeatAfter(engine, state)`: the single awaited seat (`awaitingSeats`), or null when
@@ -369,7 +370,7 @@ With the test bot through the tunnel and two accounts, in a group with topics an
       their Rematch.
 - [ ] No turn notices during a competitive game; casual games unchanged.
 - [ ] iOS, macOS and, when there's a device, Android.
-- [ ] **Tune the presets**: play each game a few times and adjust `TIME_CONTROLS` if games
+- [x] **Tune the presets**: play each game a few times and adjust `TIME_CONTROLS` if games
       regularly end on time with a lot of play left, or never come close.
 
 Then merge to `main`, `supabase db push`, deploy, and run the main items again in production.
