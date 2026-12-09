@@ -87,6 +87,56 @@ export type Database = {
           },
         ]
       }
+      game_notices: {
+        Row: {
+          attempts: number
+          changed_at: string
+          created_at: string
+          game_id: string
+          is_start: boolean
+          live_message_id: number | null
+          live_seats: number[] | null
+          not_before: string | null
+          notified_at_0: string | null
+          notified_at_1: string | null
+          version: number
+        }
+        Insert: {
+          attempts?: number
+          changed_at: string
+          created_at?: string
+          game_id: string
+          is_start?: boolean
+          live_message_id?: number | null
+          live_seats?: number[] | null
+          not_before?: string | null
+          notified_at_0?: string | null
+          notified_at_1?: string | null
+          version: number
+        }
+        Update: {
+          attempts?: number
+          changed_at?: string
+          created_at?: string
+          game_id?: string
+          is_start?: boolean
+          live_message_id?: number | null
+          live_seats?: number[] | null
+          not_before?: string | null
+          notified_at_0?: string | null
+          notified_at_1?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_notices_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: true
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       game_players: {
         Row: {
           display_name: string
@@ -125,6 +175,32 @@ export type Database = {
             columns: ["telegram_user_id"]
             isOneToOne: false
             referencedRelation: "telegram_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_presence: {
+        Row: {
+          game_id: string
+          seen_at: string
+          telegram_user_id: number
+        }
+        Insert: {
+          game_id: string
+          seen_at?: string
+          telegram_user_id: number
+        }
+        Update: {
+          game_id?: string
+          seen_at?: string
+          telegram_user_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_presence_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
             referencedColumns: ["id"]
           },
         ]
@@ -310,6 +386,28 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      claim_notices: {
+        Args: { p_lease_seconds?: number; p_limit?: number }
+        Returns: {
+          attempts: number
+          changed_at: string
+          created_at: string
+          game_id: string
+          is_start: boolean
+          live_message_id: number | null
+          live_seats: number[] | null
+          not_before: string | null
+          notified_at_0: string | null
+          notified_at_1: string | null
+          version: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "game_notices"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       claim_renders: {
         Args: { p_lease_seconds?: number; p_limit?: number }
         Returns: {
@@ -324,6 +422,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      clear_presence: {
+        Args: { p_game_id: string; p_telegram_user_id: number }
+        Returns: undefined
       }
       create_game: {
         Args: {
@@ -366,6 +468,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      drop_notice: {
+        Args: { p_game_id: string; p_version: number }
+        Returns: undefined
       }
       enqueue_render: {
         Args: { p_delay_seconds?: number; p_game_id: string }
@@ -419,6 +525,28 @@ export type Database = {
       }
       mark_rendered: {
         Args: { p_game_id: string; p_version: number }
+        Returns: undefined
+      }
+      notice_deleted: {
+        Args: { p_game_id: string; p_message_id: number }
+        Returns: undefined
+      }
+      notice_sent: {
+        Args: {
+          p_game_id: string
+          p_message_id: number
+          p_seats: number[]
+          p_version: number
+        }
+        Returns: undefined
+      }
+      reschedule_notice: {
+        Args: {
+          p_failed?: boolean
+          p_game_id: string
+          p_seconds: number
+          p_version: number
+        }
         Returns: undefined
       }
       save_game: {
@@ -497,6 +625,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      touch_presence: {
+        Args: { p_game_id: string; p_telegram_user_id: number }
+        Returns: undefined
       }
     }
     Enums: {

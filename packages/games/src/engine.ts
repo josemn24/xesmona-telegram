@@ -59,9 +59,23 @@ export interface GameEngine<State extends TurnState, Move, MoveError extends str
    * fresh game instead of being refused as stale.
    */
   simultaneous?(move: Move): boolean;
+  /**
+   * The seats the game is waiting on, for turn notices (ADR 0018). Only for games where `turn`
+   * doesn't name them in some phase (Sink the Fleet's setup); see `awaitingSeats`.
+   */
+  awaiting?(state: State): Seat[];
 }
 
 export const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
+
+/** The seats the game is waiting on: the engine's `awaiting`, or the seat to move until it ends. */
+export function awaitingSeats<State extends TurnState>(
+  engine: Pick<GameEngine<State, unknown, string>, 'awaiting' | 'outcome'>,
+  state: State,
+): Seat[] {
+  if (engine.awaiting) return engine.awaiting(state);
+  return engine.outcome(state) ? [] : [state.turn];
+}
 
 /** Vs bot the human (seat 0) always starts; two players take turns starting each round. */
 export function startingSeat(mode: Mode, round: number): Seat {

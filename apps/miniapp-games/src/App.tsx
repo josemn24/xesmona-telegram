@@ -22,6 +22,10 @@ export function App() {
         Start a game from a chat: send <strong>/four</strong> in a group, or type the bot&apos;s
         name in any chat. Then tap <strong>Open game</strong>.
       </p>
+      <p className="text-tg-hint">
+        Games started with their command in a group get turn reminders: the bot tells each player
+        when it&apos;s their turn.
+      </p>
     </main>
   );
 }

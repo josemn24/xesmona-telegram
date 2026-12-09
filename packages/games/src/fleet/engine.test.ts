@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyMove,
   around,
+  awaiting,
   cellName,
   fits,
   initialState,
@@ -140,5 +141,27 @@ describe('firing', () => {
     expect(refused(state, 1, { shot: 63 })).toBe('finished');
     expect(stats(state, 1)).toEqual({ hits: 12, shots: 12, afloat: 4 });
     expect(stats(state, 0)).toEqual({ hits: 0, shots: 1, afloat: 0 });
+  });
+});
+
+describe('awaiting', () => {
+  it('waits on both seats until either places its fleet', () => {
+    expect(awaiting(initialState(0))).toEqual([0, 1]);
+  });
+
+  it('waits on the seat still to place, whichever placed first', () => {
+    expect(awaiting(play(initialState(0), [0, { fleet: FLEET_A }]))).toEqual([1]);
+    expect(awaiting(play(initialState(0), [1, { fleet: FLEET_B }]))).toEqual([0]);
+  });
+
+  it('waits on the seat to shoot once both are ready', () => {
+    expect(awaiting(ready())).toEqual([0]);
+    expect(awaiting(play(ready(), [0, { shot: 63 }]))).toEqual([1]);
+  });
+
+  it('waits on nobody once a fleet is sunk', () => {
+    let state = play(ready(), [0, { shot: 63 }]);
+    state = play(state, ...FLEET_A.flatMap(shipCells).map((shot): [Seat, Move] => [1, { shot }]));
+    expect(awaiting(state)).toEqual([]);
   });
 });

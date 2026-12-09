@@ -22,6 +22,7 @@ import type { Bot } from 'grammy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BOT_PLAYER_NAME, type Game, type NewPlayer } from '../games/model';
 import { attachMessage, createGame, upsertUser } from '../games/store';
+import { loadPresence } from '../notices/store';
 import { gamesApi } from '.';
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
@@ -556,6 +557,46 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     it('needs initData', async () => {
       expect((await lookup(randomUUID())).status).toBe(401);
+    });
+  });
+
+  describe('presence', () => {
+    const presence = (id: string, user: typeof ADA, method: 'POST' | 'DELETE' = 'POST') =>
+      app.request(`/presence/${id}`, { method, headers: auth(user) });
+    const seen = (gameId: string) => loadPresence(db, gameId);
+
+    it("records a player's heartbeat and clears it when they leave", async () => {
+      const game = await pvp();
+      expect((await presence(game.id, BEN)).status).toBe(204);
+      expect((await seen(game.id)).get(BEN.id)?.getTime()).toBeGreaterThan(Date.now() - 5_000);
+      expect((await presence(game.id, BEN, 'DELETE')).status).toBe(204);
+      expect((await seen(game.id)).has(BEN.id)).toBe(false);
+    });
+
+    it('refuses outsiders, unknown games and games without a Mini App', async () => {
+      const game = await pvp();
+      expect((await presence(game.id, CY)).status).toBe(403);
+      expect((await presence(randomUUID(), ADA)).status).toBe(404);
+      expect((await presence('not-a-uuid', ADA)).status).toBe(404);
+      const chatGame = await createGame(db, {
+        botId: 'games',
+        gameType: ticTacToe.type,
+        createdBy: ADA.id,
+        status: 'waiting',
+        state: ticTacToe.initialState(0),
+        players: [{ seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' }],
+      });
+      if (!chatGame) throw new Error('no game');
+      created.push(chatGame.id);
+      expect((await presence(chatGame.id, ADA)).status).toBe(404);
+      expect((await seen(game.id)).size).toBe(0);
+    });
+
+    it('counts an accepted move as a heartbeat', async () => {
+      const game = await pvp();
+      expect((await move(game.id, ADA, { version: 0, move: { column: 3 } })).status).toBe(200);
+      expect((await seen(game.id)).has(ADA.id)).toBe(true);
+      expect((await seen(game.id)).has(BEN.id)).toBe(false);
     });
   });
 });

@@ -4,9 +4,10 @@ import { gamesApi } from './api';
 import { CHAT_GAMES, gameViews } from './catalog';
 import { chatView, inlineResults, registerInvitations } from './games/invitations';
 import { startWorker } from './games/render';
+import { processNotices } from './notices/worker';
 import { displayName } from './games/model';
 import { upsertUser } from './games/store';
-import { startLine } from './games/texts';
+import { REMINDERS_LINE, startLine } from './games/texts';
 
 export const gamesBot = defineBot({
   id: 'games',
@@ -21,7 +22,8 @@ export const gamesBot = defineBot({
         available.map((game) => `${startLine(game)}\n`).join('') +
         'Or type @' +
         ctx.me.username +
-        ' in any chat to send a game there.';
+        ' in any chat to send a game there.' +
+        (available.some((game) => game.play.miniApp) ? `\n\n${REMINDERS_LINE}` : '');
       // `web_app` buttons are not allowed in groups: we use a `url` button
       // with the Mini App direct link (https://t.me/<bot>/<app>?startapp=...).
       if (!config.MINIAPP_URL) return void (await ctx.reply(text));
@@ -37,7 +39,9 @@ export const gamesBot = defineBot({
       await upsertUser(db, ctx.from);
       const name = displayName(ctx.from);
       await ctx.answerInlineQuery(
-        CHAT_GAMES.flatMap((game) => inlineResults(game, config.MINIAPP_URL, name, ctx.from.id)),
+        CHAT_GAMES.flatMap((game) =>
+          inlineResults(game, config.MINIAPP_URL, name, ctx.from.id, ctx.inlineQuery.chat_type),
+        ),
         // Buttons carry the sender's id, so results can't be shared between users.
         { cache_time: 0, is_personal: true },
       );
@@ -48,5 +52,13 @@ export const gamesBot = defineBot({
     }
   },
   api: gamesApi,
-  start: (bot, config, { db }) => startWorker(bot.api, db, gameViews(config)),
+  start: (bot, config, { db }) => {
+    const miniAppUrl = config.MINIAPP_URL;
+    // Turn notices in groups (ADR 0018) for the Mini App games; they need its link.
+    const games = new Map(
+      CHAT_GAMES.filter((game) => game.play.miniApp).map((game) => [game.engine.type, game]),
+    );
+    const jobs = miniAppUrl ? [() => processNotices(bot.api, db, { games, miniAppUrl })] : [];
+    return startWorker(bot.api, db, gameViews(config), { jobs });
+  },
 });

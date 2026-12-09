@@ -214,6 +214,30 @@ describe('inline results', () => {
     expect(results).toHaveLength(14);
   });
 
+  it('carry a tip to use the command when asked from a group, for Mini App games only', () => {
+    const tip = 'Tip: send /four in this group to get turn reminders.';
+    for (const chatType of ['group', 'supergroup']) {
+      const [challenge, vsBot] = inlineResults(fourInARowGame, MINIAPP_URL, 'Ada', 42, chatType);
+      expect(challenge).toMatchObject({
+        description: tip,
+        input_message_content: {
+          message_text: `${invitationText(fourInARowGame, 'Ada')}\n\n${tip}`,
+        },
+      });
+      // Notices are for two players: the vs-bot result stays as it was.
+      expect(vsBot).toMatchObject({ description: 'Easy, Normal or Hard' });
+    }
+    for (const chatType of ['private', 'sender', undefined]) {
+      expect(inlineResults(fourInARowGame, MINIAPP_URL, 'Ada', 42, chatType)).toEqual(
+        inlineResults(fourInARowGame, MINIAPP_URL, 'Ada', 42),
+      );
+    }
+    // In-chat games get no notices, so no tip either.
+    expect(inlineResults(ticTacToeGame, MINIAPP_URL, 'Ada', 42, 'group')).toEqual(
+      inlineResults(ticTacToeGame, MINIAPP_URL, 'Ada', 42),
+    );
+  });
+
   it('leave out a Mini App game when there is no Mini App', () => {
     expect(chatView(fourInARowGame, undefined)).toBeUndefined();
     expect(inlineResults(fourInARowGame, undefined, 'Ada', 42)).toEqual([]);

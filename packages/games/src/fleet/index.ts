@@ -5,6 +5,7 @@ import {
   FLEET,
   SIZE,
   applyMove,
+  awaiting,
   initialState,
   legalMoves,
   outcome,
@@ -58,4 +59,5 @@ export const fleet = {
   chooseMove,
   viewFor,
   simultaneous: (move) => 'fleet' in move,
+  awaiting,
 } satisfies GameEngine<State, Move, MoveError>;

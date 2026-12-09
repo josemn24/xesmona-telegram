@@ -3,7 +3,12 @@
 How to build the notices decided in [ADR 0018](../adr/0018-turn-notifications.md): a mention in
 the group when it's a player's turn in a Mini App game and they aren't watching.
 
-Status: designed (2026-12-07), ADR accepted, not started.
+Status: A–D and F built on `feature/turn-notifications` (2026-12-07); `pnpm check` and the DB
+tests pass. E checked in Telegram with the test bot (2026-12-09). Still to do: `supabase db push`,
+then merge. Built slightly
+apart from this plan: the notice texts live in `apps/bot-games/src/notices/texts.ts`, the job's
+DB tests share `notices/notices.db.test.ts` with the scheduling ones (so their claims don't lease
+each other's rows), and the 60 s delay is a constant inside the trigger function.
 
 ## Principles
 
