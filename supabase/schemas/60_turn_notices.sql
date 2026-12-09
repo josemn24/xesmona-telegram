@@ -25,6 +25,8 @@ create table public.game_notices (
   changed_at timestamptz not null,
   -- The change started the game (the second player joined): the notice says who joined.
   is_start boolean not null default false,
+  -- The game is in a competitive lobby (ADR 0019): the notice asks the creator to get ready.
+  is_lobby boolean not null default false,
   -- When the worker should look at the row; also its lease while claimed. Null: nothing pending.
   not_before timestamptz,
   -- Failed sends for this change; the worker gives up after a few.
@@ -52,6 +54,9 @@ alter table public.game_notices enable row level security;
 -- player it mentions moves. When the game is over, right away, to delete the live notice and
 -- drop the row. Inline games are inserted with their state and have no chat_id, so they never
 -- get here.
+-- A competitive game (ADR 0019) gets no turn notices: only a lobby notice, due right away while
+-- it's in its lobby. Once its clock has started, an existing row is only made due now, so the
+-- worker deletes the live notice and drops it; no new row is ever scheduled.
 create function public.schedule_notice_on_change()
 returns trigger
 language plpgsql
@@ -60,7 +65,24 @@ as $$
 declare
   v_delay_seconds constant integer := 60;
 begin
-  if new.status = 'playing' then
+  if new.time_control is not null then
+    if new.lobby_deadline is not null then
+      insert into public.game_notices (game_id, version, changed_at, is_start, is_lobby, not_before)
+      values (new.id, new.version, now(), old.status = 'waiting', true, now())
+      on conflict (game_id) do update
+      set version = excluded.version,
+        changed_at = excluded.changed_at,
+        is_start = excluded.is_start,
+        is_lobby = true,
+        attempts = 0,
+        not_before = now();
+    else
+      update public.game_notices
+      set version = new.version, changed_at = now(), is_start = false, is_lobby = false,
+        attempts = 0, not_before = now()
+      where game_id = new.id;
+    end if;
+  elsif new.status = 'playing' then
     insert into public.game_notices (game_id, version, changed_at, is_start, not_before)
     values (
       new.id, new.version, now(), old.status = 'waiting',

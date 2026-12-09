@@ -77,23 +77,39 @@ begin
 end;
 $$;
 
--- Second player joins a waiting invitation.
+-- Second player joins a waiting invitation. A casual game starts at once. A competitive one
+-- (ADR 0019) goes to its lobby, with both clocks at the base and 2 minutes for both players to be
+-- ready: `p_status` is 'lobby' when they must tap "Ready", or 'playing' for a game whose first
+-- phase waits on both seats (Sink the Fleet's setup), which is then its lobby. The caller picks it
+-- from the engine (`lobbyKind`); casual games ignore it.
 create function public.join_game(
   p_game_id uuid,
   p_expected_version integer,
   p_telegram_user_id bigint,
   p_display_name text,
-  p_state jsonb
+  p_state jsonb,
+  p_status text default 'playing'
 )
 returns public.games
 language plpgsql
 set search_path = ''
 as $$
 declare
+  v_lobby constant interval := interval '2 minutes';
   v_game public.games;
 begin
+  if p_status is null or p_status not in ('lobby', 'playing') then
+    raise exception 'join_game: bad status %', p_status using errcode = 'XC004';
+  end if;
+
   update public.games
-  set mode = 'pvp', status = 'playing', state = p_state,
+  set mode = 'pvp',
+    status = case when time_control is null then 'playing' else p_status end,
+    state = p_state,
+    clock_ms_0 = (time_control ->> 'base_ms')::integer,
+    clock_ms_1 = (time_control ->> 'base_ms')::integer,
+    lobby_ready = case when time_control is not null then '{}'::smallint[] end,
+    lobby_deadline = case when time_control is not null then now() + v_lobby end,
     version = version + 1, updated_at = now()
   where id = p_game_id and version = p_expected_version and status = 'waiting'
   returning * into v_game;
@@ -109,7 +125,8 @@ begin
 end;
 $$;
 
--- The creator of a waiting invitation plays vs the bot instead.
+-- The creator of a waiting invitation plays vs the bot instead. Always casual: a competitive
+-- invitation loses its time control (ADR 0019, section 1).
 create function public.start_vs_bot(
   p_game_id uuid,
   p_expected_version integer,
@@ -126,7 +143,7 @@ declare
 begin
   update public.games
   set mode = 'vs_bot', bot_level = p_bot_level, status = 'playing', state = p_state,
-    version = version + 1, updated_at = now()
+    time_control = null, version = version + 1, updated_at = now()
   where id = p_game_id and version = p_expected_version and status = 'waiting'
   returning * into v_game;
 
@@ -144,6 +161,9 @@ $$;
 -- Saves accepted moves (one, plus the bot's replies vs bot) or a rematch (no moves).
 -- p_moves: [{ "seat": 0, "move": { "cell": 4 } }, …]; each move gets the next version.
 -- Optional arguments have `default null` so they can be left out (generated types need it).
+-- A competitive game (ADR 0019) also needs `p_mover`, the seat that moved, and
+-- `p_running_seat`, the seat awaited after the move (`runningSeatAfter`); its save also runs the
+-- clock (save_competitive_game, 70_competitive.sql). Casual games ignore both.
 create function public.save_game(
   p_game_id uuid,
   p_expected_version integer,
@@ -152,7 +172,9 @@ create function public.save_game(
   p_round integer,
   p_moves jsonb default '[]'::jsonb,
   p_result text default null,
-  p_winner_seat smallint default null
+  p_winner_seat smallint default null,
+  p_mover smallint default null,
+  p_running_seat smallint default null
 )
 returns public.games
 language plpgsql
@@ -161,7 +183,21 @@ as $$
 declare
   v_game public.games;
   v_count integer := jsonb_array_length(p_moves);
+  v_competitive boolean;
 begin
+  -- Read without a lock: a game's time control never changes once it has started, and a save of
+  -- a game that changed meanwhile fails on its version anyway.
+  select time_control is not null into v_competitive
+  from public.games
+  where id = p_game_id;
+
+  if v_competitive then
+    return public.save_competitive_game(
+      p_game_id, p_expected_version, p_state, p_status, p_round, p_moves, p_result,
+      p_winner_seat, p_mover, p_running_seat
+    );
+  end if;
+
   update public.games
   set state = p_state, status = p_status, result = p_result, winner_seat = p_winner_seat,
     round = p_round, version = version + greatest(v_count, 1), updated_at = now()

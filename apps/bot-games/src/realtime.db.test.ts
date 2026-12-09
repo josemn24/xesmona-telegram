@@ -163,6 +163,8 @@ describe.skipIf(!url || !key)('game realtime (local database)', () => {
             winner_seat: null,
             round: 0,
             mode: 'vs_bot',
+            // A casual game has no clock (ADR 0019); the key is always there.
+            clock: null,
           }),
         );
         const first = received.player?.[0] as { version: number; state: unknown };

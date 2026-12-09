@@ -1,0 +1,685 @@
+// Runs against the local Supabase (`pnpm db:start`, and the `db` job in CI); skipped when it
+// isn't configured.
+// The competitive mode's database (ADR 0019, supabase/schemas/70_competitive.sql): the time
+// control, both kinds of lobby, the clock in `save_game`, flags, `clock_tick` and the outage
+// compensation. Time moves by rewriting the stored timestamps with the service role, relative to
+// their own values (the database's clock, not this machine's): no function takes a time from its
+// caller. Run it without `pnpm dev` against the same database: its workers act on these games.
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Database, Json } from '@xesmona/contracts';
+import { other, type Seat } from '@xesmona/games';
+import { fleet, randomFleet, type State as FleetState } from '@xesmona/games/fleet';
+import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { attachMessage, createGame, upsertUser } from './store';
+
+const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+const {
+  SUPABASE_URL: url,
+  SUPABASE_SECRET_KEY: key,
+  SUPABASE_PUBLISHABLE_KEY: publishableKey,
+} = process.env;
+
+type GameRow = Database['public']['Tables']['games']['Row'];
+
+// Ids far from real Telegram ids, removed after the run.
+const ADA = { id: 9_000_000_071, first_name: 'Ada' };
+const BRUNO = { id: 9_000_000_072, first_name: 'Bruno' };
+const GROUP_ID = -9_000_000_071;
+const PRIVATE_ID = 9_000_000_071;
+
+/** 5+3, as stored in `games.time_control`. */
+const TIME_CONTROL = { base_ms: 300_000, increment_ms: 3_000 };
+const BASE = TIME_CONTROL.base_ms;
+const INCREMENT = TIME_CONTROL.increment_ms;
+const COUNTDOWN_MS = 3_000;
+const LOBBY_MS = 120_000;
+/** Time that passes between two calls of a test: the clocks are checked within it. */
+const SLACK_MS = 2_000;
+
+const at = (time: string | null | undefined) => (time ? Date.parse(time) : Number.NaN);
+const iso = (epochMs: number) => new Date(epochMs).toISOString();
+
+describe.skipIf(!url || !key)('competitive mode (local database)', () => {
+  // Created in a hook: `skipIf` still runs this callback, and createClient throws without a URL.
+  let db: SupabaseClient<Database>;
+  beforeAll(async () => {
+    db = createClient<Database>(url ?? '', key ?? '', { auth: { persistSession: false } });
+    await upsertUser(db, ADA);
+    await upsertUser(db, BRUNO);
+  });
+  const created: string[] = [];
+  let messageId = 1;
+
+  afterAll(async () => {
+    await db.from('games').delete().in('id', created);
+    await db.from('telegram_users').delete().in('id', [ADA.id, BRUNO.id]);
+  });
+
+  // A tick now, so no test compensates an outage by accident (a test that wants one makes it).
+  // It also ends what earlier tests left on the clock.
+  beforeEach(async () => {
+    const { error } = await db.rpc('clock_tick');
+    if (error) throw error;
+  });
+
+  async function row(id: string): Promise<GameRow> {
+    const { data, error } = await db.from('games').select('*').eq('id', id).single();
+    if (error) throw error;
+    return data;
+  }
+
+  /** A function's row result, or null when it returned none (stale, nothing to do). */
+  function result(data: GameRow | null): GameRow | null {
+    return data?.id ? data : null;
+  }
+
+  /** Moves the game's timestamps by `deltaMs` (negative: into the past) from their stored value. */
+  async function shift(
+    id: string,
+    deltas: Partial<Record<'clock_since' | 'lobby_deadline' | 'updated_at', number>>,
+  ) {
+    const current = await row(id);
+    const update: Partial<GameRow> = {};
+    for (const [field, delta] of Object.entries(deltas) as [keyof typeof deltas, number][]) {
+      update[field] = iso(at(current[field]) + delta);
+    }
+    const { error } = await db.from('games').update(update).eq('id', id);
+    if (error) throw error;
+  }
+
+  /** Moves the last tick into the past, as if the server had been away for `ms`. */
+  async function outage(ms: number) {
+    const { data, error } = await db.from('clock_heartbeat').select('last_tick_at').single();
+    if (error) throw error;
+    const moved = await db
+      .from('clock_heartbeat')
+      .update({ last_tick_at: iso(at(data.last_tick_at) - ms) })
+      .eq('id', true);
+    if (moved.error) throw moved.error;
+  }
+
+  /** An invitation posted with a command in `chatId`. */
+  async function invitation({
+    chatId = GROUP_ID,
+    type = 'four-in-a-row',
+  }: { chatId?: number; type?: string } = {}): Promise<GameRow> {
+    const state = type === 'fleet' ? fleet.initialState(0) : fourInARow.initialState(0);
+    const game = await createGame(db, {
+      botId: 'games',
+      gameType: type,
+      createdBy: ADA.id,
+      status: 'waiting',
+      state,
+      players: [{ seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' }],
+    });
+    if (!game) throw new Error('no game');
+    created.push(game.id);
+    await attachMessage(db, game.id, chatId, messageId++);
+    return row(game.id);
+  }
+
+  async function setTimeControl(game: GameRow, user = ADA.id, timeControl: Json = TIME_CONTROL) {
+    const { data, error } = await db.rpc('set_time_control', {
+      p_game_id: game.id,
+      p_expected_version: game.version,
+      p_user_id: user,
+      p_time_control: timeControl,
+    });
+    if (error) throw error;
+    return result(data);
+  }
+
+  async function competitive(options: { chatId?: number; type?: string } = {}) {
+    const game = await setTimeControl(await invitation(options));
+    if (!game) throw new Error('not competitive');
+    return game;
+  }
+
+  async function join(game: GameRow, status: 'lobby' | 'playing' = 'lobby') {
+    const { data, error } = await db.rpc('join_game', {
+      p_game_id: game.id,
+      p_expected_version: game.version,
+      p_telegram_user_id: BRUNO.id,
+      p_display_name: 'Bruno',
+      p_state: game.state,
+      p_status: status,
+    });
+    if (error) throw error;
+    const joined = result(data);
+    if (!joined) throw new Error('stale join');
+    return joined;
+  }
+
+  function ready(game: GameRow, seat: Seat, running: Seat | null = 0) {
+    return db.rpc('ready_game', {
+      p_game_id: game.id,
+      p_seat: seat,
+      ...(running !== null && { p_running_seat: running }),
+    });
+  }
+
+  /** A Four in a row game whose clocks started (seat 0's runs) when its countdown ended now. */
+  async function started(): Promise<GameRow> {
+    const lobby = await join(await competitive());
+    await ready(lobby, 0);
+    const { error } = await ready(lobby, 1);
+    if (error) throw error;
+    await shift(lobby.id, { clock_since: -COUNTDOWN_MS });
+    return row(lobby.id);
+  }
+
+  /** The seat to move drops a disc in `column`; the clock then runs for `running`. */
+  function play(
+    game: GameRow,
+    column = 3,
+    {
+      running,
+      mover,
+      finish = false,
+    }: { running?: Seat | null; mover?: Seat | null; finish?: boolean } = {},
+  ) {
+    const state = game.state as unknown as State;
+    const seat = state.turn;
+    const next = fourInARow.applyMove(state, seat, column);
+    if (!next.ok) throw new Error(next.reason);
+    const runningSeat = running === undefined ? other(seat) : running;
+    const moverSeat = mover === undefined ? seat : mover;
+    return db.rpc('save_game', {
+      p_game_id: game.id,
+      p_expected_version: game.version,
+      p_state: next.state as unknown as Json,
+      p_status: finish ? 'finished' : 'playing',
+      p_round: 0,
+      p_moves: [{ seat, move: fourInARow.encodeMove(column) }],
+      ...(finish && { p_result: 'win', p_winner_seat: seat }),
+      ...(moverSeat !== null && { p_mover: moverSeat }),
+      ...(runningSeat !== null && !finish && { p_running_seat: runningSeat }),
+    });
+  }
+
+  /** `seat` places a fleet in Sink the Fleet's setup; the clock would then run for `running`. */
+  function placeFleet(game: GameRow, seat: Seat, running: Seat) {
+    const state = game.state as unknown as FleetState;
+    const move = { fleet: randomFleet(Math.random) };
+    const next = fleet.applyMove(state, seat, move);
+    if (!next.ok) throw new Error(next.reason);
+    return db.rpc('save_game', {
+      p_game_id: game.id,
+      p_expected_version: game.version,
+      p_state: next.state as unknown as Json,
+      p_status: 'playing',
+      p_round: 0,
+      p_moves: [{ seat, move: fleet.encodeMove(move) }],
+      p_mover: seat,
+      p_running_seat: running,
+    });
+  }
+
+  async function movesOf(id: string) {
+    const { data, error } = await db.from('game_moves').select('version').eq('game_id', id);
+    if (error) throw error;
+    return data;
+  }
+
+  async function render(id: string) {
+    const { data } = await db.from('message_renders').select('*').eq('game_id', id).maybeSingle();
+    return data;
+  }
+
+  async function notice(id: string) {
+    const { data } = await db.from('game_notices').select('*').eq('game_id', id).maybeSingle();
+    return data;
+  }
+
+  describe('casual games', () => {
+    it('join without a time control ignores the lobby status', async () => {
+      const game = await join(await invitation(), 'lobby');
+      expect(game).toMatchObject({
+        status: 'playing',
+        time_control: null,
+        clock_ms_0: null,
+        clock_ms_1: null,
+        lobby_ready: null,
+        lobby_deadline: null,
+      });
+    });
+
+    it('saves as before, whatever the heartbeat says', async () => {
+      const game = await join(await invitation());
+      await outage(60_000);
+      const { data, error } = await play(game, 3, { mover: null, running: null });
+      expect(error).toBeNull();
+      expect(result(data)).toMatchObject({ version: game.version + 1, end_reason: null });
+    });
+  });
+
+  describe('time control', () => {
+    it('lets the creator make a waiting group invitation competitive and casual again', async () => {
+      const game = await invitation();
+      const set = await setTimeControl(game);
+      expect(set).toMatchObject({ version: game.version + 1, time_control: TIME_CONTROL });
+      const cleared = set && (await setTimeControl(set, ADA.id, null));
+      expect(cleared).toMatchObject({ version: game.version + 2, time_control: null });
+    });
+
+    it('refuses anyone but the creator, a stale version, a private chat and a started game', async () => {
+      const game = await invitation();
+      expect(await setTimeControl(game, BRUNO.id)).toBeNull();
+      expect(await setTimeControl({ ...game, version: game.version + 1 })).toBeNull();
+      expect(await setTimeControl(await invitation({ chatId: PRIVATE_ID }))).toBeNull();
+      expect(await setTimeControl(await join(await invitation()))).toBeNull();
+    });
+
+    it('keeps a competitive game out of inline messages and malformed time controls', async () => {
+      const inlineGame = await createGame(db, {
+        botId: 'games',
+        gameType: fourInARow.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'pvp',
+        state: fourInARow.initialState(0),
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'human', telegramUserId: BRUNO.id, displayName: 'Bruno' },
+        ],
+        inlineMessageId: `competitive-test-${Date.now()}`,
+      });
+      if (!inlineGame) throw new Error('no game');
+      created.push(inlineGame.id);
+      const inline = await db
+        .from('games')
+        .update({ time_control: TIME_CONTROL })
+        .eq('id', inlineGame.id);
+      expect(inline.error?.message).toContain('games_time_control_not_inline');
+
+      const game = await invitation();
+      const malformed = await db
+        .from('games')
+        .update({ time_control: { base_ms: 'five', increment_ms: 3000 } })
+        .eq('id', game.id);
+      expect(malformed.error?.message).toContain('games_time_control_shape');
+    });
+
+    it('plays vs the bot without a clock', async () => {
+      const game = await competitive();
+      const { data, error } = await db.rpc('start_vs_bot', {
+        p_game_id: game.id,
+        p_expected_version: game.version,
+        p_bot_level: 'easy',
+        p_bot_name: 'Bot',
+        p_state: game.state,
+      });
+      expect(error).toBeNull();
+      expect(result(data)).toMatchObject({ mode: 'vs_bot', status: 'playing', time_control: null });
+    });
+  });
+
+  describe('ready lobby', () => {
+    it('opens on join: both clocks at the base, nobody ready, 2 minutes', async () => {
+      const game = await join(await competitive());
+      expect(game).toMatchObject({
+        status: 'lobby',
+        clock_ms_0: BASE,
+        clock_ms_1: BASE,
+        clock_seat: null,
+        lobby_ready: [],
+      });
+      expect(at(game.lobby_deadline) - at(game.updated_at)).toBe(LOBBY_MS);
+    });
+
+    it('starts when both are ready, the first clock 3 s ahead', async () => {
+      const lobby = await join(await competitive());
+      const first = await ready(lobby, 1);
+      expect(first.data).toMatchObject({
+        status: 'lobby',
+        lobby_ready: [1],
+        version: lobby.version + 1,
+      });
+      const again = await ready(lobby, 1);
+      expect(again.data).toMatchObject({ lobby_ready: [1], version: lobby.version + 1 });
+
+      const both = await ready(lobby, 0, 0);
+      expect(both.data).toMatchObject({
+        status: 'playing',
+        lobby_ready: [0, 1],
+        lobby_deadline: null,
+        clock_seat: 0,
+        version: lobby.version + 2,
+      });
+      expect(at(both.data?.clock_since) - at(both.data?.updated_at)).toBe(COUNTDOWN_MS);
+    });
+
+    it('refuses Ready outside a ready lobby and after its deadline', async () => {
+      const casual = await join(await invitation());
+      expect((await ready(casual, 0)).error?.code).toBe('XC002');
+
+      const lobby = await join(await competitive());
+      await shift(lobby.id, { lobby_deadline: -LOBBY_MS - 1_000 });
+      expect((await ready(lobby, 0)).error?.code).toBe('XC002');
+    });
+
+    it('needs the running seat to start', async () => {
+      const lobby = await join(await competitive());
+      await ready(lobby, 0);
+      expect((await ready(lobby, 1, null)).error?.code).toBe('XC004');
+    });
+
+    it('is cancelled by the tick past its deadline, keeping who was ready', async () => {
+      const lobby = await join(await competitive());
+      await ready(lobby, 1);
+      await shift(lobby.id, { lobby_deadline: -LOBBY_MS - 1_000 });
+      const { data, error } = await db.rpc('clock_tick');
+      expect(error).toBeNull();
+      expect(data).toMatchObject({ cancelled: expect.any(Number) });
+      expect(await row(lobby.id)).toMatchObject({
+        status: 'expired',
+        end_reason: 'cancelled',
+        result: null,
+        lobby_ready: [1],
+        lobby_deadline: null,
+        version: lobby.version + 2,
+      });
+    });
+  });
+
+  describe('clock', () => {
+    it('refuses a move during the start countdown', async () => {
+      const lobby = await join(await competitive());
+      await ready(lobby, 0);
+      await ready(lobby, 1);
+      const game = await row(lobby.id);
+      expect((await play(game)).error?.code).toBe('XC001');
+    });
+
+    it('charges the mover the time it took, adds the increment and starts the other clock', async () => {
+      const game = await started();
+      await shift(game.id, { clock_since: -10_000 });
+      const { data, error } = await play(await row(game.id));
+      expect(error).toBeNull();
+      const saved = result(data);
+      expect(saved).toMatchObject({ clock_seat: 1, clock_ms_1: BASE, end_reason: null });
+      expect(saved?.clock_ms_0).toBeLessThanOrEqual(BASE - 10_000 + INCREMENT);
+      expect(saved?.clock_ms_0).toBeGreaterThan(BASE - 10_000 + INCREMENT - SLACK_MS);
+      expect(at(saved?.clock_since)).toBe(at(saved?.updated_at));
+    });
+
+    it('keeps the mover running on an extra turn', async () => {
+      const game = await started();
+      const { data } = await play(game, 3, { running: 0 });
+      expect(result(data)).toMatchObject({ clock_seat: 0 });
+      expect(result(data)?.clock_ms_0).toBeGreaterThan(BASE);
+    });
+
+    it('flags a move that arrives after the time ran out, without saving it', async () => {
+      const game = await started();
+      await shift(game.id, { clock_since: -(BASE + 1_000) });
+      const { data, error } = await play(await row(game.id));
+      expect(error).toBeNull();
+      expect(result(data)).toMatchObject({
+        status: 'finished',
+        result: 'win',
+        winner_seat: 1,
+        end_reason: 'flag',
+        clock_ms_0: 0,
+        clock_ms_1: BASE,
+        clock_seat: null,
+        clock_since: null,
+        version: game.version + 1,
+        state: game.state,
+      });
+      expect(await movesOf(game.id)).toEqual([]);
+    });
+
+    it('stops the clock when the game ends', async () => {
+      const game = await started();
+      const { data } = await play(game, 3, { finish: true });
+      expect(result(data)).toMatchObject({
+        status: 'finished',
+        end_reason: 'outcome',
+        clock_seat: null,
+        clock_since: null,
+      });
+    });
+
+    it('refuses a rematch and a save without its mover', async () => {
+      const game = await started();
+      expect((await play(game, 3, { mover: null })).error?.code).toBe('XC004');
+      const rematch = await db.rpc('save_game', {
+        p_game_id: game.id,
+        p_expected_version: game.version,
+        p_state: game.state,
+        p_status: 'playing',
+        p_round: 1,
+        p_moves: [],
+      });
+      expect(rematch.error?.code).toBe('XC003');
+    });
+  });
+
+  describe('setup lobby (Sink the Fleet)', () => {
+    async function setupLobby() {
+      const game = await join(await competitive({ type: 'fleet' }), 'playing');
+      // The join's own render, so the test sees only what the fleets queue.
+      await db.from('message_renders').delete().eq('game_id', game.id);
+      return game;
+    }
+
+    it('starts no clock with the first fleet, and the turn clock 3 s ahead with the second', async () => {
+      const lobby = await setupLobby();
+      expect(lobby).toMatchObject({ status: 'playing', lobby_ready: [], clock_seat: null });
+
+      // The game now waits on seat 0 only, but seat 0 hasn't placed its fleet yet.
+      const first = result((await placeFleet(lobby, 1, 0)).data);
+      expect(first).toMatchObject({
+        lobby_ready: [1],
+        clock_seat: null,
+        lobby_deadline: lobby.lobby_deadline,
+      });
+      expect(await render(lobby.id)).toBeNull();
+
+      if (!first) throw new Error('stale');
+      const second = await placeFleet(first, 0, 0);
+      expect(second.error).toBeNull();
+      const playing = result(second.data);
+      expect(playing).toMatchObject({ lobby_ready: [0, 1], lobby_deadline: null, clock_seat: 0 });
+      expect(at(playing?.clock_since) - at(playing?.updated_at)).toBe(COUNTDOWN_MS);
+      expect(await render(lobby.id)).not.toBeNull();
+    });
+
+    it('refuses a fleet past the deadline and is cancelled by the tick', async () => {
+      const lobby = await setupLobby();
+      const first = result((await placeFleet(lobby, 1, 0)).data);
+      if (!first) throw new Error('stale');
+      await shift(lobby.id, { lobby_deadline: -LOBBY_MS - 1_000 });
+      const late = await placeFleet(first, 0, 0);
+      expect(late.error).toBeNull();
+      expect(result(late.data)).toBeNull();
+
+      await db.rpc('clock_tick');
+      expect(await row(lobby.id)).toMatchObject({
+        status: 'expired',
+        end_reason: 'cancelled',
+        lobby_ready: [1],
+      });
+    });
+  });
+
+  describe('flags', () => {
+    it('flag_game acts only once the clock is at zero', async () => {
+      const game = await started();
+      expect(result((await db.rpc('flag_game', { p_game_id: game.id })).data)).toBeNull();
+      await shift(game.id, { clock_since: -(BASE + 1_000) });
+      const flagged = result((await db.rpc('flag_game', { p_game_id: game.id })).data);
+      expect(flagged).toMatchObject({ status: 'finished', end_reason: 'flag', winner_seat: 1 });
+      expect(result((await db.rpc('flag_game', { p_game_id: game.id })).data)).toBeNull();
+    });
+
+    it('ends the game once when a late move and a flag arrive together', async () => {
+      const game = await started();
+      await shift(game.id, { clock_since: -(BASE + 1_000) });
+      const current = await row(game.id);
+      await Promise.all([play(current), db.rpc('flag_game', { p_game_id: game.id })]);
+      expect(await row(game.id)).toMatchObject({
+        status: 'finished',
+        end_reason: 'flag',
+        version: game.version + 1,
+      });
+      expect(await movesOf(game.id)).toEqual([]);
+    });
+
+    it('clock_tick flags a game nobody looks at', async () => {
+      const game = await started();
+      await shift(game.id, { clock_since: -(BASE + 1_000) });
+      const { data } = await db.rpc('clock_tick');
+      expect((data as { flagged: number } | null)?.flagged).toBeGreaterThanOrEqual(1);
+      expect(await row(game.id)).toMatchObject({ status: 'finished', end_reason: 'flag' });
+    });
+  });
+
+  describe('outages', () => {
+    it('moves running clocks and lobby deadlines forward by the gap and flags nobody', async () => {
+      const game = await started();
+      // 5 s left when the server went away for a minute: without compensation, a loss on time.
+      await shift(game.id, { clock_since: -(BASE - 5_000) - 60_000 });
+      const before = await row(game.id);
+      const lobby = await join(await competitive());
+      await outage(60_000);
+
+      const { data, error } = await db.rpc('clock_tick');
+      expect(error).toBeNull();
+      expect((data as { shifted: number } | null)?.shifted).toBeGreaterThanOrEqual(2);
+      const after = await row(game.id);
+      expect(after).toMatchObject({ status: 'playing', version: before.version + 1 });
+      // The gap minus the 1 s tick period, give or take the time the test took.
+      const moved = at(after.clock_since) - at(before.clock_since);
+      expect(moved).toBeGreaterThan(59_000 - SLACK_MS);
+      expect(moved).toBeLessThanOrEqual(59_000 + SLACK_MS);
+      const lobbyAfter = await row(lobby.id);
+      expect(at(lobbyAfter.lobby_deadline) - at(lobby.lobby_deadline)).toBeGreaterThan(
+        59_000 - SLACK_MS,
+      );
+    });
+
+    it('compensates before a move, which is stale once and then charged only real time', async () => {
+      const game = await started();
+      // The clock ran through the minute the server was away.
+      await shift(game.id, { clock_since: -60_000 });
+      await outage(60_000);
+      const stale = await play(game);
+      expect(stale.error).toBeNull();
+      expect(result(stale.data)).toBeNull();
+
+      const { data } = await play(await row(game.id));
+      const saved = result(data);
+      expect(saved?.clock_ms_0).toBeGreaterThan(BASE + INCREMENT - SLACK_MS);
+    });
+  });
+
+  it('expire_games records why a competitive invitation ended, and nothing for casual ones', async () => {
+    const competitiveGame = await competitive();
+    const casual = await invitation();
+    await shift(competitiveGame.id, { updated_at: -25 * 60 * 60_000 });
+    await shift(casual.id, { updated_at: -25 * 60 * 60_000 });
+    const { error } = await db.rpc('expire_games');
+    expect(error).toBeNull();
+    expect(await row(competitiveGame.id)).toMatchObject({
+      status: 'expired',
+      end_reason: 'expired',
+    });
+    expect(await row(casual.id)).toMatchObject({ status: 'expired', end_reason: null });
+  });
+
+  it('schedules a lobby notice right away, and none once the clock runs', async () => {
+    const lobby = await join(await competitive());
+    // Checked at once: a running `pnpm dev` would claim the row within seconds.
+    const due = await notice(lobby.id);
+    expect(due).toMatchObject({ version: lobby.version, is_lobby: true, is_start: true });
+    expect(at(due?.not_before)).toBeLessThanOrEqual(at(lobby.updated_at));
+
+    await ready(lobby, 0);
+    await ready(lobby, 1);
+    // The end of the lobby makes the row due now, for the worker to delete the live notice.
+    expect(await notice(lobby.id)).toMatchObject({ version: lobby.version + 2, is_lobby: false });
+
+    await db.from('game_notices').delete().eq('game_id', lobby.id);
+    await shift(lobby.id, { clock_since: -COUNTDOWN_MS });
+    const { error } = await play(await row(lobby.id));
+    expect(error).toBeNull();
+    expect(await notice(lobby.id)).toBeNull();
+  });
+
+  it('reads the clock as the Mini App does (game_clock)', async () => {
+    const select = async (id: string) => {
+      const { data, error } = await db
+        .from('games')
+        .select('clock:game_clock')
+        .eq('id', id)
+        .single();
+      if (error) throw error;
+      return (data as unknown as { clock: unknown }).clock;
+    };
+    const casual = await invitation();
+    expect(await select(casual.id)).toBeNull();
+
+    const invited = await competitive();
+    expect(await select(invited.id)).toEqual({
+      timeControl: { baseMs: BASE, incrementMs: INCREMENT },
+      ms: [BASE, BASE],
+      runningSeat: null,
+      since: null,
+      lobby: null,
+      endReason: null,
+    });
+
+    const lobby = await join(invited);
+    expect(await select(lobby.id)).toMatchObject({
+      lobby: { ready: [], deadline: at(lobby.lobby_deadline) },
+    });
+
+    const game = await started();
+    expect(await select(game.id)).toMatchObject({
+      runningSeat: 0,
+      since: at(game.clock_since),
+      lobby: null,
+    });
+  });
+
+  it.skipIf(!publishableKey)('refuses the functions to clients', async () => {
+    const anon = createClient<Database>(url ?? '', publishableKey ?? '', {
+      auth: { persistSession: false },
+    });
+    const game = await started();
+    const calls = await Promise.all([
+      anon.rpc('set_time_control', {
+        p_game_id: game.id,
+        p_expected_version: game.version,
+        p_user_id: ADA.id,
+      }),
+      anon.rpc('ready_game', { p_game_id: game.id, p_seat: 0 }),
+      anon.rpc('flag_game', { p_game_id: game.id }),
+      anon.rpc('clock_tick'),
+      anon.rpc('compensate_clock_gap'),
+      anon.rpc('join_game', {
+        p_game_id: game.id,
+        p_expected_version: game.version,
+        p_telegram_user_id: BRUNO.id,
+        p_display_name: 'Bruno',
+        p_state: game.state,
+      }),
+      anon.rpc('save_game', {
+        p_game_id: game.id,
+        p_expected_version: game.version,
+        p_state: game.state,
+        p_status: 'playing',
+        p_round: 0,
+      }),
+    ]);
+    for (const call of calls) expect(call.error).not.toBeNull();
+    const clock = await anon.from('clock_heartbeat').select('*');
+    expect(clock.data ?? []).toEqual([]);
+  });
+});
