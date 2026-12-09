@@ -1,4 +1,5 @@
 import {
+  closingBehavior,
   hapticFeedback,
   init,
   initData,
@@ -82,6 +83,9 @@ export async function initTelegram() {
     if (swipeBehavior.disableVertical.isAvailable()) swipeBehavior.disableVertical();
   }
 
+  // Competitive games ask before closing while their clock may run (ADR 0019, useGame).
+  if (closingBehavior.mount.isAvailable()) closingBehavior.mount();
+
   miniApp.ready();
 }
 
@@ -98,6 +102,9 @@ function notify(type: 'success' | 'warning' | 'error') {
 
 /** The light haptic of a tap on a board. */
 export const tap = () => impact('light');
+
+/** Each second of the viewer's own clock under 10 s, in a competitive game (ADR 0019). */
+export const clockTick = () => impact('light');
 
 /** A move was refused: by the server, or by the engine with a notice. */
 export const rejected = () => notify('error');

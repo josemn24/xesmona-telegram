@@ -13,7 +13,9 @@ soon as the game waits on one seat). Revised again before building A and B: the 
 starts (an accepted bias), server outages are compensated, epoch milliseconds in the clock
 snapshot, and the `XC` error class. A and B built (2026-12-09). Revised again while building C:
 the server maps the clock from the columns (checked against `game_clock`), and a setup move
-after its lobby's deadline raises `not_in_lobby` instead of being stale.
+after its lobby's deadline raises `not_in_lobby` instead of being stale. C, D and E built
+(2026-12-09); E checked in the browser preview against the local server, then
+checked in Telegram with the test bot (2026-12-09). Still to do: the rest of F (presets, release).
 
 ## Principles
 

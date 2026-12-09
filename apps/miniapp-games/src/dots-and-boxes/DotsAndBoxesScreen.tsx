@@ -14,7 +14,7 @@ const MOVE_ERRORS: Partial<Record<MoveError, string>> = { taken: 'That line is a
 
 export default function DotsAndBoxesScreen({ snapshot: lookup }: { snapshot: GameLookup }) {
   // The lookup's gameType picked this screen, so the state is Dots and boxes'.
-  const { snapshot, outcome, notice, channel, sending, play } = useGame(
+  const { snapshot, outcome, notice, channel, sending, play, clock } = useGame(
     dotsAndBoxes,
     lookup as GameSnapshot<State>,
     MOVE_ERRORS,
@@ -31,6 +31,7 @@ export default function DotsAndBoxesScreen({ snapshot: lookup }: { snapshot: Gam
       sending={sending}
       notice={notice}
       channel={channel}
+      clock={clock}
       seatColor={seatColor}
       seatDetail={(seat: Seat) => (
         <span className="font-semibold tabular-nums" aria-label={`${boxes[seat]} boxes`}>

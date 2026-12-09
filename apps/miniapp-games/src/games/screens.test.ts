@@ -3,7 +3,7 @@ import { fleet } from '@xesmona/games/fleet';
 import { fourInARow } from '@xesmona/games/four-in-a-row';
 import { wallRace, walls } from '@xesmona/games/walls';
 import { describe, expect, it } from 'vitest';
-import { SCREENS, screenLoader } from './screens';
+import { GAME_COMMANDS, SCREENS, screenLoader } from './screens';
 
 describe('screens', () => {
   it("are keyed by the engines' game types", () => {
@@ -14,6 +14,10 @@ describe('screens', () => {
       dotsAndBoxes.type,
       fleet.type,
     ]);
+  });
+
+  it('have a chat command for every game, for the end of a competitive game', () => {
+    expect(Object.keys(GAME_COMMANDS)).toEqual(Object.keys(SCREENS));
   });
 
   it('know no other type, not even an inherited key', () => {
