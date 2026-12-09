@@ -20,6 +20,7 @@ export function gameOf<S>(state: S, fields: Partial<Game<S>> = {}): Game<S> {
     createdBy: 1,
     players: [],
     message: null,
+    clock: null,
     ...fields,
   };
 }

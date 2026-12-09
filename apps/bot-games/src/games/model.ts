@@ -1,6 +1,7 @@
 // The game model shared by every game type, the chat handlers and the Mini App API: what a game
 // is, independent of how it's stored (./store maps it to and from the database).
 import type { BotLevel, JsonObject, Mode, Seat } from '@xesmona/games';
+import type { ClockSnapshot } from '@xesmona/games/api';
 
 export const BOT_PLAYER_NAME = '🤖 Bot';
 
@@ -19,7 +20,8 @@ export type MessageRef =
   | { chatId: number; messageId: number; threadId: number | null }
   | { inlineMessageId: string; chatInstance: string | null };
 
-export type GameStatus = 'waiting' | 'playing' | 'finished' | 'expired';
+/** 'lobby': a competitive game waiting for both players to tap "Ready" (ADR 0019). */
+export type GameStatus = 'waiting' | 'lobby' | 'playing' | 'finished' | 'expired';
 
 export interface Game<State> {
   id: string;
@@ -37,6 +39,11 @@ export interface Game<State> {
   createdBy: number;
   players: Player[];
   message: MessageRef | null;
+  /**
+   * A competitive game's clocks, lobby and end reason (ADR 0019), as the Mini App reads them;
+   * null for a casual game. Measured only by the database.
+   */
+  clock: ClockSnapshot | null;
 }
 
 export type NewPlayer = Omit<Player, 'telegramUserId'> & { telegramUserId?: number };

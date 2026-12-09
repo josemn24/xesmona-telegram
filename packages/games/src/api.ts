@@ -109,10 +109,25 @@ export type ApiErrorCode =
   | 'not_your_turn'
   | 'realtime_unavailable'
   // Competitive mode (ADR 0019): a move during the start countdown, a move that came after the
-  // time ran out, and "Ready" outside a lobby.
+  // time ran out, and "Ready" outside a lobby (or a setup move after its deadline).
   | 'not_started'
   | 'flagged'
   | 'not_in_lobby';
+
+/**
+ * 409 for a move that came after the mover's time ran out (ADR 0019): it wasn't saved, and
+ * `game` is the game ended on time, so the client can show the end at once.
+ */
+export interface FlaggedResponse {
+  code: 'flagged';
+  game: GameSnapshot<unknown>;
+}
+
+/**
+ * Every games API response carries the server's clock as epoch milliseconds, for the Mini App
+ * to measure how far its own clock is off (ADR 0019; `skewSample` in `@xesmona/games/clock`).
+ */
+export const SERVER_TIME_HEADER = 'Server-Time';
 
 /** A game id as Postgres returns it: a lowercase UUID with dashes. */
 const GAME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

@@ -7,7 +7,8 @@
 -- never by message text. Not the `P0` class: PostgREST answers P0 codes other than P0001 with
 -- HTTP 500.
 --   XC001  not_started   a move during the 3 s countdown before the first clock starts
---   XC002  not_in_lobby  "Ready" outside a ready lobby, or after its deadline
+--   XC002  not_in_lobby  "Ready" outside a ready lobby, or after its deadline; a setup move after
+--                        a setup lobby's deadline
 --   XC003  no_rematch    a rematch save of a competitive game: each one is its own agreement
 --   XC004  bad_call      a call the server should never make (missing mover, bad status)
 --
@@ -42,8 +43,9 @@ $$;
 
 -- The game's clock as the Mini App reads it (`ClockSnapshot` in packages/games/src/api.ts);
 -- null for casual games. Times in epoch milliseconds. An invitation shows both clocks at the
--- base. Used by the Realtime broadcast (30_realtime.sql) and, as a PostgREST computed field, by
--- the server's snapshots, so the shape is defined once.
+-- base. Used by the Realtime broadcast (30_realtime.sql). The server builds the same shape from
+-- the columns (`toClock` in apps/bot-games/src/games/store.ts), and clock.db.test.ts checks
+-- that both agree: change them together.
 create function public.game_clock(p_game public.games)
 returns jsonb
 language sql
@@ -226,7 +228,8 @@ $$;
 -- - In a setup lobby (`lobby_deadline` set while `playing`, Sink the Fleet's setup) no clock runs:
 --   the move is saved and its seat is ready. The lobby ends once both seats are ready and the game
 --   waits on one seat (`p_running_seat`); that seat's clock runs from 3 s ahead. Past the
---   deadline the move is refused as stale: `clock_tick()` cancels the game within a second.
+--   deadline the move raises `not_in_lobby`, not stale: a setup move may be simultaneous, and a
+--   stale one is retried (ADR 0014). `clock_tick()` cancels the game within a second.
 -- - In play, the mover is charged the time since `clock_since` and gets the increment. A mover
 --   whose time is up loses on time instead: the move isn't saved, and the finished game is
 --   returned (`end_reason = 'flag'`).
@@ -278,7 +281,7 @@ begin
 
   if v_game.lobby_deadline is not null then
     if now() >= v_game.lobby_deadline then
-      return null;
+      raise exception 'game % is past its lobby deadline', p_game_id using errcode = 'XC002';
     end if;
 
     select array_agg(distinct s order by s) into v_ready

@@ -9,16 +9,18 @@ import type { GameEngine, TurnState } from '@xesmona/games';
 import {
   isGameId,
   type ApiErrorCode,
+  type FlaggedResponse,
   type GameLookup,
   type GameSnapshot,
   type MoveRequest,
 } from '@xesmona/games/api';
+import { runningSeatAfter } from '@xesmona/games/clock';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AuthEnv } from '../api/auth';
 import { clearPresence, touchPresence } from '../notices/store';
 import { humanSeat, type Game } from './model';
-import { findGame, loadGame } from './store';
+import { findGame, flagGame, loadGame, readyGame, RefusedError } from './store';
 import { playTurn, retryStale, type TurnError } from './turns';
 
 const NOT_FOUND = { code: 'not_found' satisfies ApiErrorCode };
@@ -49,23 +51,25 @@ export function toSnapshot<State>(
     winnerSeat: game.winnerSeat,
     players: game.players.map(({ seat, kind, displayName }) => ({ seat, kind, displayName })),
     you,
-    // The competitive mode's clock reaches the API in its phase C (docs/plans/competitive-mode.md).
-    clock: null,
+    clock: game.clock,
   };
 }
 
-/** HTTP status for each refused move (ADR 0009). */
+/** HTTP status for each refused move (ADR 0009, ADR 0019). */
 const TURN_ERROR_STATUS: Record<TurnError, ContentfulStatusCode> = {
   not_playing: 409,
   stale: 409,
   not_your_turn: 409,
   invalid_move: 422,
+  not_started: 409,
+  not_in_lobby: 409,
+  flagged: 409,
 };
 
 /**
- * `GET /:id` and `POST /:id/moves` for one game type, mounted at `/api/<bot>/<type>`. When a game
- * ends, the database queues its chat message for the render worker, which skips types without a
- * view.
+ * `GET /:id`, `POST /:id/moves`, and a competitive game's `POST /:id/ready` and `/flag`
+ * (ADR 0019), for one game type, mounted at `/api/<bot>/<type>`. When a game ends, the database
+ * queues its chat message for the render worker, which skips types without a view.
  */
 export function miniAppGameApi<State extends TurnState, Move, MoveError extends string>(
   db: Db,
@@ -107,6 +111,14 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
       return 'stale' as const;
     });
     if (turn === 'stale') return c.json({ code: 'stale' satisfies ApiErrorCode }, 409);
+    // Too late: the game ended on time instead, and the client shows that end at once.
+    if (!turn.ok && turn.error === 'flagged') {
+      const body: FlaggedResponse = {
+        code: 'flagged',
+        game: toSnapshot(turn.game, c.var.user.id, engine),
+      };
+      return c.json(body, TURN_ERROR_STATUS.flagged);
+    }
     if (!turn.ok) {
       return c.json({ code: turn.error satisfies ApiErrorCode }, TURN_ERROR_STATUS[turn.error]);
     }
@@ -119,6 +131,45 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
     // The chat message only changes with the status (ADR 0008): when the game ends, `save_game`
     // queues its render in the same transaction (supabase/schemas/40_message_renders.sql).
     return c.json(toSnapshot(turn.game, c.var.user.id, engine));
+  });
+
+  // "Ready" in a competitive game's ready lobby (ADR 0019). Once both players are ready, the
+  // clock of the seat to move runs after the 3 s countdown. Only players; the lobby shows no
+  // presence, so none is recorded.
+  app.post('/:id/ready', async (c) => {
+    const game = await load(c.req.param('id'));
+    if (!game) return c.json(NOT_FOUND, 404);
+    const seat = humanSeat(game, c.var.user.id);
+    if (seat === undefined) return c.json({ code: 'not_player' satisfies ApiErrorCode }, 403);
+    const notInLobby = { code: 'not_in_lobby' satisfies ApiErrorCode };
+    // Saves a call; the database decides (the deadline may have passed).
+    if (game.status !== 'lobby') return c.json(notInLobby, 409);
+    try {
+      const ready = await readyGame(db, game, seat, runningSeatAfter(engine, game.state));
+      return c.json(toSnapshot(ready, c.var.user.id, engine));
+    } catch (error) {
+      if (error instanceof RefusedError && error.code === 'not_in_lobby') {
+        return c.json(notInLobby, 409);
+      }
+      throw error;
+    }
+  });
+
+  // A Mini App showing a clock at zero asks the server to end the game on time (ADR 0019): any
+  // viewer may ask, spectators too, and the database acts only if the time is really up. The
+  // answer is the game as it is now, whether or not this call ended it.
+  app.post('/:id/flag', async (c) => {
+    const id = c.req.param('id');
+    const game = await load(id);
+    if (!game) return c.json(NOT_FOUND, 404);
+    // No clock runs (a casual game, a lobby, a game over): nothing to end, nothing to ask.
+    if (game.clock?.runningSeat === undefined || game.clock.runningSeat === null) {
+      return c.json(toSnapshot(game, c.var.user.id, engine));
+    }
+    // Not ended by this call (time left, or a save under way that flags a late move itself):
+    // the game as it is now.
+    const current = (await flagGame(db, game)) ?? (await load(id)) ?? game;
+    return c.json(toSnapshot(current, c.var.user.id, engine));
   });
 
   return app;

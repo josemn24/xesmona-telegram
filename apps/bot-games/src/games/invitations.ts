@@ -12,6 +12,7 @@ import {
   type TurnState,
 } from '@xesmona/games';
 import { gameIdFromHex, gameIdToHex } from '@xesmona/games/api';
+import { lobbyKind } from '@xesmona/games/clock';
 import { InlineKeyboard, type Bot } from 'grammy';
 import type { InlineQueryResult } from 'grammy/types';
 import {
@@ -335,7 +336,9 @@ export function registerInvitations<State extends TurnState>(
     if (ctx.from.id === invitation.createdBy) return alert(ctx, ownGameText(game));
     if (Number(match(ctx, 2)) !== invitation.version) return stale(ctx, invitation);
     await upsertUser(db, ctx.from);
-    const joined = await joinGame(db, invitation, ctx.from, initial('pvp'));
+    // Where a competitive game waits for its players (ADR 0019); a casual one starts at once.
+    const lobby = lobbyKind(engine) === 'ready' ? 'lobby' : 'playing';
+    const joined = await joinGame(db, invitation, ctx.from, initial('pvp'), lobby);
     if (!joined) return toast(ctx, MESSAGES.started);
     await showGame(ctx, joined, show);
   });

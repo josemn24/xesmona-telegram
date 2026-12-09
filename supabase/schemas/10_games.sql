@@ -76,14 +76,18 @@ create table public.games (
     not (message_id is not null and inline_message_id is not null)
   ),
   -- Whole milliseconds, a base of up to a day and an increment of up to an hour. `case` guards
-  -- the casts, so a malformed value fails the check instead of raising a cast error.
+  -- the casts, so a malformed value fails the check instead of raising a cast error. Plain
+  -- comparisons, not `between`: Postgres expands `between` with its own parentheses, which a
+  -- migration then writes back differently, so every `db diff` would recreate the constraint.
   constraint games_time_control_shape check (
     time_control is null or case
       when jsonb_typeof(time_control -> 'base_ms') = 'number'
         and jsonb_typeof(time_control -> 'increment_ms') = 'number'
-      then (time_control ->> 'base_ms')::numeric between 1 and 86400000
+      then (time_control ->> 'base_ms')::numeric >= 1
+        and (time_control ->> 'base_ms')::numeric <= 86400000
         and (time_control ->> 'base_ms')::numeric % 1 = 0
-        and (time_control ->> 'increment_ms')::numeric between 0 and 3600000
+        and (time_control ->> 'increment_ms')::numeric >= 0
+        and (time_control ->> 'increment_ms')::numeric <= 3600000
         and (time_control ->> 'increment_ms')::numeric % 1 = 0
       else false
     end
