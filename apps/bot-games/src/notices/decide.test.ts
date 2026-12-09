@@ -1,4 +1,5 @@
 import type { Seat } from '@xesmona/games';
+import type { ClockSnapshot } from '@xesmona/games/clock';
 import { describe, expect, it } from 'vitest';
 import type { Player } from '../games/model';
 import { NOTICE_COOLDOWN_S, NOTICE_DELAY_S, PRESENCE_FRESH_S } from './config';
@@ -25,12 +26,20 @@ function input(overrides: {
       version: 4,
       changedAt: ago(NOTICE_DELAY_S),
       isStart: false,
+      isLobby: false,
       attempts: 0,
       live: null,
       notifiedAt: [null, null],
       ...overrides.notice,
     },
-    game: { version: 4, status: 'playing', mode: 'pvp', players: PLAYERS, ...overrides.game },
+    game: {
+      version: 4,
+      status: 'playing',
+      mode: 'pvp',
+      players: PLAYERS,
+      clock: null,
+      ...overrides.game,
+    },
     awaiting: overrides.awaiting ?? [1],
     seenAt: new Map(overrides.seenAt ?? []),
     now: NOW,
@@ -99,5 +108,85 @@ describe('decide', () => {
       deleteLive: true,
       next: { kind: 'wait', seconds: NOTICE_DELAY_S - 1 },
     });
+  });
+});
+
+const TIME_CONTROL = { baseMs: 300_000, incrementMs: 3_000 };
+
+/** A competitive game's clock (ADR 0019): in its lobby with `ready`, or in play. */
+const clock = (ready: Seat[] | null): ClockSnapshot => ({
+  timeControl: TIME_CONTROL,
+  ms: [300_000, 300_000],
+  runningSeat: ready ? null : 0,
+  since: ready ? null : NOW.getTime(),
+  lobby: ready ? { ready, deadline: NOW.getTime() + 120_000 } : null,
+  endReason: null,
+});
+
+const LIVE = { messageId: 99, seats: [0 as Seat] };
+
+describe('decide in a competitive game', () => {
+  const lobby = (ready: Seat[], status: 'lobby' | 'playing' = 'lobby') => ({
+    status,
+    clock: clock(ready),
+  });
+
+  it('mentions the creator at once in a ready lobby, with no delay or presence check', () => {
+    const decision = decide(
+      input({
+        notice: { changedAt: NOW, isLobby: true, isStart: true },
+        game: lobby([]),
+        awaiting: [0, 1],
+        seenAt: [[10, NOW]],
+      }),
+    );
+    expect(decision).toEqual({ deleteLive: false, next: { kind: 'send', seats: [0] } });
+  });
+
+  it('ignores the cooldown: a lobby has at most one notice anyway', () => {
+    const decision = decide(
+      input({ notice: { isLobby: true, notifiedAt: [ago(10), null] }, game: lobby([]) }),
+    );
+    expect(decision.next).toEqual({ kind: 'send', seats: [0] });
+  });
+
+  it('sends nothing more while the notice is live', () => {
+    const decision = decide(input({ notice: { isLobby: true, live: LIVE }, game: lobby([]) }));
+    expect(decision).toEqual({ deleteLive: false, next: { kind: 'idle' } });
+  });
+
+  it('deletes the notice once the creator is ready', () => {
+    const decision = decide(input({ notice: { isLobby: true, live: LIVE }, game: lobby([0]) }));
+    expect(decision).toEqual({ deleteLive: true, next: { kind: 'idle' } });
+  });
+
+  it("keeps the notice when only the joiner is ready (the joiner's fleet placed first)", () => {
+    const decision = decide(
+      input({ notice: { isLobby: true, live: LIVE }, game: lobby([1], 'playing') }),
+    );
+    expect(decision).toEqual({ deleteLive: false, next: { kind: 'idle' } });
+  });
+
+  it("mentions a setup lobby's creator who hasn't placed their fleet", () => {
+    const decision = decide(input({ notice: { isLobby: true }, game: lobby([], 'playing') }));
+    expect(decision.next).toEqual({ kind: 'send', seats: [0] });
+  });
+
+  it('deletes the notice and drops the row once the clock runs: no turn notices', () => {
+    const decision = decide(input({ notice: { live: LIVE }, game: { clock: clock(null) } }));
+    expect(decision).toEqual({ deleteLive: true, next: { kind: 'drop' } });
+  });
+
+  it('deletes the notice of a cancelled lobby', () => {
+    const cancelled = { ...clock(null), runningSeat: null, endReason: 'cancelled' as const };
+    const decision = decide(
+      input({ notice: { live: LIVE }, game: { status: 'expired', clock: cancelled } }),
+    );
+    expect(decision).toEqual({ deleteLive: true, next: { kind: 'drop' } });
+  });
+
+  it('skips a change that is no longer the latest', () => {
+    const decision = decide(input({ notice: { version: 3, isLobby: true }, game: lobby([]) }));
+    expect(decision.next).toEqual({ kind: 'skip' });
   });
 });

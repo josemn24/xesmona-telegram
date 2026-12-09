@@ -1,7 +1,10 @@
 // Game persistence shared by every game: rows to and from the domain types in ./model. The engine decides; the SQL functions in
-// supabase/schemas/20_functions.sql make sure only one change per version is saved.
+// supabase/schemas/20_functions.sql make sure only one change per version is saved. A
+// competitive game's clock is run by the database too (70_competitive.sql, ADR 0019): here it's
+// only read, and its refusals are mapped by SQLSTATE.
 import type { Database, Db, Json } from '@xesmona/contracts';
 import type { BotLevel, Mode, Seat } from '@xesmona/games';
+import type { ClockSnapshot, EndReason, TimeControl } from '@xesmona/games/api';
 import type { User } from 'grammy/types';
 import {
   BOT_PLAYER_NAME,
@@ -36,6 +39,37 @@ function toMessage(row: GameRow): MessageRef | null {
   return null;
 }
 
+/** `games.time_control` as stored, `{ base_ms, increment_ms }`: a check constraint keeps it so. */
+function toTimeControl(json: Json): TimeControl {
+  const value = json as { base_ms?: unknown; increment_ms?: unknown } | null;
+  if (typeof value?.base_ms !== 'number' || typeof value.increment_ms !== 'number') {
+    throw new Error(`[games] malformed time_control: ${JSON.stringify(json)}`);
+  }
+  return { baseMs: value.base_ms, incrementMs: value.increment_ms };
+}
+
+/**
+ * A competitive game's clock in the shape of `public.game_clock` (70_competitive.sql), which the
+ * Realtime broadcast carries; clock.db.test.ts checks that both agree, so change them together.
+ * Built here from the columns, so every query and function result has it without a second
+ * request. `Date.parse` drops PostgREST's microseconds, as the SQL's `floor` does.
+ */
+function toClock(row: GameRow): ClockSnapshot | null {
+  if (row.time_control === null) return null;
+  const timeControl = toTimeControl(row.time_control);
+  return {
+    timeControl,
+    ms: [row.clock_ms_0 ?? timeControl.baseMs, row.clock_ms_1 ?? timeControl.baseMs],
+    runningSeat: row.clock_seat as Seat | null,
+    since: row.clock_since === null ? null : Date.parse(row.clock_since),
+    lobby:
+      row.lobby_deadline === null
+        ? null
+        : { ready: (row.lobby_ready ?? []) as Seat[], deadline: Date.parse(row.lobby_deadline) },
+    endReason: row.end_reason as EndReason | null,
+  };
+}
+
 function toGame<State>(row: GameRow, players: Player[]): Game<State> {
   return {
     id: row.id,
@@ -53,11 +87,40 @@ function toGame<State>(row: GameRow, players: Player[]): Game<State> {
     createdBy: row.created_by,
     players: [...players].sort((a, b) => a.seat - b.seat),
     message: toMessage(row),
+    clock: toClock(row),
   };
 }
 
 function fail(action: string, error: { message: string }): never {
   throw new Error(`[games] ${action} failed: ${error.message}`);
+}
+
+/** Why the database refused a change to a competitive game, one the player can be told about. */
+export type Refusal = 'not_started' | 'not_in_lobby' | 'no_rematch';
+
+/**
+ * The SQLSTATEs of class `XC` that are refusals (70_competitive.sql). `XC004` isn't one: it's a
+ * call the server should never make, so it fails like any other error.
+ */
+const REFUSALS: ReadonlyMap<string, Refusal> = new Map([
+  ['XC001', 'not_started'],
+  ['XC002', 'not_in_lobby'],
+  ['XC003', 'no_rematch'],
+]);
+
+/** The database refused a change to a competitive game (ADR 0019); `code` says why. */
+export class RefusedError extends Error {
+  constructor(readonly code: Refusal) {
+    super(`[games] refused: ${code}`);
+    this.name = 'RefusedError';
+  }
+}
+
+/** Throws a `RefusedError` for a known refusal; fails like `fail` for anything else. */
+function refuseOrFail(action: string, error: { message: string; code?: string }): never {
+  const refusal = error.code === undefined ? undefined : REFUSALS.get(error.code);
+  if (refusal) throw new RefusedError(refusal);
+  fail(action, error);
 }
 
 const asJson = (value: unknown) => value as Json;
@@ -196,12 +259,17 @@ export async function attachMessage(
   if (error) fail('attachMessage', error);
 }
 
-/** Returns undefined when the version no longer matches (someone else changed the game). */
+/**
+ * Returns undefined when the version no longer matches (someone else changed the game). A casual
+ * game starts at once. A competitive one (ADR 0019) goes to `status`: 'lobby' when both players
+ * tap "Ready", or 'playing' for a game whose first phase is its lobby (`lobbyKind`).
+ */
 export async function joinGame<State>(
   db: Db,
   game: Game<State>,
   user: Pick<User, 'id' | 'first_name' | 'username'>,
   state: State,
+  status: 'lobby' | 'playing' = 'playing',
 ): Promise<Game<State> | undefined> {
   const { data, error } = await db.rpc('join_game', {
     p_game_id: game.id,
@@ -209,6 +277,7 @@ export async function joinGame<State>(
     p_telegram_user_id: user.id,
     p_display_name: displayName(user),
     p_state: asJson(state),
+    p_status: status,
   });
   if (error) fail('joinGame', error);
   return data?.id ? findGame<State>(db, game.gameType, data.id) : undefined;
@@ -238,9 +307,20 @@ export interface SaveInput<State> {
   moves: SavedMove[];
   result?: 'win' | 'draw';
   winnerSeat?: Seat;
+  /** The seat that moved, whose clock a competitive game charges (ADR 0019). */
+  mover?: Seat;
+  /** The seat whose clock runs after the save, in a competitive game (`runningSeatAfter`). */
+  runningSeat?: Seat | null;
 }
 
-/** Saves moves (or a rematch, with no moves). Undefined when the version no longer matches. */
+/**
+ * Saves moves (or a rematch, with no moves). Undefined when the version no longer matches.
+ *
+ * A competitive game (ADR 0019) also runs its clock. A move that came after the mover's time ran
+ * out isn't saved: the game comes back finished on time (`clock.endReason === 'flag'`). Throws a
+ * `RefusedError` for a move during the start countdown (`not_started`), a setup move after its
+ * lobby's deadline (`not_in_lobby`) or a rematch (`no_rematch`).
+ */
 export async function saveGame<State>(
   db: Db,
   game: Game<State>,
@@ -255,9 +335,97 @@ export async function saveGame<State>(
     p_moves: asJson(input.moves),
     ...(input.result && { p_result: input.result }),
     ...(input.winnerSeat !== undefined && { p_winner_seat: input.winnerSeat }),
+    ...(input.mover !== undefined && { p_mover: input.mover }),
+    ...(typeof input.runningSeat === 'number' && { p_running_seat: input.runningSeat }),
   });
-  if (error) fail('saveGame', error);
+  if (error) refuseOrFail('saveGame', error);
   return data?.id ? toGame<State>(data, game.players) : undefined;
+}
+
+// --- Competitive mode (ADR 0019) ----------------------------------------------------
+
+/**
+ * Makes a waiting group invitation competitive with `timeControl`, or casual again with null.
+ * Undefined when stale, not waiting, not posted in a group, or `userId` isn't its creator.
+ */
+export async function setTimeControl<State>(
+  db: Db,
+  game: Game<State>,
+  userId: number,
+  timeControl: TimeControl | null,
+): Promise<Game<State> | undefined> {
+  const { data, error } = await db.rpc('set_time_control', {
+    p_game_id: game.id,
+    p_expected_version: game.version,
+    p_user_id: userId,
+    ...(timeControl && {
+      p_time_control: asJson({
+        base_ms: timeControl.baseMs,
+        increment_ms: timeControl.incrementMs,
+      }),
+    }),
+  });
+  if (error) fail('setTimeControl', error);
+  return data?.id ? toGame<State>(data, game.players) : undefined;
+}
+
+/**
+ * `seat` taps "Ready" in a ready lobby; a seat already ready gets the game unchanged. Once both
+ * are ready the game starts, and `runningSeat`'s clock runs after the 3 s countdown. Throws
+ * `RefusedError('not_in_lobby')` outside a ready lobby or after its deadline.
+ */
+export async function readyGame<State>(
+  db: Db,
+  game: Game<State>,
+  seat: Seat,
+  runningSeat: Seat | null,
+): Promise<Game<State>> {
+  const { data, error } = await db.rpc('ready_game', {
+    p_game_id: game.id,
+    p_seat: seat,
+    ...(runningSeat !== null && { p_running_seat: runningSeat }),
+  });
+  if (error) refuseOrFail('readyGame', error);
+  // `ready_game` returns the game or raises.
+  if (!data?.id) fail('readyGame', { message: `no game ${game.id}` });
+  return toGame<State>(data, game.players);
+}
+
+/**
+ * Ends the game on time if its running clock is at zero by the database's clock. Undefined when
+ * there's nothing to end: time left, no clock running, or a save of it under way (which flags a
+ * late move itself).
+ */
+export async function flagGame<State>(db: Db, game: Game<State>): Promise<Game<State> | undefined> {
+  const { data, error } = await db.rpc('flag_game', { p_game_id: game.id });
+  if (error) fail('flagGame', error);
+  return data?.id ? toGame<State>(data, game.players) : undefined;
+}
+
+/** What one `clockTick` did. */
+export interface TickCounts {
+  /** Games ended on time. */
+  flagged: number;
+  /** Lobbies cancelled past their deadline. */
+  cancelled: number;
+  /** Games whose clocks moved forward after an outage of the server. */
+  shifted: number;
+}
+
+/**
+ * One tick of the clocks, run every second by the server: compensates an outage, records the
+ * tick, ends on time the games out of time and cancels the lobbies past their deadline.
+ */
+export async function clockTick(db: Db): Promise<TickCounts> {
+  const { data, error } = await db.rpc('clock_tick');
+  if (error) fail('clockTick', error);
+  const counts = (data ?? {}) as Partial<Record<keyof TickCounts, unknown>>;
+  const count = (value: unknown) => (typeof value === 'number' ? value : 0);
+  return {
+    flagged: count(counts.flagged),
+    cancelled: count(counts.cancelled),
+    shifted: count(counts.shifted),
+  };
 }
 
 // --- Message renders (ADR 0010) ---------------------------------------------------

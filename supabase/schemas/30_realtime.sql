@@ -41,7 +41,8 @@ $$;
 -- caller being allowed to insert into `realtime.messages`. Only public games
 -- (`game_state_is_public`) are broadcast with `state`. The rest, such as Sink the Fleet, whose
 -- state holds both fleets, go without it: each player fetches their own view from the server
--- API instead, so nothing secret goes through Realtime (ADR 0016).
+-- API instead, so nothing secret goes through Realtime (ADR 0016). The clock of a competitive
+-- game (`game_clock`, 70_competitive.sql; null for casual games) isn't secret and always goes.
 create function public.broadcast_game_change()
 returns trigger
 language plpgsql
@@ -57,7 +58,8 @@ begin
       'result', new.result,
       'winner_seat', new.winner_seat,
       'round', new.round,
-      'mode', new.mode
+      'mode', new.mode,
+      'clock', public.game_clock(new)
     ),
     'game',
     'game:' || new.id::text,

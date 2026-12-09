@@ -25,8 +25,9 @@ create table public.games (
   mode text check (mode in ('pvp', 'vs_bot')),
   bot_level text check (bot_level in ('easy', 'normal', 'hard')),
   -- 'expired': abandoned (waiting or idle too long), no winner (ADR 0010).
+  -- 'lobby': a competitive game whose players must tap "Ready" before it starts (ADR 0019).
   status text not null default 'waiting'
-    check (status in ('waiting', 'playing', 'finished', 'expired')),
+    check (status in ('waiting', 'lobby', 'playing', 'finished', 'expired')),
   -- Engine state (pure JSON, owned by the game's engine).
   state jsonb not null,
   -- Incremented on every accepted change; travels in callback_data (optimistic concurrency).
@@ -45,6 +46,23 @@ create table public.games (
   -- The version the chat message is known to show; null until the first confirmed edit.
   -- Behind `version` while a render waits in message_renders (ADR 0010).
   rendered_version integer,
+  -- Competitive mode (ADR 0019). All null in casual games. The clocks are measured only here,
+  -- with `now()` in the transaction that changes the game (70_competitive.sql).
+  -- `{ "base_ms": 300000, "increment_ms": 3000 }`: a Fischer clock; null for casual games.
+  time_control jsonb,
+  -- Each seat's time left at `clock_since`, in ms. Null until the second player joins.
+  clock_ms_0 integer check (clock_ms_0 >= 0),
+  clock_ms_1 integer check (clock_ms_1 >= 0),
+  -- The seat whose clock runs and since when (up to 3 s ahead: the start countdown); both
+  -- null while no clock runs (lobby, game over).
+  clock_seat smallint check (clock_seat in (0, 1)),
+  clock_since timestamptz,
+  -- Seats that are ready: they tapped "Ready", or made their first move in a setup lobby.
+  lobby_ready smallint[] check (lobby_ready <@ '{0,1}'::smallint[]),
+  -- When the lobby is cancelled if both seats aren't ready; null once the clock has started.
+  lobby_deadline timestamptz,
+  -- How a competitive game ended.
+  end_reason text check (end_reason in ('outcome', 'flag', 'cancelled', 'expired')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint games_level_only_vs_bot check (
@@ -56,7 +74,47 @@ create table public.games (
   constraint games_chat_message_pair check ((chat_id is null) = (message_id is null)),
   constraint games_single_message_ref check (
     not (message_id is not null and inline_message_id is not null)
-  )
+  ),
+  -- Whole milliseconds, a base of up to a day and an increment of up to an hour. `case` guards
+  -- the casts, so a malformed value fails the check instead of raising a cast error. Plain
+  -- comparisons, not `between`: Postgres expands `between` with its own parentheses, which a
+  -- migration then writes back differently, so every `db diff` would recreate the constraint.
+  constraint games_time_control_shape check (
+    time_control is null or case
+      when jsonb_typeof(time_control -> 'base_ms') = 'number'
+        and jsonb_typeof(time_control -> 'increment_ms') = 'number'
+      then (time_control ->> 'base_ms')::numeric >= 1
+        and (time_control ->> 'base_ms')::numeric <= 86400000
+        and (time_control ->> 'base_ms')::numeric % 1 = 0
+        and (time_control ->> 'increment_ms')::numeric >= 0
+        and (time_control ->> 'increment_ms')::numeric <= 3600000
+        and (time_control ->> 'increment_ms')::numeric % 1 = 0
+      else false
+    end
+  ),
+  -- Competitive games are two-player games posted by a command, never vs bot or inline.
+  constraint games_time_control_not_vs_bot check (
+    time_control is null or mode is distinct from 'vs_bot'
+  ),
+  constraint games_time_control_not_inline check (
+    time_control is null or inline_message_id is null
+  ),
+  constraint games_clock_only_competitive check (
+    time_control is not null or (
+      clock_ms_0 is null and clock_ms_1 is null and clock_seat is null and clock_since is null
+      and lobby_ready is null and lobby_deadline is null and end_reason is null
+    )
+  ),
+  constraint games_clock_ms_pair check ((clock_ms_0 is null) = (clock_ms_1 is null)),
+  constraint games_clock_seat_since_pair check ((clock_seat is null) = (clock_since is null)),
+  constraint games_lobby_only_competitive check (status <> 'lobby' or time_control is not null),
+  constraint games_end_reason_only_over check (
+    end_reason is null or status in ('finished', 'expired')
+  ),
+  constraint games_cancelled_is_expired check (
+    end_reason is distinct from 'cancelled' or status = 'expired'
+  ),
+  constraint games_flag_is_win check (end_reason is distinct from 'flag' or result = 'win')
 );
 
 create unique index games_inline_message_idx
@@ -68,6 +126,16 @@ create unique index games_chat_message_idx
   where message_id is not null;
 
 create index games_created_by_idx on public.games (created_by);
+
+-- What `clock_tick()` looks for every second (70_competitive.sql). Only open competitive games
+-- have a running clock or a lobby deadline, so both stay tiny.
+create index games_running_clock_idx
+  on public.games (clock_since)
+  where clock_seat is not null;
+
+create index games_lobby_deadline_idx
+  on public.games (lobby_deadline)
+  where lobby_deadline is not null;
 
 alter table public.games enable row level security;
 

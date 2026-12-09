@@ -22,6 +22,7 @@ function snapshotOf(fields: Partial<GameSnapshot<State>> = {}): GameSnapshot<Sta
     winnerSeat: null,
     players: [ADA, BOB],
     you: 0,
+    clock: null,
     ...fields,
   };
 }
@@ -103,6 +104,7 @@ describe('applyBroadcast', () => {
       winner_seat: 1,
       round: 2,
       mode: 'vs_bot',
+      clock: null,
     });
     expect(after).toEqual({
       ...before,
@@ -127,6 +129,7 @@ describe('applyBroadcast without state', () => {
       winner_seat: null,
       round: 0,
       mode: 'pvp',
+      clock: null,
     });
     expect(after).toEqual({ ...before, version: 4 });
   });
@@ -142,5 +145,53 @@ describe('savedOutcome', () => {
       winner: 1,
     });
     expect(savedOutcome(snapshotOf({ status: 'finished', result: 'draw' }))).toBe('draw');
+  });
+});
+
+describe('competitive games (ADR 0019)', () => {
+  const clock = (fields: Partial<NonNullable<GameSnapshot<State>['clock']>> = {}) => ({
+    timeControl: { baseMs: 120_000, incrementMs: 2_000 },
+    ms: [120_000, 120_000] as [number, number],
+    runningSeat: null,
+    since: null,
+    lobby: null,
+    endReason: null,
+    ...fields,
+  });
+
+  it('say the lobby, a cancelled lobby and a win on time', () => {
+    const lobby = snapshotOf({
+      status: 'lobby',
+      clock: clock({ lobby: { ready: [], deadline: 0 } }),
+    });
+    expect(statusText(lobby, null, false)).toBe('Waiting for both players to be ready…');
+    const cancelled = snapshotOf({ status: 'expired', clock: clock({ endReason: 'cancelled' }) });
+    expect(statusText(cancelled, null, false)).toBe("Not started: a player wasn't ready.");
+    const flagged = (winnerSeat: 0 | 1) =>
+      snapshotOf({
+        status: 'finished',
+        result: 'win',
+        winnerSeat,
+        clock: clock({ endReason: 'flag' }),
+      });
+    expect(statusText(flagged(0), null, false)).toBe('You win on time! 🎉');
+    expect(statusText(flagged(1), null, false)).toBe('Bob won on time');
+    // The state has no outcome: the saved result does.
+    expect(savedOutcome(flagged(1))).toEqual({ winner: 1 });
+  });
+
+  it('take the clock from a broadcast', () => {
+    const running = clock({ runningSeat: 1, since: 5 });
+    const next = applyBroadcast(snapshotOf({ clock: clock() }), {
+      version: 4,
+      state: null,
+      status: 'playing',
+      result: null,
+      winner_seat: null,
+      round: 0,
+      mode: 'pvp',
+      clock: running,
+    });
+    expect(next.clock).toEqual(running);
   });
 });

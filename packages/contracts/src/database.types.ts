@@ -52,6 +52,21 @@ export type Database = {
         }
         Relationships: []
       }
+      clock_heartbeat: {
+        Row: {
+          id: boolean
+          last_tick_at: string
+        }
+        Insert: {
+          id?: boolean
+          last_tick_at: string
+        }
+        Update: {
+          id?: boolean
+          last_tick_at?: string
+        }
+        Relationships: []
+      }
       game_moves: {
         Row: {
           created_at: string
@@ -93,6 +108,7 @@ export type Database = {
           changed_at: string
           created_at: string
           game_id: string
+          is_lobby: boolean
           is_start: boolean
           live_message_id: number | null
           live_seats: number[] | null
@@ -106,6 +122,7 @@ export type Database = {
           changed_at: string
           created_at?: string
           game_id: string
+          is_lobby?: boolean
           is_start?: boolean
           live_message_id?: number | null
           live_seats?: number[] | null
@@ -119,6 +136,7 @@ export type Database = {
           changed_at?: string
           created_at?: string
           game_id?: string
+          is_lobby?: boolean
           is_start?: boolean
           live_message_id?: number | null
           live_seats?: number[] | null
@@ -211,11 +229,18 @@ export type Database = {
           bot_level: string | null
           chat_id: number | null
           chat_instance: string | null
+          clock_ms_0: number | null
+          clock_ms_1: number | null
+          clock_seat: number | null
+          clock_since: string | null
           created_at: string
           created_by: number
+          end_reason: string | null
           game_type: string
           id: string
           inline_message_id: string | null
+          lobby_deadline: string | null
+          lobby_ready: number[] | null
           message_id: number | null
           message_thread_id: number | null
           mode: string | null
@@ -224,6 +249,7 @@ export type Database = {
           round: number
           state: Json
           status: string
+          time_control: Json | null
           updated_at: string
           version: number
           winner_seat: number | null
@@ -233,11 +259,18 @@ export type Database = {
           bot_level?: string | null
           chat_id?: number | null
           chat_instance?: string | null
+          clock_ms_0?: number | null
+          clock_ms_1?: number | null
+          clock_seat?: number | null
+          clock_since?: string | null
           created_at?: string
           created_by: number
+          end_reason?: string | null
           game_type: string
           id?: string
           inline_message_id?: string | null
+          lobby_deadline?: string | null
+          lobby_ready?: number[] | null
           message_id?: number | null
           message_thread_id?: number | null
           mode?: string | null
@@ -246,6 +279,7 @@ export type Database = {
           round?: number
           state: Json
           status?: string
+          time_control?: Json | null
           updated_at?: string
           version?: number
           winner_seat?: number | null
@@ -255,11 +289,18 @@ export type Database = {
           bot_level?: string | null
           chat_id?: number | null
           chat_instance?: string | null
+          clock_ms_0?: number | null
+          clock_ms_1?: number | null
+          clock_seat?: number | null
+          clock_since?: string | null
           created_at?: string
           created_by?: number
+          end_reason?: string | null
           game_type?: string
           id?: string
           inline_message_id?: string | null
+          lobby_deadline?: string | null
+          lobby_ready?: number[] | null
           message_id?: number | null
           message_thread_id?: number | null
           mode?: string | null
@@ -268,6 +309,7 @@ export type Database = {
           round?: number
           state?: Json
           status?: string
+          time_control?: Json | null
           updated_at?: string
           version?: number
           winner_seat?: number | null
@@ -362,11 +404,18 @@ export type Database = {
           bot_level: string | null
           chat_id: number | null
           chat_instance: string | null
+          clock_ms_0: number | null
+          clock_ms_1: number | null
+          clock_seat: number | null
+          clock_since: string | null
           created_at: string
           created_by: number
+          end_reason: string | null
           game_type: string
           id: string
           inline_message_id: string | null
+          lobby_deadline: string | null
+          lobby_ready: number[] | null
           message_id: number | null
           message_thread_id: number | null
           mode: string | null
@@ -375,6 +424,7 @@ export type Database = {
           round: number
           state: Json
           status: string
+          time_control: Json | null
           updated_at: string
           version: number
           winner_seat: number | null
@@ -393,6 +443,7 @@ export type Database = {
           changed_at: string
           created_at: string
           game_id: string
+          is_lobby: boolean
           is_start: boolean
           live_message_id: number | null
           live_seats: number[] | null
@@ -427,6 +478,15 @@ export type Database = {
         Args: { p_game_id: string; p_telegram_user_id: number }
         Returns: undefined
       }
+      clock_left_ms: {
+        Args: {
+          p_at: string
+          p_game: Database["public"]["Tables"]["games"]["Row"]
+        }
+        Returns: number
+      }
+      clock_tick: { Args: never; Returns: Record<string, unknown> }
+      compensate_clock_gap: { Args: never; Returns: number }
       create_game: {
         Args: {
           p_bot_id: string
@@ -445,11 +505,18 @@ export type Database = {
           bot_level: string | null
           chat_id: number | null
           chat_instance: string | null
+          clock_ms_0: number | null
+          clock_ms_1: number | null
+          clock_seat: number | null
+          clock_since: string | null
           created_at: string
           created_by: number
+          end_reason: string | null
           game_type: string
           id: string
           inline_message_id: string | null
+          lobby_deadline: string | null
+          lobby_ready: number[] | null
           message_id: number | null
           message_thread_id: number | null
           mode: string | null
@@ -458,6 +525,7 @@ export type Database = {
           round: number
           state: Json
           status: string
+          time_control: Json | null
           updated_at: string
           version: number
           winner_seat: number | null
@@ -481,6 +549,88 @@ export type Database = {
         Args: { p_idle?: string; p_waiting?: string }
         Returns: number
       }
+      flag_game: {
+        Args: { p_game_id: string }
+        Returns: {
+          bot_id: string
+          bot_level: string | null
+          chat_id: number | null
+          chat_instance: string | null
+          clock_ms_0: number | null
+          clock_ms_1: number | null
+          clock_seat: number | null
+          clock_since: string | null
+          created_at: string
+          created_by: number
+          end_reason: string | null
+          game_type: string
+          id: string
+          inline_message_id: string | null
+          lobby_deadline: string | null
+          lobby_ready: number[] | null
+          message_id: number | null
+          message_thread_id: number | null
+          mode: string | null
+          rendered_version: number | null
+          result: string | null
+          round: number
+          state: Json
+          status: string
+          time_control: Json | null
+          updated_at: string
+          version: number
+          winner_seat: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "games"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      flag_locked_game: {
+        Args: { p_game_id: string }
+        Returns: {
+          bot_id: string
+          bot_level: string | null
+          chat_id: number | null
+          chat_instance: string | null
+          clock_ms_0: number | null
+          clock_ms_1: number | null
+          clock_seat: number | null
+          clock_since: string | null
+          created_at: string
+          created_by: number
+          end_reason: string | null
+          game_type: string
+          id: string
+          inline_message_id: string | null
+          lobby_deadline: string | null
+          lobby_ready: number[] | null
+          message_id: number | null
+          message_thread_id: number | null
+          mode: string | null
+          rendered_version: number | null
+          result: string | null
+          round: number
+          state: Json
+          status: string
+          time_control: Json | null
+          updated_at: string
+          version: number
+          winner_seat: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "games"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      game_clock: {
+        Args: { p_game: Database["public"]["Tables"]["games"]["Row"] }
+        Returns: Json
+      }
       game_state_is_public: { Args: { p_game_type: string }; Returns: boolean }
       is_game_player: {
         Args: { p_game_id: string; p_user_id: number }
@@ -492,6 +642,7 @@ export type Database = {
           p_expected_version: number
           p_game_id: string
           p_state: Json
+          p_status?: string
           p_telegram_user_id: number
         }
         Returns: {
@@ -499,11 +650,18 @@ export type Database = {
           bot_level: string | null
           chat_id: number | null
           chat_instance: string | null
+          clock_ms_0: number | null
+          clock_ms_1: number | null
+          clock_seat: number | null
+          clock_since: string | null
           created_at: string
           created_by: number
+          end_reason: string | null
           game_type: string
           id: string
           inline_message_id: string | null
+          lobby_deadline: string | null
+          lobby_ready: number[] | null
           message_id: number | null
           message_thread_id: number | null
           mode: string | null
@@ -512,6 +670,7 @@ export type Database = {
           round: number
           state: Json
           status: string
+          time_control: Json | null
           updated_at: string
           version: number
           winner_seat: number | null
@@ -540,6 +699,45 @@ export type Database = {
         }
         Returns: undefined
       }
+      ready_game: {
+        Args: { p_game_id: string; p_running_seat?: number; p_seat: number }
+        Returns: {
+          bot_id: string
+          bot_level: string | null
+          chat_id: number | null
+          chat_instance: string | null
+          clock_ms_0: number | null
+          clock_ms_1: number | null
+          clock_seat: number | null
+          clock_since: string | null
+          created_at: string
+          created_by: number
+          end_reason: string | null
+          game_type: string
+          id: string
+          inline_message_id: string | null
+          lobby_deadline: string | null
+          lobby_ready: number[] | null
+          message_id: number | null
+          message_thread_id: number | null
+          mode: string | null
+          rendered_version: number | null
+          result: string | null
+          round: number
+          state: Json
+          status: string
+          time_control: Json | null
+          updated_at: string
+          version: number
+          winner_seat: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "games"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       reschedule_notice: {
         Args: {
           p_failed?: boolean
@@ -549,13 +747,65 @@ export type Database = {
         }
         Returns: undefined
       }
+      save_competitive_game: {
+        Args: {
+          p_expected_version: number
+          p_game_id: string
+          p_mover: number
+          p_moves: Json
+          p_result: string
+          p_round: number
+          p_running_seat: number
+          p_state: Json
+          p_status: string
+          p_winner_seat: number
+        }
+        Returns: {
+          bot_id: string
+          bot_level: string | null
+          chat_id: number | null
+          chat_instance: string | null
+          clock_ms_0: number | null
+          clock_ms_1: number | null
+          clock_seat: number | null
+          clock_since: string | null
+          created_at: string
+          created_by: number
+          end_reason: string | null
+          game_type: string
+          id: string
+          inline_message_id: string | null
+          lobby_deadline: string | null
+          lobby_ready: number[] | null
+          message_id: number | null
+          message_thread_id: number | null
+          mode: string | null
+          rendered_version: number | null
+          result: string | null
+          round: number
+          state: Json
+          status: string
+          time_control: Json | null
+          updated_at: string
+          version: number
+          winner_seat: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "games"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       save_game: {
         Args: {
           p_expected_version: number
           p_game_id: string
+          p_mover?: number
           p_moves?: Json
           p_result?: string
           p_round: number
+          p_running_seat?: number
           p_state: Json
           p_status: string
           p_winner_seat?: number
@@ -565,11 +815,18 @@ export type Database = {
           bot_level: string | null
           chat_id: number | null
           chat_instance: string | null
+          clock_ms_0: number | null
+          clock_ms_1: number | null
+          clock_seat: number | null
+          clock_since: string | null
           created_at: string
           created_by: number
+          end_reason: string | null
           game_type: string
           id: string
           inline_message_id: string | null
+          lobby_deadline: string | null
+          lobby_ready: number[] | null
           message_id: number | null
           message_thread_id: number | null
           mode: string | null
@@ -578,6 +835,51 @@ export type Database = {
           round: number
           state: Json
           status: string
+          time_control: Json | null
+          updated_at: string
+          version: number
+          winner_seat: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "games"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_time_control: {
+        Args: {
+          p_expected_version: number
+          p_game_id: string
+          p_time_control?: Json
+          p_user_id: number
+        }
+        Returns: {
+          bot_id: string
+          bot_level: string | null
+          chat_id: number | null
+          chat_instance: string | null
+          clock_ms_0: number | null
+          clock_ms_1: number | null
+          clock_seat: number | null
+          clock_since: string | null
+          created_at: string
+          created_by: number
+          end_reason: string | null
+          game_type: string
+          id: string
+          inline_message_id: string | null
+          lobby_deadline: string | null
+          lobby_ready: number[] | null
+          message_id: number | null
+          message_thread_id: number | null
+          mode: string | null
+          rendered_version: number | null
+          result: string | null
+          round: number
+          state: Json
+          status: string
+          time_control: Json | null
           updated_at: string
           version: number
           winner_seat: number | null
@@ -602,11 +904,18 @@ export type Database = {
           bot_level: string | null
           chat_id: number | null
           chat_instance: string | null
+          clock_ms_0: number | null
+          clock_ms_1: number | null
+          clock_seat: number | null
+          clock_since: string | null
           created_at: string
           created_by: number
+          end_reason: string | null
           game_type: string
           id: string
           inline_message_id: string | null
+          lobby_deadline: string | null
+          lobby_ready: number[] | null
           message_id: number | null
           message_thread_id: number | null
           mode: string | null
@@ -615,6 +924,7 @@ export type Database = {
           round: number
           state: Json
           status: string
+          time_control: Json | null
           updated_at: string
           version: number
           winner_seat: number | null

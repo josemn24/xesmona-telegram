@@ -5,7 +5,12 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
-import type { GameLookup, GameSnapshot, SessionResponse } from '@xesmona/games/api';
+import {
+  SERVER_TIME_HEADER,
+  type GameLookup,
+  type GameSnapshot,
+  type SessionResponse,
+} from '@xesmona/games/api';
 import {
   fleet,
   randomFleet,
@@ -19,9 +24,18 @@ import { ticTacToe } from '@xesmona/games/tic-tac-toe';
 import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
 import { signInitData } from '@xesmona/telegram-auth/testing';
 import type { Bot } from 'grammy';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BOT_PLAYER_NAME, type Game, type NewPlayer } from '../games/model';
-import { attachMessage, createGame, upsertUser } from '../games/store';
+import {
+  attachMessage,
+  clockTick,
+  createGame,
+  findGame,
+  joinGame,
+  readyGame,
+  setTimeControl,
+  upsertUser,
+} from '../games/store';
 import { loadPresence } from '../notices/store';
 import { gamesApi } from '.';
 
@@ -501,7 +515,9 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       const { data } = await db.from('games').select('state').eq('id', game.id).single();
       const botFleet = (data?.state as unknown as FleetState).fleets[1] ?? [];
       expect(botFleet).toHaveLength(4);
-      expect(leaked(view, botFleet)).toEqual([]);
+      // The bot's fleet is random: a ship it shares with Ada's own fleet is in the view, no leak.
+      const hidden = botFleet.filter((ship) => leaked(mine, [ship]).length === 0);
+      expect(leaked(view, hidden)).toEqual([]);
     });
 
     it('edits the chat message once, at the end, and then shows both fleets', async () => {
@@ -597,6 +613,207 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       expect((await move(game.id, ADA, { version: 0, move: { column: 3 } })).status).toBe(200);
       expect((await seen(game.id)).has(ADA.id)).toBe(true);
       expect((await seen(game.id)).has(BEN.id)).toBe(false);
+    });
+  });
+
+  // ADR 0019. Time moves by rewriting the stored timestamps, as in games/clock.db.test.ts; run
+  // without `pnpm dev` against the same database, whose clock tick would act on these games.
+  describe('competitive mode', () => {
+    const GROUP_ID = -9_000_000_031;
+    const TC = { baseMs: 120_000, incrementMs: 2_000 };
+    const COUNTDOWN_MS = 3_000;
+    let messageId = 1;
+
+    // A tick now, so no call compensates an outage by accident: that would bump the versions.
+    beforeEach(async () => {
+      await clockTick(db);
+    });
+
+    const post = (path: string, user: typeof ADA) =>
+      app.request(path, { method: 'POST', headers: auth(user) });
+
+    /** A competitive invitation posted in a group by Ada, joined by Ben into its lobby. */
+    async function competitive<S>(
+      engine: { type: string; initialState(starting: 0): S },
+      status: 'lobby' | 'playing' = 'lobby',
+    ): Promise<Game<S>> {
+      const invitation = await createGame<S>(db, {
+        botId: 'games',
+        gameType: engine.type,
+        createdBy: ADA.id,
+        status: 'waiting',
+        state: engine.initialState(0),
+        players: [{ seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' }],
+      });
+      if (!invitation) throw new Error('no game');
+      created.push(invitation.id);
+      await attachMessage(db, invitation.id, GROUP_ID, messageId++);
+      const attached = await findGame<S>(db, engine.type, invitation.id);
+      const timed = attached && (await setTimeControl(db, attached, ADA.id, TC));
+      const joined = timed && (await joinGame(db, timed, BEN, timed.state, status));
+      if (!joined) throw new Error('not joined');
+      return joined;
+    }
+
+    /** A competitive Four in a row game with both players ready: its countdown runs. */
+    async function started() {
+      const game = await competitive(fourInARow);
+      await readyGame(db, game, 0, 0);
+      return readyGame(db, game, 1, 0);
+    }
+
+    /** Moves the game's timestamp `field` by `deltaMs` (negative: into the past). */
+    async function shift(id: string, field: 'clock_since' | 'lobby_deadline', deltaMs: number) {
+      const { data, error } = await db
+        .from('games')
+        .select('clock_since, lobby_deadline')
+        .eq('id', id)
+        .single();
+      if (error) throw new Error(error.message);
+      const value = data[field];
+      if (!value) throw new Error(`no ${field}`);
+      const moved = new Date(Date.parse(value) + deltaMs).toISOString();
+      const update = field === 'clock_since' ? { clock_since: moved } : { lobby_deadline: moved };
+      const { error: updateError } = await db.from('games').update(update).eq('id', id);
+      if (updateError) throw new Error(updateError.message);
+    }
+
+    it('sends the server time on every answer, errors included', async () => {
+      const before = Date.now();
+      const game = await competitive(fourInARow);
+      const answers = [
+        await app.request(`/four-in-a-row/${game.id}`, { headers: auth(ADA) }),
+        await app.request(`/four-in-a-row/${randomUUID()}`, { headers: auth(ADA) }),
+        await app.request(`/four-in-a-row/${game.id}`),
+      ];
+      expect(answers.map((res) => res.status)).toEqual([200, 404, 401]);
+      for (const res of answers) {
+        const time = Number(res.headers.get(SERVER_TIME_HEADER));
+        expect(time).toBeGreaterThanOrEqual(before);
+        expect(time).toBeLessThanOrEqual(Date.now());
+      }
+    });
+
+    it('shows the clock in snapshots: none in casual games, the lobby in competitive ones', async () => {
+      const casual = await pvp();
+      const casualSnapshot = await app.request(`/four-in-a-row/${casual.id}`, {
+        headers: auth(ADA),
+      });
+      expect(((await casualSnapshot.json()) as GameSnapshot<State>).clock).toBeNull();
+
+      const game = await competitive(fourInARow);
+      const res = await app.request(`/four-in-a-row/${game.id}`, { headers: auth(CY) });
+      expect(await res.json()).toMatchObject({
+        status: 'lobby',
+        you: null,
+        clock: {
+          timeControl: TC,
+          ms: [TC.baseMs, TC.baseMs],
+          runningSeat: null,
+          lobby: { ready: [] },
+          endReason: null,
+        },
+      });
+    });
+
+    it('starts a ready lobby once both players are ready', async () => {
+      const game = await competitive(fourInARow);
+      const ready = (user: typeof ADA) => post(`/four-in-a-row/${game.id}/ready`, user);
+      expect((await ready(CY)).status).toBe(403);
+
+      const one = await ready(ADA);
+      expect(one.status).toBe(200);
+      expect(((await one.json()) as GameSnapshot<State>).clock?.lobby?.ready).toEqual([0]);
+      const both = (await (await ready(BEN)).json()) as GameSnapshot<State>;
+      expect(both).toMatchObject({ status: 'playing', clock: { runningSeat: 0, lobby: null } });
+      // The countdown: the clock starts about 3 s from now.
+      expect((both.clock?.since ?? 0) - Date.now()).toBeGreaterThan(COUNTDOWN_MS - 2_000);
+
+      const again = await ready(ADA);
+      expect(again.status).toBe(409);
+      expect(await again.json()).toEqual({ code: 'not_in_lobby' });
+      const casual = await pvp();
+      expect((await post(`/four-in-a-row/${casual.id}/ready`, ADA)).status).toBe(409);
+    });
+
+    it('refuses Ready after the lobby deadline', async () => {
+      const game = await competitive(fourInARow);
+      await shift(game.id, 'lobby_deadline', -130_000);
+      const res = await post(`/four-in-a-row/${game.id}/ready`, ADA);
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ code: 'not_in_lobby' });
+    });
+
+    it('runs the clock on moves: the countdown, the increment and a late move', async () => {
+      const game = await started();
+      const early = await move(game.id, ADA, { version: game.version, move: { column: 3 } });
+      expect(early.status).toBe(409);
+      expect(await early.json()).toEqual({ code: 'not_started' });
+
+      await shift(game.id, 'clock_since', -COUNTDOWN_MS);
+      const res = await move(game.id, ADA, { version: game.version, move: { column: 3 } });
+      expect(res.status).toBe(200);
+      const after = (await res.json()) as GameSnapshot<State>;
+      expect(after.clock?.runningSeat).toBe(1);
+      expect(after.clock?.ms[0]).toBeGreaterThan(TC.baseMs + TC.incrementMs - 2_000);
+
+      await shift(game.id, 'clock_since', -(TC.baseMs + 1_000));
+      const late = await move(game.id, BEN, { version: after.version, move: { column: 3 } });
+      expect(late.status).toBe(409);
+      expect(await late.json()).toMatchObject({
+        code: 'flagged',
+        game: { status: 'finished', winnerSeat: 0, you: 1, clock: { endReason: 'flag' } },
+      });
+    });
+
+    it('ends a game on time when any viewer asks at zero, and only then', async () => {
+      const game = await started();
+      await shift(game.id, 'clock_since', -COUNTDOWN_MS);
+      const early = await post(`/four-in-a-row/${game.id}/flag`, CY);
+      expect(early.status).toBe(200);
+      expect(await early.json()).toMatchObject({ status: 'playing', you: null });
+
+      await shift(game.id, 'clock_since', -(TC.baseMs + 1_000));
+      const flagged = await post(`/four-in-a-row/${game.id}/flag`, CY);
+      expect(await flagged.json()).toMatchObject({
+        status: 'finished',
+        winnerSeat: 1,
+        clock: { endReason: 'flag', runningSeat: null },
+      });
+
+      const casual = await pvp();
+      const res = await post(`/four-in-a-row/${casual.id}/flag`, ADA);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ status: 'playing', clock: null });
+      expect((await post(`/four-in-a-row/${randomUUID()}/flag`, ADA)).status).toBe(404);
+    });
+
+    it("plays Sink the Fleet's setup as its lobby", async () => {
+      const place = (id: string, user: typeof ADA, version: number) =>
+        app.request(`/fleet/${id}/moves`, {
+          method: 'POST',
+          headers: { ...auth(user), 'content-type': 'application/json' },
+          body: JSON.stringify({
+            version,
+            move: fleet.encodeMove({ fleet: randomFleet(Math.random) }),
+          }),
+        });
+
+      const game = await competitive(fleet, 'playing');
+      const first = await place(game.id, BEN, game.version);
+      expect(first.status).toBe(200);
+      const one = (await first.json()) as GameSnapshot<FleetView>;
+      expect(one.clock).toMatchObject({ runningSeat: null, lobby: { ready: [1] } });
+      const second = (await (
+        await place(game.id, ADA, one.version)
+      ).json()) as GameSnapshot<FleetView>;
+      expect(second.clock).toMatchObject({ runningSeat: 0, lobby: null });
+
+      const late = await competitive(fleet, 'playing');
+      await shift(late.id, 'lobby_deadline', -130_000);
+      const res = await place(late.id, ADA, late.version);
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ code: 'not_in_lobby' });
     });
   });
 });

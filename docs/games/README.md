@@ -54,6 +54,14 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
   bot mentions them in the group after 60 s, one live notice per game
   ([ADR 0018](../adr/0018-turn-notifications.md)). A game whose `turn` doesn't name the awaited
   seats in some phase (Sink the Fleet's setup) defines `awaiting` in its engine.
+- **Competitive mode** for two-player Mini App games started by command in a group: the
+  creator switches the invitation to competitive, both players tap Ready in a 2-minute lobby,
+  and each has a Fischer clock; a player whose clock reaches zero loses on time. No rematch
+  and no turn notices. One preset per game: Four in a row, Dots and boxes and Sink the Fleet
+  2+2; Walls and Wall Race 3+2 (`TIME_CONTROLS` in
+  [packages/games/src/clock.ts](../../packages/games/src/clock.ts),
+  [ADR 0019](../adr/0019-competitive-mode.md)). A new Mini App game gets the mode by adding
+  its preset there.
 - **Naming.** Use generic or original names. Avoid trademarks: "Connect Four", "Quoridor",
   "Barricade", "Battleship".
 

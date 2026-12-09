@@ -28,15 +28,22 @@ export function statusText<State extends TurnState>(
   sending: boolean,
 ): string {
   if (snapshot.status === 'waiting') return 'Waiting for players…';
-  if (snapshot.status === 'expired') return 'This game expired.';
+  if (snapshot.status === 'lobby') return 'Waiting for both players to be ready…';
+  if (snapshot.status === 'expired') {
+    // A competitive lobby nobody finished in time (ADR 0019).
+    return snapshot.clock?.endReason === 'cancelled'
+      ? "Not started: a player wasn't ready."
+      : 'This game expired.';
+  }
   if (snapshot.status === 'finished' || outcome !== null) {
     if (snapshot.result === 'draw' || outcome === 'draw') return 'Draw! 🤝';
     const winner = snapshot.winnerSeat ?? outcome?.winner ?? null;
     if (winner === null) return 'Game over';
-    if (winner === snapshot.you) return 'You win! 🎉';
+    const onTime = snapshot.clock?.endReason === 'flag';
+    if (winner === snapshot.you) return onTime ? 'You win on time! 🎉' : 'You win! 🎉';
     const player = snapshot.players.find((p) => p.seat === winner);
     if (player?.kind === 'bot') return 'The bot wins! 🤖';
-    return `${player?.displayName ?? '?'} wins!`;
+    return `${player?.displayName ?? '?'} ${onTime ? 'won on time' : 'wins!'}`;
   }
   const turn = snapshot.state.turn;
   if (snapshot.you === null) return `${playerName(snapshot, turn)} to move · watching`;
@@ -46,7 +53,8 @@ export function statusText<State extends TurnState>(
 
 /**
  * The result the server saved, for games whose snapshot holds a view rather than the engine's
- * state (ADR 0016): the client can't run the engine on it.
+ * state (ADR 0016): the client can't run the engine on it. Also a competitive game lost on time
+ * (ADR 0019), whose state has no outcome.
  */
 export function savedOutcome<State>(snapshot: GameSnapshot<State>): Outcome {
   if (snapshot.status !== 'finished') return null;
@@ -72,5 +80,6 @@ export function applyBroadcast<State>(
     winnerSeat: payload.winner_seat,
     round: payload.round,
     mode: payload.mode,
+    clock: payload.clock,
   };
 }

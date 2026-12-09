@@ -1,6 +1,7 @@
 // The turn logic without a database: the save it builds, the refusals, and the bot's reply.
 // Saving itself is covered by the *.db.test.ts suites.
 import type { Seat } from '@xesmona/games';
+import type { ClockSnapshot } from '@xesmona/games/api';
 import {
   LINES_OF_BOX,
   dotsAndBoxes,
@@ -232,6 +233,81 @@ describe('nextTurn', () => {
       if (!turn.ok) throw new Error(turn.error);
       expect(turn.save.moves).toHaveLength(13);
       expect(turn.save).toMatchObject({ status: 'finished', result: 'win', winnerSeat: 1 });
+    });
+  });
+
+  describe('competitive games (ADR 0019)', () => {
+    const clock: ClockSnapshot = {
+      timeControl: { baseMs: 120_000, incrementMs: 2_000 },
+      ms: [120_000, 120_000],
+      runningSeat: 0,
+      since: 1_000,
+      lobby: null,
+      endReason: null,
+    };
+    /** Sink the Fleet's setup, its lobby: no clock runs yet. */
+    const setupClock: ClockSnapshot = {
+      ...clock,
+      runningSeat: null,
+      since: null,
+      lobby: { ready: [], deadline: 2_000 },
+    };
+    const SHIPS: Ship[] = [
+      { cell: 0, length: 4, vertical: false },
+      { cell: 16, length: 3, vertical: false },
+      { cell: 32, length: 3, vertical: false },
+      { cell: 48, length: 2, vertical: false },
+    ];
+
+    it('names the mover and the seat whose clock runs next', () => {
+      const game = gameOf<FourState>(fourInARow.initialState(0), { clock });
+      const turn = nextTurn(fourInARow, game, 0, { column: 3 });
+      expect(turn.ok && turn.save).toMatchObject({ mover: 0, runningSeat: 1 });
+    });
+
+    it("keeps the mover's clock running on an extra turn (Dots and boxes)", () => {
+      const initial = dotsAndBoxes.initialState(0);
+      const [top, bottom, left, right] = LINES_OF_BOX[0] as [number, number, number, number];
+      const state = {
+        ...initial,
+        lines: initial.lines.map((_, i) => [top, bottom, left].includes(i)),
+      };
+      const turn = nextTurn(dotsAndBoxes, gameOf(state, { clock }), 0, { line: right });
+      expect(turn.ok && turn.save).toMatchObject({ mover: 0, runningSeat: 0 });
+    });
+
+    it("names the seat still placing its fleet after Sink the Fleet's first fleet", () => {
+      const game = gameOf(fleet.initialState(0), { clock: setupClock });
+      const turn = nextTurn(fleet, game, 1, { fleet: SHIPS });
+      expect(turn.ok && turn.save).toMatchObject({ mover: 1, runningSeat: 0 });
+    });
+
+    it('runs no clock after the winning move', () => {
+      const turn = nextTurn(ticTacToe, gameOf(board('xx.oo....', 0), { clock }), 0, { cell: 2 });
+      expect(turn.ok && turn.save).toMatchObject({
+        status: 'finished',
+        mover: 0,
+        runningSeat: null,
+      });
+    });
+
+    it('leaves casual saves as they were', () => {
+      const turn = nextTurn(fourInARow, gameOf<FourState>(fourInARow.initialState(0)), 0, {
+        column: 3,
+      });
+      expect(turn.ok && Object.keys(turn.save)).not.toContain('mover');
+      expect(turn.ok && Object.keys(turn.save)).not.toContain('runningSeat');
+    });
+
+    it('refuses moves in a ready lobby', () => {
+      const game = gameOf<FourState>(fourInARow.initialState(0), {
+        clock: setupClock,
+        status: 'lobby',
+      });
+      expect(nextTurn(fourInARow, game, 0, { column: 3 })).toEqual({
+        ok: false,
+        error: 'not_playing',
+      });
     });
   });
 });

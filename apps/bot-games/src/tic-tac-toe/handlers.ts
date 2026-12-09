@@ -27,7 +27,7 @@ const MOVE_ERRORS: Record<MoveError, string> = {
 };
 
 /** The toast for a refused move. */
-function refusalText(turn: { error: TurnError; reason?: MoveError }): string {
+function refusalText(turn: { error: TurnError; reason?: MoveError | undefined }): string {
   if (turn.error === 'not_playing') return MESSAGES.over;
   return turn.reason ? MOVE_ERRORS[turn.reason] : MESSAGES.stale;
 }

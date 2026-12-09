@@ -29,6 +29,7 @@ function seen(
       winnerSeat: null,
       players: [ADA, BOB],
       you: 0,
+      clock: null,
       ...rest,
     },
     outcome,

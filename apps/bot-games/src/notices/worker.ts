@@ -4,6 +4,7 @@
 // never throws into the worker and respects the chat's cooldown after a 429 (ADR 0008).
 import type { Db } from '@xesmona/contracts';
 import { awaitingSeats, type Seat, type TurnState } from '@xesmona/games';
+import { lobbyKind } from '@xesmona/games/clock';
 import { InlineKeyboard, type Api } from 'grammy';
 import { miniAppGameLink, type ChatGame } from '../games/invitations';
 import type { Game, MessageRef } from '../games/model';
@@ -21,7 +22,7 @@ import {
   rescheduleNotice,
   type NoticeState,
 } from './store';
-import { DEFAULT_NOTICE_PHRASE, OPEN_GAME_BUTTON, noticeText } from './texts';
+import { DEFAULT_NOTICE_PHRASE, OPEN_GAME_BUTTON, lobbyNoticeText, noticeText } from './texts';
 
 type ChatMessage = Extract<MessageRef, { chatId: number }>;
 
@@ -85,12 +86,22 @@ async function send(
   const seats = mentioned.map((m) => m.seat);
 
   const others = game.players.filter((p) => !seats.includes(p.seat));
-  const text = noticeText({
-    gameName: chatGame.name,
-    users: mentioned.flatMap((m) => users.filter((u) => u.id === m.userId)),
-    phrase: chatGame.noticePhrase?.(game.state, seats) ?? DEFAULT_NOTICE_PHRASE,
-    joinedName: notice.isStart && others.length === 1 ? others[0]?.displayName : undefined,
-  });
+  const mentionedUsers = mentioned.flatMap((m) => users.filter((u) => u.id === m.userId));
+  const lobbyUser = game.clock?.lobby ? mentionedUsers[0] : undefined;
+  // A competitive lobby mentions only its creator, and says who joined (ADR 0019).
+  const text = lobbyUser
+    ? lobbyNoticeText({
+        gameName: chatGame.name,
+        user: lobbyUser,
+        joinedName: others[0]?.displayName ?? '?',
+        setup: lobbyKind(chatGame.engine) === 'setup',
+      })
+    : noticeText({
+        gameName: chatGame.name,
+        users: mentionedUsers,
+        phrase: chatGame.noticePhrase?.(game.state, seats) ?? DEFAULT_NOTICE_PHRASE,
+        joinedName: notice.isStart && others.length === 1 ? others[0]?.displayName : undefined,
+      });
 
   // One live notice per game: the previous one goes first.
   if (notice.live) await deleteLive(api, db, game.id, message.chatId, notice.live.messageId);

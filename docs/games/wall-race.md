@@ -113,6 +113,12 @@ The Walls screen, board, wall tray, drag and drop, haptics and notices, with the
   and you below. Pawn colours as in Walls: light for seat 0, dark for seat 1.
 - **Pawn moves:** reachable squares outlined, including the two-row jump behind the leader.
 
+## Competitive mode
+
+Started by `/wallsrace` in a group, the creator can switch the invitation to competitive mode
+([ADR 0019](../adr/0019-competitive-mode.md)): a Fischer clock per player, **3+2** (as Walls).
+Lobby, clocks and loss on time work as in [Walls](walls.md#competitive-mode).
+
 ## Verified and pending
 
 Built on `feature/wall-race` (2026-12-04) and checked in the local browser (mocked Telegram,

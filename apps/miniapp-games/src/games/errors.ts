@@ -3,6 +3,8 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly code: string,
+    /** The answer's body, for errors that carry more than a code (`FlaggedResponse`). */
+    public readonly body?: unknown,
   ) {
     super(code);
     this.name = 'ApiError';
@@ -16,6 +18,10 @@ export const ERRORS: Record<string, string> = {
   not_playing: 'The game is over.',
   offline: "Can't reach the server. Check your connection.",
   not_found: 'This game no longer exists.',
+  // Competitive mode (ADR 0019).
+  not_started: "The game hasn't started yet.",
+  not_in_lobby: 'The lobby is over.',
+  flagged: "Time's up.",
 };
 
 export const SESSION_EXPIRED = 'This game session expired. Close and reopen the game.';

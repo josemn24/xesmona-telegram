@@ -81,7 +81,9 @@ $$;
 -- crash or a failed call after the commit. The 5 s delay leaves time for the handler's own edit:
 -- when it succeeds, `mark_rendered` deletes the row before the worker sees it. Only status
 -- changes: a Mini App game's message shows only its status, so other versions need no edit, and
--- an in-chat move whose edit is lost is redrawn on the next tap (`redrawIfBehind`).
+-- an in-chat move whose edit is lost is redrawn on the next tap (`redrawIfBehind`). The end of a
+-- competitive lobby counts as one (`lobby_deadline` cleared, ADR 0019): Sink the Fleet's setup
+-- lobby is already `playing`, so its start changes no status.
 create function public.queue_render_on_status_change()
 returns trigger
 language plpgsql
@@ -97,7 +99,10 @@ create trigger games_queue_render_on_status_change
   after update on public.games
   for each row
   when (
-    new.status is distinct from old.status
+    (
+      new.status is distinct from old.status
+      or (old.lobby_deadline is not null and new.lobby_deadline is null)
+    )
     and (new.message_id is not null or new.inline_message_id is not null)
   )
   execute function public.queue_render_on_status_change();

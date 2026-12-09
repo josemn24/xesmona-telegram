@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
 import type { TurnState } from '@xesmona/games';
+import { timeControlFor } from '@xesmona/games/clock';
 import { fleet } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { GrammyError, type Api } from 'grammy';
@@ -19,7 +20,9 @@ import {
   createGame,
   findGame,
   joinGame,
+  readyGame,
   saveGame,
+  setTimeControl,
   upsertUser,
 } from '../games/store';
 import {
@@ -333,12 +336,16 @@ describe.skipIf(!url || !key)('turn notice job (local database)', () => {
     await db.from('telegram_users').delete().in('id', [JOB_ADA.id, JOB_BRUNO.id]);
   });
 
-  /** A game posted with its command in the group and joined by Bruno (seat 1); Ada starts. */
+  /**
+   * A game posted with its command in the group and joined by Bruno (seat 1); Ada starts. A
+   * `competitive` one is switched to its preset first and joined into its `lobby` (ADR 0019).
+   */
   async function started<S extends TurnState = State>(
     engine: { type: string; initialState(seat: 0): S } = fourInARow as unknown as {
       type: string;
       initialState(seat: 0): S;
     },
+    competitive?: { lobby: 'lobby' | 'playing' },
   ): Promise<Game<S>> {
     const game = await createGame<S>(db, {
       botId: 'games',
@@ -351,9 +358,19 @@ describe.skipIf(!url || !key)('turn notice job (local database)', () => {
     if (!game) throw new Error('no game');
     created.push(game.id);
     await attachMessage(db, game.id, JOB_GROUP_ID, messageId++, 77);
-    const waiting = await findGame<S>(db, engine.type, game.id);
+    let waiting = await findGame<S>(db, engine.type, game.id);
     if (!waiting) throw new Error('no game');
-    const joined = await joinGame(db, waiting, JOB_BRUNO, engine.initialState(0));
+    if (competitive) {
+      waiting = await setTimeControl(db, waiting, JOB_ADA.id, timeControlFor(engine.type) ?? null);
+      if (!waiting) throw new Error('stale');
+    }
+    const joined = await joinGame(
+      db,
+      waiting,
+      JOB_BRUNO,
+      engine.initialState(0),
+      competitive?.lobby,
+    );
     if (!joined) throw new Error('stale');
     return joined;
   }
@@ -508,6 +525,43 @@ describe.skipIf(!url || !key)('turn notice job (local database)', () => {
         'place your fleets in Sink the Fleet.',
     );
     expect(await row(game.id)).toMatchObject({ live_seats: [0, 1] });
+  });
+
+  it('mentions only the creator of a competitive lobby, at once, until they are ready', async () => {
+    const game = await started(undefined, { lobby: 'lobby' });
+    // Due at once: no 60 s delay in a lobby (ADR 0019).
+    const { api, sendMessage, deleteMessage } = fakeApi();
+    await run(api);
+    const calls = sendMessage.mock.calls.filter(([chatId]) => chatId === JOB_GROUP_ID);
+    expect(calls.map(([, text]) => text)).toEqual([
+      `<a href="tg://user?id=${JOB_ADA.id}">Ada</a>, @${JOB_BRUNO.username} joined your ` +
+        'competitive game of Four in a row: open it and tap Ready within 2 min.',
+    ]);
+    const live = (await row(game.id))?.live_message_id;
+    expect(await row(game.id)).toMatchObject({ live_seats: [0] });
+
+    // Bruno is ready first: the notice stays. Then Ada: it goes, and once the clock runs the row
+    // goes too (no turn notices in a competitive game).
+    const bruno = await readyGame(db, game, 1, 0);
+    await run(api);
+    expect(deleteMessage).not.toHaveBeenCalled();
+    await readyGame(db, bruno, 0, 0);
+    await run(api);
+    expect(deleteMessage).toHaveBeenCalledWith(JOB_GROUP_ID, live);
+    expect(sendMessage.mock.calls.filter(([chatId]) => chatId === JOB_GROUP_ID)).toHaveLength(1);
+    expect(await row(game.id)).toBeNull();
+  });
+
+  it("asks a setup lobby's creator to place their fleet", async () => {
+    const game = await started(fleet, { lobby: 'playing' });
+    const { api, sendMessage } = fakeApi();
+    await run(api);
+    const text = sendMessage.mock.calls.find(([chatId]) => chatId === JOB_GROUP_ID)?.[1];
+    expect(text).toBe(
+      `<a href="tg://user?id=${JOB_ADA.id}">Ada</a>, @${JOB_BRUNO.username} joined your ` +
+        'competitive game of Sink the Fleet: open it and place your fleet within 2 min.',
+    );
+    expect(await row(game.id)).toMatchObject({ live_seats: [0] });
   });
 
   it('waits out a 429 and gives up on a 403', async () => {

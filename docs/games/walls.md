@@ -190,6 +190,15 @@ Implementation notes:
   drag doesn't scroll or close the Mini App, and 40 px is the right ghost offset. Android and
   Windows not tested yet.
 
+## Competitive mode
+
+Started by `/walls` in a group, the creator can switch the invitation to competitive mode
+([ADR 0019](../adr/0019-competitive-mode.md)): a Fischer clock per player, **3+2** (3 minutes plus 2 seconds per move).
+Both players tap Ready in a 2-minute lobby, a 3 s countdown follows and the clocks run: the
+opponent's above the board, the player's own below. A player whose clock reaches zero loses on
+time. No rematch: the chat suggests `/walls` again. First drafted as 5+3; shortened after play
+tests in Telegram.
+
 ## Verified and pending
 
 Played in production in a group with two accounts on iOS (2026-12-04): it works. **Still to

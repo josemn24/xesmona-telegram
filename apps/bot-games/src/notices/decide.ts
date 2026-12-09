@@ -24,7 +24,7 @@ export interface Decision {
 
 export interface DecideInput {
   notice: NoticeState;
-  game: Pick<Game<unknown>, 'version' | 'status' | 'mode' | 'players'>;
+  game: Pick<Game<unknown>, 'version' | 'status' | 'mode' | 'players' | 'clock'>;
   /** The seats the game waits on (`awaitingSeats` with the game's engine). */
   awaiting: readonly Seat[];
   /** When each player was last seen in the game, by Telegram user id. */
@@ -34,7 +34,37 @@ export interface DecideInput {
 
 const secondsBetween = (from: Date, to: Date) => (to.getTime() - from.getTime()) / 1000;
 
-export function decide({ notice, game, awaiting, seenAt, now }: DecideInput): Decision {
+export function decide(input: DecideInput): Decision {
+  if (input.game.clock)
+    return decideCompetitive(input.notice, input.game.clock, input.game.version);
+  return decideTurn(input);
+}
+
+/**
+ * A competitive game (ADR 0019) gets no turn notices: the clock already presses. In its lobby
+ * only the creator (seat 0) is mentioned, at once: the joiner has just tapped Join, and ADR 0018's
+ * delay and cooldown would bring the notice after a 2-minute lobby is over. One notice per lobby,
+ * deleted when the creator is ready (tapped "Ready" or placed their fleet) or the lobby ends.
+ * No presence check: a waiting invitation has no Open game button, so the creator can't be
+ * watching yet.
+ */
+function decideCompetitive(
+  notice: NoticeState,
+  clock: NonNullable<Game<unknown>['clock']>,
+  version: number,
+): Decision {
+  const creatorReady = clock.lobby?.ready.includes(0) ?? true;
+  const decision = (next: NextStep): Decision => ({
+    deleteLive: notice.live !== null && creatorReady,
+    next,
+  });
+  if (notice.version !== version) return decision({ kind: 'skip' });
+  if (!clock.lobby) return decision({ kind: 'drop' });
+  if (creatorReady || notice.live) return decision({ kind: 'idle' });
+  return decision({ kind: 'send', seats: [0] });
+}
+
+function decideTurn({ notice, game, awaiting, seenAt, now }: DecideInput): Decision {
   const playing = game.status === 'playing' && game.mode === 'pvp';
   // A notice stays while a player it mentions is still awaited (they haven't moved).
   const deleteLive =

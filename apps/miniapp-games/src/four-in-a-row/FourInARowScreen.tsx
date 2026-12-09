@@ -13,7 +13,7 @@ const MOVE_ERRORS: Partial<Record<MoveError, string>> = { column_full: 'That col
 
 export default function FourInARowScreen({ snapshot: lookup }: { snapshot: GameLookup }) {
   // The lookup's gameType picked this screen, so the state is Four in a row's.
-  const { snapshot, outcome, notice, channel, sending, play } = useGame(
+  const { snapshot, outcome, notice, channel, sending, play, clock } = useGame(
     fourInARow,
     lookup as GameSnapshot<State>,
     MOVE_ERRORS,
@@ -28,6 +28,7 @@ export default function FourInARowScreen({ snapshot: lookup }: { snapshot: GameL
       sending={sending}
       notice={notice}
       channel={channel}
+      clock={clock}
       seatColor={seatColor}
     >
       <Board

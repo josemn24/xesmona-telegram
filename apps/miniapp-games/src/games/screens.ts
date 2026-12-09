@@ -18,3 +18,15 @@ export const SCREENS: Record<string, () => Promise<{ default: GameScreen }>> = {
 export function screenLoader(gameType: string) {
   return Object.hasOwn(SCREENS, gameType) ? SCREENS[gameType] : undefined;
 }
+
+/**
+ * The chat command that starts each game, for the end of a competitive game, which has no rematch
+ * (ADR 0019): "Start another with /walls". Must match each game's `command` in apps/bot-games; screens.test.ts checks the keys.
+ */
+export const GAME_COMMANDS: Record<string, string> = {
+  'four-in-a-row': 'four',
+  walls: 'walls',
+  'wall-race': 'wallsrace',
+  'dots-and-boxes': 'boxes',
+  fleet: 'fleet',
+};

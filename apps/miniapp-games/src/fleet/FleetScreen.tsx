@@ -49,7 +49,7 @@ function ShipsLeft({ view, owner }: { view: FleetView; owner: Seat }) {
 
 export default function FleetScreen({ snapshot: lookup }: { snapshot: GameLookup }) {
   // The lookup's gameType picked this screen, so the state is Sink the Fleet's view.
-  const { snapshot, outcome, notice, channel, sending, pending, play } = useGame(
+  const { snapshot, outcome, notice, channel, sending, pending, play, clock } = useGame(
     fleet,
     lookup as GameSnapshot<FleetView>,
     MOVE_ERRORS,
@@ -83,6 +83,7 @@ export default function FleetScreen({ snapshot: lookup }: { snapshot: GameLookup
     channel,
     seatColor,
     seatBelow: (seat: Seat) => <ShipsLeft view={view} owner={seat} />,
+    clock,
   };
 
   // Setup: place my fleet, then wait for the other player's.
