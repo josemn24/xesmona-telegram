@@ -1,26 +1,44 @@
 // One turn of any game: the player's move and, vs bot, the bot's reply, saved together so the
 // game changes once per turn (ADR 0005). The engine decides; the store makes sure only one
 // change per version is saved. Callers check the version first: how they answer a stale one
-// differs (the chat also queues a redraw).
+// differs (the chat also queues a redraw). In a competitive game the save also runs the clock
+// (ADR 0019): this says who moved and whose clock runs next, the database measures the time.
 import type { Db } from '@xesmona/contracts';
 import { other, type GameEngine, type Seat, type TurnState } from '@xesmona/games';
+import { runningSeatAfter } from '@xesmona/games/clock';
 import type { Game, SavedMove } from './model';
-import { saveGame, type SaveInput } from './store';
+import { RefusedError, saveGame, type SaveInput } from './store';
 
 /** Most bot moves saved after one human move (ADR 0015). */
 export const MAX_BOT_MOVES = 100;
 
 /** Why a move is refused. Each is also an `ApiErrorCode`, so the API returns it as `code`. */
-export type TurnError = 'not_playing' | 'invalid_move' | 'not_your_turn' | 'stale';
+export type TurnError =
+  | 'not_playing'
+  | 'invalid_move'
+  | 'not_your_turn'
+  | 'stale'
+  // Competitive mode (ADR 0019): a move during the start countdown, a setup move after its
+  // lobby's deadline, and a move that came after the mover's time ran out.
+  | 'not_started'
+  | 'not_in_lobby'
+  | 'flagged';
 
 /** `reason` is the engine's own error, when its `applyMove` refused the move. */
-type Refusal<MoveError extends string> = { ok: false; error: TurnError; reason?: MoveError };
+type Refusal<MoveError extends string> = {
+  ok: false;
+  error: Exclude<TurnError, 'flagged'>;
+  reason?: MoveError;
+};
+
+/** The move came after the mover's time ran out: it wasn't saved, and `game` ended on time. */
+type Flagged<State> = { ok: false; error: 'flagged'; reason?: undefined; game: Game<State> };
 
 export type NextTurn<State, MoveError extends string> =
   { ok: true; save: SaveInput<State> } | Refusal<MoveError>;
 
 export type TurnResult<State, MoveError extends string> =
-  { ok: true; game: Game<State> } | Refusal<MoveError>;
+  { ok: true; game: Game<State> } | Refusal<MoveError> | Flagged<State>;
 
 /** The status and result to save for a state. */
 export function outcomeFields<State extends TurnState>(
@@ -81,9 +99,13 @@ export function nextTurn<State extends TurnState, Move, MoveError extends string
     moves.push({ seat: botSeat, move: engine.encodeMove(botMove) });
   }
 
+  // A competitive game charges the mover's clock and starts the clock of the seat it now waits
+  // on (ADR 0019). Casual saves leave both out, as before.
+  const clock = game.clock && { mover: seat, runningSeat: runningSeatAfter(engine, state) };
+
   return {
     ok: true,
-    save: { state, round: game.round, moves, ...outcomeFields(engine, state) },
+    save: { state, round: game.round, moves, ...outcomeFields(engine, state), ...clock },
   };
 }
 
@@ -114,7 +136,20 @@ export async function playTurn<State extends TurnState, Move, MoveError extends 
 ): Promise<TurnResult<State, MoveError>> {
   const next = nextTurn(engine, game, seat, input, rng);
   if (!next.ok) return next;
-  const saved = await saveGame(db, game, next.save);
+  let saved: Game<State> | undefined;
+  try {
+    saved = await saveGame(db, game, next.save);
+  } catch (error) {
+    // A competitive game refuses a move during its start countdown, and a setup move after its
+    // lobby's deadline (ADR 0019). A move is never a rematch, so `no_rematch` is a bug.
+    if (error instanceof RefusedError && error.code !== 'no_rematch') {
+      return { ok: false, error: error.code };
+    }
+    throw error;
+  }
   // Someone else changed the game first (e.g. the other player's simultaneous move).
-  return saved ? { ok: true, game: saved } : { ok: false, error: 'stale' };
+  if (!saved) return { ok: false, error: 'stale' };
+  // Only a move that came too late ends a game on time from here: it wasn't saved (ADR 0019).
+  if (saved.clock?.endReason === 'flag') return { ok: false, error: 'flagged', game: saved };
+  return { ok: true, game: saved };
 }

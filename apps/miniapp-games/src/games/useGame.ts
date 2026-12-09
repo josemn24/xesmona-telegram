@@ -4,10 +4,10 @@
 // its moves wait for the server, and its broadcasts carry no state, so they trigger a fetch.
 // Every change the player sees also gets its haptic (games/feedback.ts).
 import type { GameEngine, TurnState } from '@xesmona/games';
-import type { GameSnapshot, MoveRequest } from '@xesmona/games/api';
-import { on } from '@tma.js/sdk-react';
+import type { FlaggedResponse, GameSnapshot, MoveRequest } from '@xesmona/games/api';
+import { closingBehavior, on } from '@tma.js/sdk-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../api';
+import { api, serverSkewMs } from '../api';
 import { subscribeToGame, type ChannelStatus } from '../realtime';
 import { feel, rejected } from '../telegram';
 import { ApiError, GENERIC_ERROR, messageFor } from './errors';
@@ -48,6 +48,10 @@ export function useGame<
   const [sending, setSending] = useState(false);
   // The move being sent, for games whose moves can't be shown before the server's answer.
   const [pending, setPending] = useState<Move>();
+  // A competitive game's "Ready" on its way (ADR 0019).
+  const [readying, setReadying] = useState(false);
+  // The version a flag was last asked at: one call per running clock at zero.
+  const flaggedAt = useRef<number>(undefined);
   // The latest server version seen: older answers or broadcasts never overwrite newer state.
   const serverVersion = useRef(initial.version);
   // When the last move was refused (see QUIET_AFTER_REJECTED_MS).
@@ -172,6 +176,12 @@ export function useGame<
         const body: MoveRequest = { version: snapshot.version, move: engine.encodeMove(move) };
         accept(await api<GameSnapshot<View>>(`${path}/moves`, { method: 'POST', body }));
       } catch (error) {
+        // The move came after the time ran out: the answer is the game ended on time (ADR 0019),
+        // whose own end haptic says so.
+        if (error instanceof ApiError && error.code === 'flagged') {
+          accept((error.body as FlaggedResponse).game as GameSnapshot<View>);
+          return;
+        }
         setNotice(messageFor(error, GENERIC_ERROR));
         rejectedAt.current = Date.now();
         rejected();
@@ -184,8 +194,48 @@ export function useGame<
     [accept, engine, hidden, moveErrors, path, refresh, sending, snapshot],
   );
 
+  // "Ready" in a competitive game's ready lobby (ADR 0019); the answer or the broadcast shows it.
+  const ready = useCallback(async () => {
+    if (snapshot.you === null || readying) return;
+    setNotice(undefined);
+    setReadying(true);
+    try {
+      accept(await api<GameSnapshot<View>>(`${path}/ready`, { method: 'POST' }));
+    } catch (error) {
+      setNotice(messageFor(error, GENERIC_ERROR));
+      await refresh();
+    } finally {
+      setReadying(false);
+    }
+  }, [accept, path, readying, refresh, snapshot.you]);
+
+  // The running clock reached zero on screen: ask the server, which checks with its own clock and
+  // ends the game if the time is really up (ADR 0019). Once per version, so a clock that's still
+  // a little ahead on the server is asked again after the next change, not every frame.
+  const flag = useCallback(() => {
+    if (flaggedAt.current === snapshot.version) return;
+    flaggedAt.current = snapshot.version;
+    api<GameSnapshot<View>>(`${path}/flag`, { method: 'POST' }).then(accept, () => undefined);
+  }, [accept, path, snapshot.version]);
+
+  // While a competitive game waits in its lobby or is played, a swipe or a tap on Close asks
+  // first: the clock doesn't stop (ADR 0019).
+  const live =
+    snapshot.clock !== null && (snapshot.status === 'lobby' || snapshot.status === 'playing');
+  useEffect(() => {
+    if (!live || !closingBehavior.enableConfirmation.isAvailable()) return;
+    closingBehavior.enableConfirmation();
+    return () => {
+      if (closingBehavior.disableConfirmation.isAvailable()) closingBehavior.disableConfirmation();
+    };
+  }, [live]);
+
+  // A game lost on time has no outcome in its state: the saved result says it (ADR 0019).
   const outcome = useMemo(
-    () => (hidden ? savedOutcome(snapshot) : engine.outcome(snapshot.state as unknown as State)),
+    () =>
+      hidden
+        ? savedOutcome(snapshot)
+        : (engine.outcome(snapshot.state as unknown as State) ?? savedOutcome(snapshot)),
     [engine, hidden, snapshot],
   );
 
@@ -202,5 +252,10 @@ export function useGame<
     feel(feedback);
   }, [game, outcome, snapshot]);
 
-  return { snapshot, outcome, notice, channel, sending, pending, play };
+  const clock = useMemo(
+    () => ({ skewMs: serverSkewMs, ready, readying, flag }),
+    [flag, ready, readying],
+  );
+
+  return { snapshot, outcome, notice, channel, sending, pending, play, clock };
 }

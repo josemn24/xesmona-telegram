@@ -11,7 +11,11 @@ rematch in competitive games, lobby notices outside ADR 0018's delay and cooldow
 when a setup lobby ends, and a setup lobby that ends only when both seats have moved (not as
 soon as the game waits on one seat). Revised again before building A and B: the creator always
 starts (an accepted bias), server outages are compensated, epoch milliseconds in the clock
-snapshot, and the `XC` error class.
+snapshot, and the `XC` error class. A and B built (2026-12-09). Revised again while building C:
+the server maps the clock from the columns (checked against `game_clock`), and a setup move
+after its lobby's deadline raises `not_in_lobby` instead of being stale. C, D and E built
+(2026-12-09); E checked in the browser preview against the local server, then
+checked in Telegram with the test bot (2026-12-09). Still to do: the rest of F (presets, release).
 
 ## Principles
 
@@ -120,8 +124,9 @@ not null`: both hold only open competitive games, so the tick costs nothing with
   code, never by message text. Not the `P0` class: PostgREST answers `P0` codes other than
   `P0001` with HTTP 500, and unknown classes with 400.
 - **Helpers**: `clock_left_ms(game, at)` (the running seat's time left), `game_clock(game)` (the
-  `ClockSnapshot` as JSON, for the broadcast and, as a PostgREST computed field, for C's
-  snapshots), `flag_locked_game(game)` (ends a game the caller has locked on time).
+  `ClockSnapshot` as JSON, for the broadcast; C's store builds the same shape from the columns
+  and a DB test keeps both equal), `flag_locked_game(game)` (ends a game the caller has locked
+  on time).
 - **Outages** (ADR section 5): a one-row `clock_heartbeat` keeps the last tick.
   `compensate_clock_gap()` reads it without a lock; past 5 s it locks the row, checks again,
   moves `clock_since` and `lobby_deadline` of every open competitive game forward by the gap
@@ -158,8 +163,9 @@ not null`: both hold only open competitive games, so the tick costs nothing with
      flag. Otherwise add `increment_ms`.
   3. **In a setup lobby** (`lobby_deadline is not null`, no clock running), steps 1 and 2 don't
      apply: no clock has started, so a setup move is never refused with `not_started` nor
-     flagged. A move after `lobby_deadline` is refused as stale: the game is about to be
-     cancelled, and `clock_tick()` does it within a second. Before it, the move is saved, the
+     flagged. A move after `lobby_deadline` raises `not_in_lobby` (`XC002`), not stale: a setup
+     move may be simultaneous, and a stale one would be retried (ADR 0014). The game is about to
+     be cancelled, and `clock_tick()` does it within a second. Before it, the move is saved, the
      mover is added to `lobby_ready`, and then:
      - if both seats are in `lobby_ready` and `p_running_seat` is not null, the lobby ends:
        `clock_seat = p_running_seat`, `clock_since = now() + 3 s`, `lobby_deadline = null`;
@@ -227,13 +233,15 @@ reviewed.
 `apps/bot-games/src/games/` and `apps/bot-games/src/api/`.
 
 - **Model and store** (`model.ts`, `store.ts`): `GameStatus` gains `'lobby'`; `Game` gains
-  `clock: GameClock | null`, mapped from the new columns. New `setTimeControl`, `readyGame`,
-  `flagGame`, `clockTick`; `joinGame` passes the status from `lobbyKind`. Errors mapped by
-  SQLSTATE.
-- **Turns** (`turns.ts`): `nextTurn` computes `runningSeatAfter` for the new state and
-  `playTurn` passes it with the mover. A flagged save becomes
-  `{ ok: false, error: 'flagged', game }`; `not_started` becomes its own error. `retryStale`
-  retries neither.
+  `clock: ClockSnapshot | null`, mapped from the new columns (`toClock`) in the shape of
+  `game_clock`, so every query and function result has it without a second request; a DB test
+  checks both agree in every state. New `setTimeControl`, `readyGame`, `flagGame`, `clockTick`;
+  `joinGame` passes the status from `lobbyKind`. Refusals mapped by SQLSTATE to a
+  `RefusedError` (`not_started`, `not_in_lobby`, `no_rematch`); `XC004` fails like any error.
+- **Turns** (`turns.ts`): for a competitive game, `nextTurn` adds the mover and
+  `runningSeatAfter` for the new state; casual saves stay as they were. A flagged save becomes
+  `{ ok: false, error: 'flagged', game }`; `not_started` and `not_in_lobby` become their own
+  errors. `retryStale` retries none of them.
 - **Server time**: every Mini App API response carries a `Server-Time` header from the Node
   clock. The server and the database run on NTP-synced hosts; the skew that matters is the
   user's phone, which can be minutes off.
@@ -242,13 +250,16 @@ reviewed.
     snapshot.
   - `POST /api/games/<type>/:id/flag`: any player or spectator; calls `flag_game`; returns the
     snapshot whether or not it flagged.
-  - `POST /:id/moves`: 409 `not_started` during the countdown; 409 `flagged` with the finished
-    snapshot, so the client shows the end at once.
+  - `POST /:id/moves`: 409 `not_started` during the countdown; 409 `not_in_lobby` for a setup
+    move after its deadline; 409 `flagged` with the finished snapshot (`FlaggedResponse`), so
+    the client shows the end at once.
 - **Tick timer**, next to the render worker but separate from it, every 1 s: `clockTick()`.
   No Telegram calls, so a slow render can't delay a flag; status changes queue their renders
   through the existing trigger. Logs only non-zero counts.
 - **Tests**: API routes with signed `initData` (ready, flag, moves during the countdown and
-  after the flag, spectators, `Server-Time` present); the tick against the local database.
+  after the flag, spectators, `Server-Time` present); the tick against the local database. The
+  heartbeat is global, so a suite that simulates an outage would shift another suite's clocks:
+  `apps/bot-games` runs its test files one at a time (`vitest.config.ts`).
 
 **Done when:** `pnpm check` and the DB tests pass. Still nothing visible in Telegram.
 

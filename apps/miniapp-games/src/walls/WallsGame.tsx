@@ -46,7 +46,7 @@ interface WallsGameProps {
 }
 
 export function WallsGame({ lookup, variant, name, turnForSeat1 }: WallsGameProps) {
-  const { snapshot, outcome, notice, channel, sending, play } = useGame(
+  const { snapshot, outcome, notice, channel, sending, play, clock } = useGame(
     variant.engine,
     lookup as GameSnapshot<State>,
     MOVE_ERRORS,
@@ -70,6 +70,7 @@ export function WallsGame({ lookup, variant, name, turnForSeat1 }: WallsGameProp
       sending={sending}
       notice={drag.notice ?? notice}
       channel={channel}
+      clock={clock}
       seatColor={(seat: Seat) => PAWN_COLORS[seat].fill}
       seatBelow={(seat: Seat) => <WallsLeft left={state.wallsLeft[seat]} />}
     >

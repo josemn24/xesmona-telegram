@@ -1,5 +1,6 @@
 // User-facing texts shared by every game in the chat (English for now; i18n will use
 // Telegram's language_code). Game-specific texts live with each game.
+import { formatTimeControl, type ClockSnapshot } from '@xesmona/games/clock';
 
 /** What the texts need to know about a game (a `ChatGame`). */
 interface Described {
@@ -24,15 +25,54 @@ export const MESSAGES = {
   onlyCreator: 'Only the player who sent the invitation can choose this.',
   expired: 'This invitation expired: send a new one.',
   error: 'Something went wrong, try again.',
+  noRematch: 'Competitive games have no rematch: send the command again for a new one.',
 } as const;
+
+// --- Competitive mode (ADR 0019) --------------------------------------------------------
+
+/** "⏱ Competitive · 5+3": on the invitation, the lobby and the game in play. */
+export const competitiveLine = (preset: string) => `⏱ Competitive · ${preset}`;
+
+/** Lobbies last 2 minutes (`join_game` in supabase/schemas/20_functions.sql). */
+const LOBBY_MINUTES = 2;
+
+/**
+ * What a competitive lobby waits for: both players' "Ready", or for a game whose setup is its
+ * lobby (Sink the Fleet), both fleets.
+ */
+export const lobbyLine = (setup: boolean) =>
+  `Waiting for both players to ${setup ? 'place their fleets' : 'be ready'} · ${LOBBY_MINUTES} min`;
+
+/** The end of a competitive game: there is no rematch, so the command starts another. */
+/** A competitive game's message while it waits in its lobby. */
+export const lobbyText = (
+  game: Described,
+  preset: string,
+  players: readonly [string, string],
+  setup: boolean,
+) =>
+  `${game.name} · ${competitiveLine(preset)}\n${players[0]} vs ${players[1]}\n\n${lobbyLine(setup)}`;
+
+export const playAgainHint = (game: Described) => `Start another with /${game.command}.`;
+
+export const wonOnTimeText = (winner: string) => `⏱ ${winner} won on time.`;
+
+export const cancelledText = (game: Described) =>
+  `Not started: a player wasn't ready. ${playAgainHint(game)}`;
 
 export const ownGameText = (game: Described) =>
   withBot(game)
     ? 'You created this game: wait for someone to join, or play vs the bot.'
     : 'You created this game: wait for someone to join.';
 
-export const invitationText = (game: Described, player: string) =>
+/** `clock` is set on a competitive invitation (ADR 0019): it shows the preset. */
+export const invitationText = (
+  game: Described,
+  player: string,
+  clock?: Pick<ClockSnapshot, 'timeControl'> | null,
+) =>
   `${player} wants to play ${game.name}. Who's in?` +
+  (clock ? `\n${competitiveLine(formatTimeControl(clock.timeControl))}` : '') +
   (withBot(game) ? '\n\nOr play against the bot.' : '');
 
 export const levelText = (game: Described, player: string) =>

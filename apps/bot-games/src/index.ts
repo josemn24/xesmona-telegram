@@ -2,11 +2,12 @@ import { defineBot } from '@xesmona/contracts';
 import { InlineKeyboard } from 'grammy';
 import { gamesApi } from './api';
 import { CHAT_GAMES, gameViews } from './catalog';
+import { startClockTicker } from './games/clock';
 import { chatView, inlineResults, registerInvitations } from './games/invitations';
 import { startWorker } from './games/render';
 import { processNotices } from './notices/worker';
 import { displayName } from './games/model';
-import { upsertUser } from './games/store';
+import { clockTick, upsertUser } from './games/store';
 import { REMINDERS_LINE, startLine } from './games/texts';
 
 export const gamesBot = defineBot({
@@ -59,6 +60,13 @@ export const gamesBot = defineBot({
       CHAT_GAMES.filter((game) => game.play.miniApp).map((game) => [game.engine.type, game]),
     );
     const jobs = miniAppUrl ? [() => processNotices(bot.api, db, { games, miniAppUrl })] : [];
-    return startWorker(bot.api, db, gameViews(config), { jobs });
+    const stops = [
+      startWorker(bot.api, db, gameViews(config), { jobs }),
+      // Competitive clocks (ADR 0019), on a timer of their own: a slow render can't delay a flag.
+      startClockTicker(() => clockTick(db)),
+    ];
+    return async () => {
+      await Promise.all(stops.map((stop) => stop()));
+    };
   },
 });

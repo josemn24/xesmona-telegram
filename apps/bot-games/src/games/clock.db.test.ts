@@ -13,7 +13,20 @@ import { other, type Seat } from '@xesmona/games';
 import { fleet, randomFleet, type State as FleetState } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { attachMessage, createGame, upsertUser } from './store';
+import {
+  attachMessage,
+  clockTick,
+  createGame,
+  findGame,
+  flagGame,
+  joinGame,
+  readyGame,
+  RefusedError,
+  saveGame,
+  setTimeControl as setGameTimeControl,
+  upsertUser,
+} from './store';
+import { playTurn } from './turns';
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -495,9 +508,9 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
       const first = result((await placeFleet(lobby, 1, 0)).data);
       if (!first) throw new Error('stale');
       await shift(lobby.id, { lobby_deadline: -LOBBY_MS - 1_000 });
+      // Not stale: a fleet is a simultaneous move, and a stale one would be retried (ADR 0014).
       const late = await placeFleet(first, 0, 0);
-      expect(late.error).toBeNull();
-      expect(result(late.data)).toBeNull();
+      expect(late.error?.code).toBe('XC002');
 
       await db.rpc('clock_tick');
       expect(await row(lobby.id)).toMatchObject({
@@ -645,6 +658,188 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
       runningSeat: 0,
       since: at(game.clock_since),
       lobby: null,
+    });
+  });
+
+  // The server's side of the same functions: the store's mapping and refusals, and turns.
+  describe('store and turns', () => {
+    const TC = { baseMs: BASE, incrementMs: INCREMENT };
+
+    async function load<S = State>(id: string, type = 'four-in-a-row') {
+      const game = await findGame<S>(db, type, id);
+      if (!game) throw new Error('no game');
+      return game;
+    }
+
+    /** What `promise` was refused with, or undefined if it wasn't. */
+    function refusal(promise: Promise<unknown>) {
+      return promise.then(
+        () => undefined,
+        (error: unknown) => {
+          if (error instanceof RefusedError) return error.code;
+          throw error;
+        },
+      );
+    }
+
+    async function gameClock(id: string) {
+      const { data, error } = await db
+        .from('games')
+        .select('clock:game_clock')
+        .eq('id', id)
+        .single();
+      if (error) throw error;
+      return (data as unknown as { clock: unknown }).clock;
+    }
+
+    it('maps the clock as game_clock builds it, in every state', async () => {
+      const oneReady = await join(await competitive());
+      await ready(oneReady, 1);
+      const flagged = await started();
+      await shift(flagged.id, { clock_since: -(BASE + 1_000) });
+      await db.rpc('flag_game', { p_game_id: flagged.id });
+      const cancelled = await join(await competitive());
+      await shift(cancelled.id, { lobby_deadline: -LOBBY_MS - 1_000 });
+      await db.rpc('clock_tick');
+
+      const games = [
+        await invitation(),
+        await competitive(),
+        await join(await competitive()),
+        oneReady,
+        await join(await competitive({ type: 'fleet' }), 'playing'),
+        await started(),
+        flagged,
+        cancelled,
+      ];
+      for (const game of games) {
+        const loaded = await load(game.id, game.game_type);
+        expect(loaded.clock, game.id).toEqual(await gameClock(game.id));
+      }
+      // The states were reached.
+      expect((await load(flagged.id)).clock?.endReason).toBe('flag');
+      expect((await load(cancelled.id)).clock?.endReason).toBe('cancelled');
+    });
+
+    it('switches an invitation between competitive and casual, only for its creator', async () => {
+      const game = await load((await invitation()).id);
+      expect(game.clock).toBeNull();
+      expect(await setGameTimeControl(db, game, BRUNO.id, TC)).toBeUndefined();
+      const on = await setGameTimeControl(db, game, ADA.id, TC);
+      expect(on?.clock).toEqual({
+        timeControl: TC,
+        ms: [BASE, BASE],
+        runningSeat: null,
+        since: null,
+        lobby: null,
+        endReason: null,
+      });
+      const off = on && (await setGameTimeControl(db, on, ADA.id, null));
+      expect(off).toMatchObject({ status: 'waiting', clock: null });
+    });
+
+    it('joins either lobby, and starts a ready lobby once both are ready', async () => {
+      const invited = await load((await competitive()).id);
+      const lobby = await joinGame(db, invited, BRUNO, invited.state, 'lobby');
+      if (!lobby) throw new Error('stale join');
+      expect(lobby).toMatchObject({ status: 'lobby', clock: { lobby: { ready: [] } } });
+
+      const fleetInvited = await load<FleetState>(
+        (await competitive({ type: 'fleet' })).id,
+        'fleet',
+      );
+      expect(await joinGame(db, fleetInvited, BRUNO, fleetInvited.state, 'playing')).toMatchObject({
+        status: 'playing',
+        clock: { runningSeat: null, lobby: { ready: [] } },
+      });
+
+      const one = await readyGame(db, lobby, 1, 0);
+      expect(one.clock?.lobby?.ready).toEqual([1]);
+      const both = await readyGame(db, one, 0, 0);
+      expect(both).toMatchObject({ status: 'playing', clock: { runningSeat: 0, lobby: null } });
+      // `since` is the database's clock: the same machine's, give or take the test's own time.
+      expect((both.clock?.since ?? 0) - Date.now()).toBeGreaterThan(COUNTDOWN_MS - SLACK_MS);
+      expect(await refusal(readyGame(db, both, 0, 0))).toBe('not_in_lobby');
+    });
+
+    it('plays a competitive turn: the countdown, the clock and a late move', async () => {
+      const lobby = await join(await competitive());
+      await ready(lobby, 0);
+      await ready(lobby, 1);
+      const counting = await load(lobby.id);
+      expect(await playTurn(db, fourInARow, counting, 0, { column: 3 })).toEqual({
+        ok: false,
+        error: 'not_started',
+      });
+
+      await shift(lobby.id, { clock_since: -COUNTDOWN_MS });
+      const moved = await playTurn(db, fourInARow, await load(lobby.id), 0, { column: 3 });
+      if (!moved.ok) throw new Error(moved.error);
+      expect(moved.game.clock?.runningSeat).toBe(1);
+      expect(moved.game.clock?.ms[0]).toBeGreaterThan(BASE + INCREMENT - SLACK_MS);
+
+      await shift(lobby.id, { clock_since: -(BASE + 1_000) });
+      const late = await playTurn(db, fourInARow, await load(lobby.id), 1, { column: 3 });
+      expect(late).toMatchObject({
+        ok: false,
+        error: 'flagged',
+        game: {
+          status: 'finished',
+          winnerSeat: 0,
+          clock: { endReason: 'flag', runningSeat: null, ms: [expect.any(Number), 0] },
+        },
+      });
+      expect(await movesOf(lobby.id)).toHaveLength(1);
+    });
+
+    it("plays Sink the Fleet's setup lobby through turns", async () => {
+      const place = (game: Awaited<ReturnType<typeof load<FleetState>>>, seat: Seat) =>
+        playTurn(db, fleet, game, seat, fleet.encodeMove({ fleet: randomFleet(Math.random) }));
+
+      const lobby = await join(await competitive({ type: 'fleet' }), 'playing');
+      const first = await place(await load<FleetState>(lobby.id, 'fleet'), 1);
+      if (!first.ok) throw new Error(first.error);
+      expect(first.game.clock).toMatchObject({ runningSeat: null, lobby: { ready: [1] } });
+      const second = await place(first.game, 0);
+      if (!second.ok) throw new Error(second.error);
+      expect(second.game.clock).toMatchObject({ runningSeat: 0, lobby: null });
+
+      const late = await join(await competitive({ type: 'fleet' }), 'playing');
+      await shift(late.id, { lobby_deadline: -LOBBY_MS - 1_000 });
+      expect(await place(await load<FleetState>(late.id, 'fleet'), 0)).toEqual({
+        ok: false,
+        error: 'not_in_lobby',
+      });
+    });
+
+    it('refuses a rematch of a competitive game', async () => {
+      const game = await started();
+      await shift(game.id, { clock_since: -(BASE + 1_000) });
+      const over = await flagGame(db, await load(game.id));
+      if (!over) throw new Error('not flagged');
+      const rematch = saveGame(db, over, {
+        state: fourInARow.initialState(1),
+        status: 'playing',
+        round: 1,
+        moves: [],
+      });
+      expect(await refusal(rematch)).toBe('no_rematch');
+    });
+
+    it('flags only at zero, and ticks', async () => {
+      const game = await load((await started()).id);
+      expect(await flagGame(db, game)).toBeUndefined();
+      await shift(game.id, { clock_since: -(BASE + 1_000) });
+      expect(await flagGame(db, game)).toMatchObject({
+        status: 'finished',
+        winnerSeat: 1,
+        clock: { endReason: 'flag' },
+      });
+      expect(await clockTick(db)).toEqual({
+        flagged: expect.any(Number),
+        cancelled: expect.any(Number),
+        shifted: expect.any(Number),
+      });
     });
   });
 

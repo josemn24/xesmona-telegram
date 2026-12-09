@@ -12,6 +12,8 @@ export interface NoticeState {
   changedAt: Date;
   /** The change started the game (the second player joined). */
   isStart: boolean;
+  /** The game is in a competitive lobby (ADR 0019): the notice asks the creator to get ready. */
+  isLobby: boolean;
   /** Failed sends for this change. */
   attempts: number;
   /** The notice shown in the chat, if any. */
@@ -32,6 +34,7 @@ function toNotice(row: NoticeRow): NoticeState {
     version: row.version,
     changedAt: new Date(row.changed_at),
     isStart: row.is_start,
+    isLobby: row.is_lobby,
     attempts: row.attempts,
     live:
       row.live_message_id === null

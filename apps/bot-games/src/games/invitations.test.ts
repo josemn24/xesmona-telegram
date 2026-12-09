@@ -1,10 +1,12 @@
 // The shared invitation code without a database: buttons, texts and inline results of every game
 // in the bot's list. The handlers themselves are covered by tic-tac-toe/handlers.db.test.ts.
-import type { TurnState } from '@xesmona/games';
+import type { Seat, TurnState } from '@xesmona/games';
+import { timeControlFor, type ClockSnapshot } from '@xesmona/games/clock';
 import type { InlineKeyboard } from 'grammy';
 import { describe, expect, it } from 'vitest';
 import { CHAT_GAMES, MINIAPP_GAMES } from '../catalog';
 import { dotsAndBoxesGame } from '../dots-and-boxes/game';
+import { fleetGame } from '../fleet/game';
 import { fourInARowGame } from '../four-in-a-row/game';
 import { rockPaperScissorsGame } from '../rock-paper-scissors/game';
 import { ticTacToeGame } from '../tic-tac-toe/game';
@@ -77,7 +79,7 @@ describe('callback data', () => {
       const view = chatView(game, MINIAPP_URL) ?? fail();
       const waiting = gameFor(game, { status: 'waiting', mode: null, version });
       const keyboards = [
-        invitationKeyboard(game, waiting),
+        invitationKeyboard(game, waiting, { competitive: true }),
         levelKeyboard(game, waiting),
         inlineInvitationKeyboard(game, creator),
         inlineLevelKeyboard(game, creator),
@@ -468,3 +470,95 @@ describe('Dots and boxes', () => {
 function fail(): never {
   throw new Error('expected a value');
 }
+
+describe('competitive mode (ADR 0019)', () => {
+  const BEN = { seat: 1, kind: 'human', telegramUserId: 2, displayName: 'Ben' } as const;
+  const GROUP = { chatId: -100, messageId: 5, threadId: null };
+  const walls = chatView<TurnState>(wallsGame, MINIAPP_URL) ?? fail();
+  const fleet = chatView<TurnState>(fleetGame, MINIAPP_URL) ?? fail();
+  const link = `${MINIAPP_URL}?startapp=${HEX}`;
+
+  const clock = (fields: Partial<ClockSnapshot> = {}): ClockSnapshot => ({
+    timeControl: timeControlFor('walls') ?? fail(),
+    ms: [300_000, 300_000],
+    runningSeat: null,
+    since: null,
+    lobby: null,
+    endReason: null,
+    ...fields,
+  });
+  const lobby = (ready: Seat[] = []) => clock({ lobby: { ready, deadline: 0 } });
+  const competitive = (game: ChatGame<TurnState>, fields: Partial<Game<TurnState>>) =>
+    gameFor(game, { players: [ADA, BEN], round: 0, message: GROUP, ...fields });
+
+  it('offers the toggle only in groups, for games with a preset', () => {
+    const waiting = gameFor(wallsGame, { status: 'waiting', mode: null, version: 3 });
+    expect(buttons(invitationKeyboard(wallsGame, waiting))).toEqual([
+      `wlj:${HEX}:3`,
+      `wlb:${HEX}:3`,
+    ]);
+    expect(buttons(invitationKeyboard(wallsGame, waiting, { competitive: true }))).toEqual([
+      `wlj:${HEX}:3`,
+      `wlb:${HEX}:3`,
+      `wlc:${HEX}:3`,
+    ]);
+    const ttt = gameFor(ticTacToeGame, { status: 'waiting', mode: null });
+    expect(buttons(invitationKeyboard(ticTacToeGame, ttt, { competitive: true }))).toHaveLength(2);
+  });
+
+  it('labels the toggle with the mode it switches to, and shows the preset', () => {
+    const label = (game: Game<TurnState>) =>
+      walls(game)
+        .keyboard.inline_keyboard.flat()
+        .map((b) => b.text);
+    const casual = gameFor(wallsGame, { status: 'waiting', mode: null, players: [ADA] });
+    const inGroup = { ...casual, message: GROUP };
+    expect(label(casual)).not.toContain('⏱ Competitive');
+    expect(label(inGroup)).toContain('⏱ Competitive');
+    const timed = { ...inGroup, clock: clock() };
+    expect(label(timed)).toContain('⏱ Casual');
+    expect(walls(timed).text).toBe(
+      "Ada wants to play Walls. Who's in?\n⏱ Competitive · 5+3\n\nOr play against the bot.",
+    );
+  });
+
+  it('shows a ready lobby and a setup lobby with only the Open game button', () => {
+    const ready = walls(competitive(wallsGame, { status: 'lobby', clock: lobby() }));
+    expect(ready.text).toBe(
+      'Walls · ⏱ Competitive · 5+3\nAda vs Ben\n\nWaiting for both players to be ready · 2 min',
+    );
+    expect(buttons(ready.keyboard)).toEqual([link]);
+    const setup = fleet(
+      competitive(fleetGame, {
+        status: 'playing',
+        clock: { ...lobby([1]), timeControl: timeControlFor('fleet') ?? fail() },
+      }),
+    );
+    expect(setup.text).toContain('Waiting for both players to place their fleets · 2 min');
+    expect(setup.text).toContain('⏱ Competitive · 4+2');
+  });
+
+  it('adds the preset in play and how the game ended, with no Rematch', () => {
+    const playing = walls(competitive(wallsGame, { status: 'playing', clock: clock() }));
+    expect(playing.text).toMatch(/\n\n⏱ Competitive · 5\+3$/);
+
+    const flagged = walls(
+      competitive(wallsGame, {
+        status: 'finished',
+        result: 'win',
+        winnerSeat: 1,
+        clock: clock({ endReason: 'flag' }),
+      }),
+    );
+    expect(flagged.text).toMatch(/\n\n⏱ Ben won on time\.\nStart another with \/walls\.$/);
+    expect(buttons(flagged.keyboard)).toEqual([link]);
+
+    const cancelled = walls(
+      competitive(wallsGame, { status: 'expired', clock: clock({ endReason: 'cancelled' }) }),
+    );
+    expect(cancelled.text).toBe(
+      "Walls\nAda vs Ben\n\nNot started: a player wasn't ready. Start another with /walls.",
+    );
+    expect(buttons(cancelled.keyboard)).toEqual([link]);
+  });
+});
