@@ -160,6 +160,12 @@ the default (designed and built 2026-12-09, checked in Telegram with the test bo
 Four in a row, Dots and boxes and Sink the Fleet 2+2, Walls and Wall Race 3+2; not in
 production yet,
 [ADR 0019](adr/0019-competitive-mode.md), plan in
-[plans/competitive-mode.md](plans/competitive-mode.md)).
+[plans/competitive-mode.md](plans/competitive-mode.md)). Admin metrics: a private Mini App,
+opened with `/admin` from the games bot and limited to the Telegram ids in
+`BOT_GAMES_ADMIN_IDS` (only the owner for now), that shows aggregate metrics from the database:
+active players and groups, games per game, `@bot` vs commands, unanswered invitations and
+abandoned games (designed 2026-12-10, not started,
+[ADR 0020](adr/0020-admin-metrics-mini-app.md), plan in
+[plans/admin-metrics.md](plans/admin-metrics.md)).
 
 **Backlog:** chess.
