@@ -166,6 +166,11 @@ opened with `/admin` from the games bot and limited to the Telegram ids in
 active players and groups, games per game, `@bot` vs commands, unanswered invitations and
 abandoned games (designed 2026-12-10, not started,
 [ADR 0020](adr/0020-admin-metrics-mini-app.md), plan in
-[plans/admin-metrics.md](plans/admin-metrics.md)).
+[plans/admin-metrics.md](plans/admin-metrics.md)). Friends' tournament: a one-off for one group
+of 16 friends, a 7-round league with one table and single-game knockouts for the top 8,
+competitive by default, followed on a public, read-only site (`apps/tournament`) whose data is a
+file edited by hand, with nothing in the bot (designed 2026-12-10, not started,
+[ADR 0021](adr/0021-friends-tournament-site.md), plan in
+[plans/friends-tournament.md](plans/friends-tournament.md)).
 
 **Backlog:** chess.
