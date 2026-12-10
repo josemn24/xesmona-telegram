@@ -1,5 +1,6 @@
-// The bot's onboarding handlers (/start, /help, the group welcome and the private fallback), with
-// a stubbed Telegram API and no database: none of them touches it.
+// The bot's onboarding handlers (/start, /help, the group welcome, the private fallback and the
+// inline results), with a stubbed Telegram API and no database: only the inline query writes to
+// it, the user's name, which a stub accepts.
 import type { Db } from '@xesmona/contracts';
 import { Bot } from 'grammy';
 import type { Update, UserFromGetMe } from 'grammy/types';
@@ -22,9 +23,12 @@ function harness() {
     const result = { message_id: 1, date: 0, chat: PRIVATE, text: 'sent' };
     return { ok: true, result } as unknown as Awaited<ReturnType<typeof _prev>>;
   });
-  gamesBot.setup(bot, { TOKEN: '123:test', MINIAPP_URL }, { db: {} as Db });
-  const sent = () => calls.filter((c) => c.method === 'sendMessage').map((c) => c.payload);
-  return { bot, sent };
+  const db = { from: () => ({ upsert: async () => ({ error: null }) }) } as unknown as Db;
+  gamesBot.setup(bot, { TOKEN: '123:test', MINIAPP_URL }, { db });
+  const payloads = (method: string) =>
+    calls.filter((c) => c.method === method).map((c) => c.payload);
+  const sent = () => payloads('sendMessage');
+  return { bot, sent, payloads };
 }
 
 let updateId = 1;
@@ -129,5 +133,34 @@ describe('private fallback', () => {
     await bot.handleUpdate(message(PRIVATE, 'Ada wants to play', { via_bot: botInfo }));
     await bot.handleUpdate(message(GROUP, 'hola'));
     expect(sent().map((p) => p.text)).toEqual(['pong 🏓']);
+  });
+});
+
+describe('inline results', () => {
+  const query = (text: string): Update =>
+    ({
+      update_id: updateId++,
+      inline_query: { id: '1', from: ADA, query: text, offset: '', chat_type: 'sender' },
+    }) as Update;
+
+  /** The titles of the inline answer to `text`. */
+  async function titles(text: string) {
+    const { bot, payloads } = harness();
+    await bot.handleUpdate(query(text));
+    const [answer] = payloads('answerInlineQuery');
+    return (answer?.results as { title: string }[]).map((r) => r.title);
+  }
+
+  it('offers every game for an empty query', async () => {
+    expect(await titles('')).toHaveLength(7);
+  });
+
+  it('offers only the games the text asks for', async () => {
+    expect(await titles('wall')).toEqual(['Walls', 'Wall Race']);
+    expect(await titles('three')).toEqual(['Tic-tac-toe']);
+  });
+
+  it('offers every game when the text matches none', async () => {
+    expect(await titles('chess')).toHaveLength(7);
   });
 });

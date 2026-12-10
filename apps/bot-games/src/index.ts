@@ -4,7 +4,7 @@ import { gamesApi } from './api';
 import { CHAT_GAMES, availableGames, gameViews } from './catalog';
 import { syncCommands } from './commands';
 import { startClockTicker } from './games/clock';
-import { inlineResults, registerInvitations } from './games/invitations';
+import { inlineResults, matchesInlineQuery, registerInvitations } from './games/invitations';
 import { startWorker } from './games/render';
 import { processNotices } from './notices/worker';
 import { displayName } from './games/model';
@@ -42,12 +42,15 @@ export const gamesBot = defineBot({
 
     bot.command('ping', (ctx) => ctx.reply('pong 🏓'));
 
-    // One inline answer for every game: Telegram uses the first answer only.
+    // One inline answer for every game: Telegram uses the first answer only. The text typed
+    // after @bot filters the games; when it matches none, every game is offered rather than an
+    // empty list.
     bot.on('inline_query', async (ctx) => {
       await upsertUser(db, ctx.from);
       const name = displayName(ctx.from);
+      const matching = CHAT_GAMES.filter((game) => matchesInlineQuery(game, ctx.inlineQuery.query));
       await ctx.answerInlineQuery(
-        CHAT_GAMES.flatMap((game) =>
+        (matching.length > 0 ? matching : CHAT_GAMES).flatMap((game) =>
           inlineResults(game, config.MINIAPP_URL, name, ctx.from.id, ctx.inlineQuery.chat_type),
         ),
         // Buttons carry the sender's id, so results can't be shared between users.

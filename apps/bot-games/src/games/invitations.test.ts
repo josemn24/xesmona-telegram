@@ -20,6 +20,7 @@ import {
   inlineLevelKeyboard,
   inlineResults,
   invitationKeyboard,
+  matchesInlineQuery,
   levelKeyboard,
   type ChatGame,
 } from './invitations';
@@ -519,5 +520,33 @@ describe('competitive mode (ADR 0019)', () => {
       "Walls\nAda vs Ben\n\nNot started: a player wasn't ready. Start another with /walls.",
     );
     expect(buttons(cancelled.keyboard)).toEqual([link]);
+  });
+});
+
+describe('inline query matching', () => {
+  const matching = (query: string) =>
+    CHAT_GAMES.filter((game) => matchesInlineQuery(game, query)).map((game) => game.command);
+
+  it('matches every game when nothing is typed', () => {
+    expect(matching('')).toHaveLength(CHAT_GAMES.length);
+    expect(matching('   ')).toHaveLength(CHAT_GAMES.length);
+  });
+
+  it('matches word starts in the name, the command and the aliases', () => {
+    expect(matching('wall')).toEqual(['walls', 'wallsrace']);
+    expect(matching('race')).toEqual(['wallsrace']);
+    expect(matching('Tic Tac')).toEqual(['three']);
+    expect(matching('three')).toEqual(['three']);
+    expect(matching('play')).toEqual(['three']);
+    expect(matching('rock paper')).toEqual(['rps']);
+    expect(matching('boxes')).toEqual(['boxes']);
+    expect(matching('fleet')).toEqual(['fleet']);
+  });
+
+  it('ignores case, accents and punctuation, and needs every word', () => {
+    expect(matching('FOUR')).toEqual(['four']);
+    expect(matching('fóur, row')).toEqual(['four']);
+    expect(matching('four walls')).toEqual([]);
+    expect(matching('chess')).toEqual([]);
   });
 });

@@ -282,6 +282,28 @@ function competitiveView<State extends TurnState>(
   return { ...view, text: `${view.text}\n\n${footer}` };
 }
 
+/** Lowercase words without accents: "Rock, paper, scissors" → ["rock", "paper", "scissors"]. */
+const words = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
+/**
+ * Whether the text typed after @bot asks for this game: every word typed starts a word of its
+ * name or one of its commands ("wall" finds Walls and Wall Race, "three" finds tic-tac-toe). An
+ * empty query matches every game.
+ */
+export function matchesInlineQuery(
+  game: Pick<ChatGame<TurnState>, 'name' | 'command' | 'aliases'>,
+  query: string,
+): boolean {
+  const known = words([game.name, game.command, ...(game.aliases ?? [])].join(' '));
+  return words(query).every((typed) => known.some((word) => word.startsWith(typed)));
+}
+
 /**
  * The game's entry in the bot's inline results; none when it can't be played here. One per game:
  * the message it posts also offers "Play vs bot". `chatType` is where the query comes from
