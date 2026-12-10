@@ -86,7 +86,8 @@ Use a different bot from the local test bot.
 The panel (ADR 0020) opens with `/admin`, sent to the bot in a private chat. It answers only the
 ids in `BOT_GAMES_ADMIN_IDS`; for anyone else `/admin` is an unknown command. Ids, not usernames.
 
-1. Use the production bot once from the admin's account (`/start` is enough), so it has a row.
+1. From the admin's account, start a game with the production bot once (`/three` in a private
+   chat, or `@bot` in any chat), so it has a row. `/start` and `/help` don't record anyone.
 2. In the Supabase SQL editor, find the id:
    `select id from telegram_users where username = '<username>';`
 3. Set `BOT_GAMES_ADMIN_IDS` to it (more admins: comma-separated) and `BOT_GAMES_ADMIN_URL` to
