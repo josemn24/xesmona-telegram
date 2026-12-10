@@ -95,6 +95,14 @@ ids in `BOT_GAMES_ADMIN_IDS`; for anyone else `/admin` is an unknown command. Id
 4. Send `/admin` to the bot in private: the answer has an "Open metrics" button. No BotFather
    `/newapp` is needed.
 
+### 5. Friends' tournament site
+
+The tournament page (ADR 0021) is served by the same service at
+`https://<railway-domain>/apps/tournament/`: public to anyone with the link, marked `noindex`,
+and with nothing to configure. Its data is the file `apps/tournament/src/data/tournament.ts`:
+every result or date change is a commit to `main`, deployed like any other change (below).
+`pnpm check` validates the data file first. How to edit it: `apps/tournament/README.md`.
+
 ## Deploying a change
 
 1. If the change has a migration, run `supabase db push` **before** the code that needs it goes
