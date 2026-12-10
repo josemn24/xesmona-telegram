@@ -24,7 +24,7 @@ export function Pill({ label }: { label: StatusLabel }) {
 
 export function GameBadge({ game }: { game: GameId | undefined }) {
   if (game === undefined) {
-    return <span className="text-stone-500 italic dark:text-stone-400">Game to be announced</span>;
+    return <span className="text-stone-500 italic dark:text-stone-400">Juego por anunciar</span>;
   }
   return (
     <span className="inline-flex items-baseline gap-1.5">
@@ -42,7 +42,7 @@ export function GameLinkButton({ href }: { href: string }) {
       rel="noreferrer"
       className="text-accent text-xs font-medium whitespace-nowrap hover:underline dark:text-blue-300"
     >
-      View game ↗
+      Ver partida ↗
     </a>
   );
 }

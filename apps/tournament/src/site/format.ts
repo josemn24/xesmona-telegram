@@ -1,4 +1,4 @@
-// How the page writes times, statuses and results. Pure: the time zone and the current time
+// How the page writes times, statuses and results, in Spanish (ADR 0021). Pure: the time zone and the current time
 // are parameters, so the tests don't depend on the machine's zone or clock.
 import type { TieStatus } from '../rules/bracket';
 import type { MatchStatus } from '../rules/time';
@@ -6,9 +6,9 @@ import type { Result } from '../rules/types';
 
 const MINUTE = 60_000;
 
-/** "Thu 10 Dec, 20:00" in the tournament's time zone. */
+/** "jue 10 dic, 20:00" in the tournament's time zone. */
 export function formatDateTime(ms: number, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-GB', {
+  const parts = new Intl.DateTimeFormat('es-ES', {
     timeZone,
     weekday: 'short',
     day: 'numeric',
@@ -45,23 +45,23 @@ export function statusLabel(status: MatchStatus | TieStatus, now: number): Statu
   switch (status.kind) {
     case 'waiting':
       return {
-        text: status.for === 'league' ? 'After the league' : 'Waiting for earlier ties',
+        text: status.for === 'league' ? 'Tras la liga' : 'Pendiente de la ronda anterior',
         tone: 'muted',
       };
     case 'unscheduled':
-      return { text: 'Date to be confirmed', tone: 'muted' };
+      return { text: 'Fecha por confirmar', tone: 'muted' };
     case 'upcoming':
-      return { text: `Starts in ${formatDuration(status.start - now)}`, tone: 'info' };
+      return { text: `Empieza dentro de ${formatDuration(status.start - now)}`, tone: 'info' };
     case 'open':
-      return { text: `Open · ${formatDuration(status.msLeft)} left`, tone: 'live' };
+      return { text: `Abierto · quedan ${formatDuration(status.msLeft)}`, tone: 'live' };
     case 'overdue':
-      return { text: 'Deadline passed · awaiting decision', tone: 'warning' };
+      return { text: 'Plazo vencido · pendiente de decisión', tone: 'warning' };
     case 'played':
-      return { text: 'Played', tone: 'done' };
+      return { text: 'Jugado', tone: 'done' };
   }
 }
 
-/** "Starts Thu 10 Dec, 20:00 · deadline Fri 11 Dec, 20:00", or nothing without a date. */
+/** "jue 10 dic, 20:00 → vie 11 dic, 20:00": start and deadline, or nothing without a date. */
 export function formatWindow(
   status: MatchStatus | TieStatus,
   timeZone: string,
@@ -74,12 +74,12 @@ export function formatWindow(
 
 /** A league result in words, from the names of both players. */
 export function resultText(result: Result, home: string, away: string): string {
-  if (result === 'home') return `${home} won`;
-  if (result === 'away') return `${away} won`;
-  if (result === 'draw') return 'Draw';
-  if (result.noShow === 'home') return `${away} won by forfeit`;
-  if (result.noShow === 'away') return `${home} won by forfeit`;
-  return 'Neither showed up · loss for both';
+  if (result === 'home') return `Ganó ${home}`;
+  if (result === 'away') return `Ganó ${away}`;
+  if (result === 'draw') return 'Empate';
+  if (result.noShow === 'home') return `Ganó ${away} por incomparecencia`;
+  if (result.noShow === 'away') return `Ganó ${home} por incomparecencia`;
+  return 'No se presentó ninguno · derrota para ambos';
 }
 
 /** The winning side of a result, for highlighting a name; undefined for draws and double forfeits. */

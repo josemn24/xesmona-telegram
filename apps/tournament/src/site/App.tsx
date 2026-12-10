@@ -6,9 +6,9 @@ import { BracketSection, LatestResults, Rounds, Table, type Context } from './se
 import { buildView } from './view';
 
 const TABS = [
-  { id: 'table', label: 'Table' },
-  { id: 'rounds', label: 'Rounds' },
-  { id: 'bracket', label: 'Bracket' },
+  { id: 'table', label: 'Clasificación' },
+  { id: 'rounds', label: 'Jornadas' },
+  { id: 'bracket', label: 'Eliminatorias' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -57,10 +57,10 @@ export function App({ tournament, fixedNow, devBar }: AppProps) {
   const leagueTotal = view.rounds.reduce((sum, r) => sum + r.matches.length, 0);
   const phase =
     leaguePlayed < leagueTotal
-      ? `League · round ${view.currentRound ?? 1} of ${view.rounds.length}`
+      ? `Liga · jornada ${view.currentRound ?? 1} de ${view.rounds.length}`
       : view.bracket.ties.find((t) => t.stage === 'final')?.winner
-        ? 'Finished'
-        : 'Knockouts';
+        ? 'Terminado'
+        : 'Eliminatorias';
   const champion = view.bracket.ties.find((t) => t.stage === 'final')?.winner;
 
   return (
@@ -69,11 +69,11 @@ export function App({ tournament, fixedNow, devBar }: AppProps) {
       <header className="mb-4 px-1">
         <h1 className="text-2xl font-bold tracking-tight">{tournament.name}</h1>
         <p className="mt-0.5 text-sm text-stone-500 dark:text-stone-400">
-          {phase} · {leaguePlayed}/{leagueTotal} league matches played
+          {phase} · {leaguePlayed}/{leagueTotal} partidos de liga jugados
         </p>
         {champion && (
           <p className="mt-2 rounded-xl bg-amber-50 p-3 text-center font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            🏆 {ctx.name(champion)} wins the {tournament.name}!
+            🏆 ¡{ctx.name(champion)} gana {tournament.name}!
           </p>
         )}
       </header>
@@ -107,7 +107,7 @@ export function App({ tournament, fixedNow, devBar }: AppProps) {
       {tab === 'bracket' && <BracketSection view={view} ctx={ctx} />}
 
       <footer className="mt-8 px-1 text-center text-xs text-stone-400 dark:text-stone-500">
-        Times in Madrid · page time {formatDateTime(now, tournament.timeZone)}
+        Hora en Madrid · hora de la página: {formatDateTime(now, tournament.timeZone)}
       </footer>
     </div>
   );

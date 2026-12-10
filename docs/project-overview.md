@@ -169,7 +169,8 @@ abandoned games (designed 2026-12-10, not started,
 [plans/admin-metrics.md](plans/admin-metrics.md)). Friends' tournament: a one-off for one group
 of 16 friends, a 7-round league with one table and single-game knockouts for the top 8,
 competitive by default, followed on a public, read-only site (`apps/tournament`) whose data is a
-file edited by hand, with nothing in the bot (designed 2026-12-10, not started,
+file edited by hand, with nothing in the bot (designed 2026-12-10; site built 2026-12-10 with sample data on
+`feature/friends-tournament`, not deployed; real players, draw and launch still to do,
 [ADR 0021](adr/0021-friends-tournament-site.md), plan in
 [plans/friends-tournament.md](plans/friends-tournament.md)).
 

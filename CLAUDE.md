@@ -44,3 +44,4 @@ Monorepo of Xesmona Telegram bots and Mini Apps. Vision, stack and roadmap in
 - Relative imports without extension; internal packages as `@xesmona/<name>`.
 - Code, comments, logs and docs in English.
 - User-facing texts in English for now; when i18n arrives, use Telegram's `language_code`.
+  Exception: the tournament site (`apps/tournament`) is in Spanish, for its one group (ADR 0021).

@@ -1,6 +1,7 @@
 # ADR 0021: A friends' tournament on a public, hand-edited site
 
-- Status: accepted (2026-12-10), not built yet
+- Status: accepted (2026-12-10); site built on `feature/friends-tournament` with sample data,
+  not deployed; real players, draw and launch still to do
 - Builds on: ADR 0001 (monorepo), ADR 0003 (Vite for Mini Apps), ADR 0019 (competitive mode)
 - Plan: [plans/friends-tournament.md](../plans/friends-tournament.md)
 
@@ -91,6 +92,10 @@ tournaments into the bot.
   "Copy link", `t.me/c/…`), which opens for the group's members.
 - **What it shows:** the table with qualification marked, the rounds with their game, fixtures,
   results and deadlines, the bracket, and the latest results.
+- **In Spanish,** the language of the group: the page's texts and dates (`es-ES`). It is a web
+  page, not a Mini App, so it gets no `language_code` and is written in one language. Game names
+  stay as the bot shows them ("Four in a row"), so players recognise them in the group. The bot
+  and the Mini Apps stay in English; code, comments and docs too.
 
 ## Consequences
 
