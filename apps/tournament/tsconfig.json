@@ -1,0 +1,7 @@
+{
+  "extends": "@xesmona/config/tsconfig.react.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src", "scripts", "vite.config.ts", "vitest.config.ts"]
+}

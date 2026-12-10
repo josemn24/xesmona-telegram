@@ -15,7 +15,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/miniapp-*/**/*.{ts,tsx}'],
+    files: ['apps/miniapp-*/**/*.{ts,tsx}', 'apps/tournament/src/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,
