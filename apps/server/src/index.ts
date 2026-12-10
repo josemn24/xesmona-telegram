@@ -50,7 +50,11 @@ if (env.BOT_MODE === 'webhook') {
 }
 
 // Static Mini Apps (Vite build). In development the Vite dev server is used.
-const miniApps = { games: '../../miniapp-games/dist' } as const;
+const miniApps = {
+  games: '../../miniapp-games/dist',
+  // The admins' metrics panel (ADR 0020); its API answers only BOT_GAMES_ADMIN_IDS.
+  admin: '../../miniapp-admin/dist',
+} as const;
 for (const [name, relative] of Object.entries(miniApps)) {
   const dir = fileURLToPath(new URL(relative, import.meta.url));
   if (!existsSync(dir)) continue;

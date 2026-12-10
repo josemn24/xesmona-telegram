@@ -9,7 +9,13 @@ import { startWorker } from './games/render';
 import { processNotices } from './notices/worker';
 import { displayName } from './games/model';
 import { clockTick, upsertUser } from './games/store';
-import { PRIVATE_FALLBACK_TEXT, groupWelcomeText, helpText, startText } from './games/texts';
+import {
+  ADMIN_PANEL_TEXT,
+  PRIVATE_FALLBACK_TEXT,
+  groupWelcomeText,
+  helpText,
+  startText,
+} from './games/texts';
 
 export const gamesBot = defineBot({
   id: 'games',
@@ -41,6 +47,16 @@ export const gamesBot = defineBot({
     });
 
     bot.command('ping', (ctx) => ctx.reply('pong 🏓'));
+
+    // The admins' metrics panel (ADR 0020), in private only, where `web_app` buttons are allowed:
+    // the panel gets initData signed with this bot's token. For anyone else, or without the
+    // panel's URL, it's an unknown command: the private fallback answers. Not in the menu.
+    bot.chatType('private').command('admin', async (ctx, next) => {
+      if (!config.ADMIN_URL || !config.ADMIN_IDS?.has(ctx.from.id)) return next();
+      await ctx.reply(ADMIN_PANEL_TEXT, {
+        reply_markup: new InlineKeyboard().webApp('📊 Open metrics', config.ADMIN_URL),
+      });
+    });
 
     // One inline answer for every game: Telegram uses the first answer only. The text typed
     // after @bot filters the games; when it matches none, every game is offered rather than an

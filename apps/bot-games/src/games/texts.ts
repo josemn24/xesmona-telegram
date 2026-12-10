@@ -158,4 +158,7 @@ export const groupWelcomeText = (games: readonly Described[]) =>
   'Send /help for more.';
 
 /** The answer to anything else written to the bot in private. */
+/** `/admin`'s answer to an admin (ADR 0020). */
+export const ADMIN_PANEL_TEXT = 'Usage metrics of the bot, for admins only.';
+
 export const PRIVATE_FALLBACK_TEXT = 'I play games in chats. Send /help to see how.';

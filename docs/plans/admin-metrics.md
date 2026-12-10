@@ -4,7 +4,18 @@ How to build the private metrics panel decided in
 [ADR 0020](../adr/0020-admin-metrics-mini-app.md): a Mini App, opened with `/admin` from the
 games bot, that shows a few aggregate metrics to the admins listed in `BOT_GAMES_ADMIN_IDS`.
 
-Status: designed (2026-12-10), not started. The only admin for now is the project's owner.
+Status: A–D built (2026-12-10) on `feature/admin-metrics`; E (the check in Telegram) is next. The
+only admin for now is the project's owner.
+
+Decided while building:
+
+- The `AdminMetrics` type landed with A, since A's DB tests read it.
+- `activeGroups` counts only games with a `chat_id`: `@bot` games don't say their chat. The panel
+  says so in a footnote.
+- The panel's dev mode: `?sample` shows sample metrics with no server, `?theme=light` switches
+  the mocked theme, and `?devInitData=` calls the local server as a real user. The
+  `@tma.js/sdk-react` mock needs a `signature` field in that initData, which `signInitData`
+  doesn't add yet: add `signature` before computing the hash.
 
 ## Principles
 
