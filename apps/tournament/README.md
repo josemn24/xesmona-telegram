@@ -3,7 +3,9 @@
 A public, read-only page for a one-off tournament among friends
 ([ADR 0021](../../docs/adr/0021-friends-tournament-site.md),
 [plan](../../docs/plans/friends-tournament.md)): a 7-round league with one table, then
-single-game knockouts for the top 8. It is served by `apps/server` at `/apps/tournament/`.
+single-game knockouts for the top 8. It is served by `apps/server` at `/apps/tournament/`. The
+page's texts are in Spanish, the group's language (game names stay as the bot shows them); the
+code, the data file's comments and this README are in English.
 
 Everything the page shows comes from one hand-edited file,
 [`src/data/tournament.ts`](src/data/tournament.ts). It holds only facts and the organiser's

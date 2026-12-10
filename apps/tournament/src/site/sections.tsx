@@ -1,4 +1,5 @@
-// The page's sections: latest results, the table, the rounds and the bracket.
+// The page's sections: latest results, the table, the rounds and the bracket (texts in
+// Spanish, ADR 0021).
 import type { Source, Tie } from '../rules/bracket';
 import type { StandingsRow } from '../rules/standings';
 import type { Side, Stage } from '../rules/types';
@@ -55,7 +56,7 @@ function MatchRow({
         )}
         {match.result === undefined && when && <span>{when}</span>}
         {view.moved && match.result === undefined && (
-          <span className="text-warn dark:text-amber-300">· moved</span>
+          <span className="text-warn dark:text-amber-300">· reprogramado</span>
         )}
       </div>
     </li>
@@ -66,7 +67,7 @@ export function LatestResults({ latest, ctx }: { latest: MatchView[]; ctx: Conte
   if (latest.length === 0) return null;
   return (
     <section>
-      <SectionTitle>Latest results</SectionTitle>
+      <SectionTitle>Últimos resultados</SectionTitle>
       <Card className="py-0">
         <ul className="divide-y divide-stone-100 dark:divide-stone-800">
           {latest.map((view) => (
@@ -93,30 +94,32 @@ export function Table({
   const td = 'px-1.5 py-2 text-right';
   return (
     <section>
-      <SectionTitle hint={`Top ${qualifiers} go to the knockouts`}>Table</SectionTitle>
+      <SectionTitle hint={`Los ${qualifiers} primeros pasan a eliminatorias`}>
+        Clasificación
+      </SectionTitle>
       <Card className="overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead className="text-xs text-stone-500 dark:text-stone-400">
             <tr className="border-b border-stone-200 dark:border-stone-800">
               <th className="py-2 pr-1 pl-3 text-left font-medium">#</th>
-              <th className="px-1.5 py-2 text-left font-medium">Player</th>
-              <th className={th} title="Played">
+              <th className="px-1.5 py-2 text-left font-medium">Jugador</th>
+              <th className={th} title="Partidos jugados">
+                PJ
+              </th>
+              <th className={th} title="Ganados">
+                G
+              </th>
+              <th className={th} title="Empatados">
+                E
+              </th>
+              <th className={th} title="Perdidos">
                 P
               </th>
-              <th className={th} title="Won">
-                W
-              </th>
-              <th className={th} title="Drawn">
-                D
-              </th>
-              <th className={th} title="Lost">
-                L
-              </th>
-              <th className={th} title="Points">
+              <th className={th} title="Puntos">
                 Pts
               </th>
-              <th className={`${th} pr-3`} title="Sum of the opponents' points">
-                Opp
+              <th className={`${th} pr-3`} title="Suma de los puntos de los rivales">
+                Riv
               </th>
             </tr>
           </thead>
@@ -153,9 +156,10 @@ export function Table({
         </table>
       </Card>
       <p className="mt-2 px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
-        3 points for a win, 1 for a draw. Ties on points are broken by the matches between the tied
-        players (if they all met), then the opponents&apos; points (Opp), then wins, then a tiebreak
-        game. “=” marks a shared place.
+        3 puntos por victoria y 1 por empate. Los empates a puntos se deshacen por los partidos
+        entre los empatados (si se han enfrentado todos), luego por los puntos de los rivales (Riv),
+        luego por victorias y, por último, con una partida de desempate. «=» indica un puesto
+        compartido.
       </p>
     </section>
   );
@@ -177,11 +181,11 @@ function RoundSection({ view, ctx, open }: { view: RoundView; ctx: Context; open
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-3 [&::-webkit-details-marker]:hidden">
         <div className="min-w-0">
           <div className="flex items-baseline gap-2">
-            <span className="font-semibold">Round {round.number}</span>
+            <span className="font-semibold">Jornada {round.number}</span>
             <GameBadge game={round.game} />
           </div>
           <div className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
-            {round.start ? (when ?? '') : 'Date to be confirmed'}
+            {round.start ? (when ?? '') : 'Fecha por confirmar'}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
@@ -201,7 +205,7 @@ function RoundSection({ view, ctx, open }: { view: RoundView; ctx: Context; open
 export function Rounds({ view, ctx }: { view: View; ctx: Context }) {
   return (
     <section>
-      <SectionTitle hint="Home player listed first">Rounds</SectionTitle>
+      <SectionTitle hint="El local aparece primero">Jornadas</SectionTitle>
       <div className="space-y-2">
         {view.rounds.map((round) => (
           <RoundSection
@@ -213,8 +217,8 @@ export function Rounds({ view, ctx }: { view: View; ctx: Context }) {
         ))}
       </div>
       <p className="mt-2 px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
-        The home player sends the round&apos;s command in the group and taps ⏱ Competitive before
-        the opponent joins. Each match has 24 hours from its start. Times are in Madrid time.
+        El jugador local envía el comando de la jornada en el grupo y pulsa ⏱ Competitive antes de
+        que se una el rival. Cada partido tiene 24 horas desde su inicio. Las horas son de Madrid.
       </p>
     </section>
   );
@@ -223,23 +227,22 @@ export function Rounds({ view, ctx }: { view: View; ctx: Context }) {
 // ---------------------------------------------------------------- bracket
 
 const STAGES: { stage: Stage; title: string }[] = [
-  { stage: 'quarter', title: 'Quarter-finals' },
-  { stage: 'semi', title: 'Semi-finals' },
+  { stage: 'quarter', title: 'Cuartos de final' },
+  { stage: 'semi', title: 'Semifinales' },
   { stage: 'final', title: 'Final' },
 ];
 
 function sourceText(source: Source): string {
-  if ('seed' in source)
-    return `${source.seed}${['st', 'nd', 'rd'][source.seed - 1] ?? 'th'} in the league`;
+  if ('seed' in source) return `${source.seed}.º de la liga`;
   const labels: Record<string, string> = {
-    qf1: 'QF 1',
-    qf2: 'QF 2',
-    qf3: 'QF 3',
-    qf4: 'QF 4',
-    sf1: 'SF 1',
-    sf2: 'SF 2',
+    qf1: 'cuartos 1',
+    qf2: 'cuartos 2',
+    qf3: 'cuartos 3',
+    qf4: 'cuartos 4',
+    sf1: 'semifinal 1',
+    sf2: 'semifinal 2',
   };
-  return `Winner of ${labels[source.winnerOf]}`;
+  return `Ganador de ${labels[source.winnerOf]}`;
 }
 
 function TieCard({
@@ -275,9 +278,9 @@ function TieCard({
   };
   const decided =
     tie.decidedBy === 'noShow'
-      ? 'by forfeit'
+      ? 'por incomparecencia'
       : tie.decidedBy === 'deadline'
-        ? 'deadline passed: better-placed goes through'
+        ? 'plazo vencido: pasa el mejor clasificado'
         : undefined;
   const when = tie.winner === undefined ? formatWindow(tie.status, ctx.timeZone) : undefined;
   return (
@@ -295,8 +298,8 @@ function TieCard({
           {tie.games.map((game, i) => (
             <li key={i} className="flex items-center justify-between gap-2">
               <span>
-                Game {i + 1}:{' '}
-                {game.result === 'draw' ? 'draw' : `${ctx.name(tie[game.result] ?? '')} won`}
+                Partida {i + 1}:{' '}
+                {game.result === 'draw' ? 'empate' : `ganó ${ctx.name(tie[game.result] ?? '')}`}
               </span>
               {game.link && <GameLinkButton href={game.link} />}
             </li>
@@ -305,7 +308,7 @@ function TieCard({
       )}
       {tie.winner === undefined && tie.games.length > 0 && tie.home && tie.away && (
         <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
-          Replay: {ctx.name(tie[tie.nextFirst]!)} moves first.
+          Se repite: empieza {ctx.name(tie[tie.nextFirst]!)}.
         </p>
       )}
     </Card>
@@ -322,8 +325,8 @@ export function BracketSection({ view, ctx }: { view: View; ctx: Context }) {
     <section className="space-y-4">
       {bracket.provisional && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          Provisional: the league isn&apos;t over yet, so these are the current top 8 and may
-          change.
+          Provisional: la liga aún no ha terminado, así que estos son los 8 primeros de ahora y
+          pueden cambiar.
         </p>
       )}
       {STAGES.map(({ stage, title }) => {
@@ -341,9 +344,8 @@ export function BracketSection({ view, ctx }: { view: View; ctx: Context }) {
         );
       })}
       <p className="px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
-        One game per tie; the better-placed player (#) is home and moves first. A draw is replayed
-        with the other player moving first. If the deadline passes without a winner, the
-        better-placed player goes through.
+        Una partida por eliminatoria; el mejor clasificado (#) es local y empieza. Un empate se
+        repite empezando el otro jugador. Si vence el plazo sin ganador, pasa el mejor clasificado.
       </p>
     </section>
   );
