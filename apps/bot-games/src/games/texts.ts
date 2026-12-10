@@ -91,7 +91,6 @@ export const startLine = (game: Described) =>
     ? 'in the Mini App'
     : `here${withBot(game) ? ', against a friend or against me' : ''}`);
 
-/** Titles of the game's inline results. */
 /**
  * Turn reminders only reach games started with their command in a group (ADR 0018): inline
  * invitations from a group carry this tip.
@@ -104,11 +103,9 @@ export const REMINDERS_LINE =
   "In a group, start a game with its command (/walls, /four…) and I'll tell players when it's " +
   'their turn.';
 
+/** Title and description of the game's inline result. */
 export const inlineTexts = (game: Described) => ({
-  challengeTitle: `Challenge someone to ${game.name}`,
-  challengeDescription: game.play.miniApp
-    ? 'Played in the Mini App; anyone in this chat can join'
-    : 'Anyone in this chat can join',
-  vsBotTitle: `Play ${game.name} vs the bot`,
-  vsBotDescription: oneLevel(game) ? 'Against the bot' : 'Easy, Normal or Hard',
+  // Names are written for mid-sentence use ("tic-tac-toe"): capitalize them as a title.
+  title: game.name.charAt(0).toUpperCase() + game.name.slice(1),
+  description: withBot(game) ? 'Challenge someone or play vs the bot' : 'Challenge someone',
 });

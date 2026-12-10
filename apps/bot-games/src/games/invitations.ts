@@ -68,6 +68,8 @@ export interface ChatGame<State extends TurnState> {
   name: string;
   /** The command that posts an invitation, without the slash. */
   command: string;
+  /** Other commands that do the same; texts only mention `command`. */
+  aliases?: readonly string[];
   /** Starts every callback_data of the game (ADR 0006): `<prefix>j:…`, `<prefix>r:…`. */
   prefix: string;
   /** The chat message of a started game. A Mini App game's needs the Mini App URL. */
@@ -281,10 +283,10 @@ function competitiveView<State extends TurnState>(
 }
 
 /**
- * The game's entries in the bot's inline results; none when it can't be played here. `chatType`
- * is where the query comes from (`inline_query.chat_type`): asked from a group, a Mini App game's
- * challenge carries a tip to use the command instead, since inline games get no turn reminders
- * (ADR 0018).
+ * The game's entry in the bot's inline results; none when it can't be played here. One per game:
+ * the message it posts also offers "Play vs bot". `chatType` is where the query comes from
+ * (`inline_query.chat_type`): asked from a group, a Mini App game's challenge carries a tip to
+ * use the command instead, since inline games get no turn reminders (ADR 0018).
  */
 export function inlineResults<State extends TurnState>(
   game: ChatGame<State>,
@@ -299,29 +301,18 @@ export function inlineResults<State extends TurnState>(
     game.play.miniApp && (chatType === 'group' || chatType === 'supergroup')
       ? commandTip(game)
       : undefined;
-  const results: InlineQueryResult[] = [
+  return [
     {
       type: 'article',
       id: `${game.prefix}-challenge`,
-      title: texts.challengeTitle,
-      description: tip ?? texts.challengeDescription,
+      title: texts.title,
+      description: tip ?? texts.description,
       input_message_content: {
         message_text: invitationText(game, player) + (tip ? `\n\n${tip}` : ''),
       },
       reply_markup: inlineInvitationKeyboard(game, userId),
     },
   ];
-  if (hasBot(game)) {
-    results.push({
-      type: 'article',
-      id: `${game.prefix}-vs-bot`,
-      title: texts.vsBotTitle,
-      description: texts.vsBotDescription,
-      input_message_content: { message_text: levelText(game, player) },
-      reply_markup: inlineLevelKeyboard(game, userId),
-    });
-  }
-  return results;
 }
 
 // --- Handlers ---------------------------------------------------------------------------
@@ -377,7 +368,7 @@ export function registerInvitations<State extends TurnState>(
 
   // --- Invitations ---------------------------------------------------------------------
 
-  bot.command(game.command, async (ctx) => {
+  bot.command([game.command, ...(game.aliases ?? [])], async (ctx) => {
     const from = ctx.from;
     if (!from) return;
     if (!view) return void (await ctx.reply(noMiniAppText(game)));

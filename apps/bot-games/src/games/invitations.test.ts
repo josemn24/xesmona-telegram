@@ -104,10 +104,10 @@ describe('texts', () => {
       'Ada is playing tic-tac-toe vs the bot.\nPick a level:',
     );
     expect(expiredInvitationText(ticTacToeGame)).toBe(
-      'This tic-tac-toe invitation expired: nobody joined. Send /play for a new one.',
+      'This tic-tac-toe invitation expired: nobody joined. Send /three for a new one.',
     );
     expect(startLine(ticTacToeGame)).toBe(
-      '/play: tic-tac-toe here, against a friend or against me',
+      '/three: tic-tac-toe here, against a friend or against me',
     );
     expect(ownGameText(ticTacToeGame)).toBe(
       'You created this game: wait for someone to join, or play vs the bot.',
@@ -139,95 +139,58 @@ describe('texts', () => {
 });
 
 describe('inline results', () => {
-  it('are the same as before, with ids unique across games', () => {
+  it('offer one challenge per game, with ids unique across games', () => {
     const results = CHAT_GAMES.flatMap((game) => inlineResults(game, MINIAPP_URL, 'Ada', 42));
     expect(results).toMatchObject([
       {
         id: 'tt-challenge',
-        title: 'Challenge someone to tic-tac-toe',
-        description: 'Anyone in this chat can join',
-      },
-      {
-        id: 'tt-vs-bot',
-        title: 'Play tic-tac-toe vs the bot',
-        description: 'Easy, Normal or Hard',
+        title: 'Tic-tac-toe',
+        description: 'Challenge someone or play vs the bot',
       },
       {
         id: 'c4-challenge',
-        title: 'Challenge someone to Four in a row',
-        description: 'Played in the Mini App; anyone in this chat can join',
-      },
-      {
-        id: 'c4-vs-bot',
-        title: 'Play Four in a row vs the bot',
-        description: 'Easy, Normal or Hard',
+        title: 'Four in a row',
+        description: 'Challenge someone or play vs the bot',
       },
       {
         id: 'wl-challenge',
-        title: 'Challenge someone to Walls',
-        description: 'Played in the Mini App; anyone in this chat can join',
-      },
-      {
-        id: 'wl-vs-bot',
-        title: 'Play Walls vs the bot',
-        description: 'Easy, Normal or Hard',
+        title: 'Walls',
+        description: 'Challenge someone or play vs the bot',
       },
       {
         id: 'wr-challenge',
-        title: 'Challenge someone to Wall Race',
-        description: 'Played in the Mini App; anyone in this chat can join',
-      },
-      {
-        id: 'wr-vs-bot',
-        title: 'Play Wall Race vs the bot',
-        description: 'Easy, Normal or Hard',
+        title: 'Wall Race',
+        description: 'Challenge someone or play vs the bot',
       },
       {
         id: 'rp-challenge',
-        title: 'Challenge someone to rock, paper, scissors',
-        description: 'Anyone in this chat can join',
-      },
-      {
-        id: 'rp-vs-bot',
-        title: 'Play rock, paper, scissors vs the bot',
-        description: 'Against the bot',
+        title: 'Rock, paper, scissors',
+        description: 'Challenge someone or play vs the bot',
       },
       {
         id: 'db-challenge',
-        title: 'Challenge someone to Dots and boxes',
-        description: 'Played in the Mini App; anyone in this chat can join',
-      },
-      {
-        id: 'db-vs-bot',
-        title: 'Play Dots and boxes vs the bot',
-        description: 'Easy, Normal or Hard',
+        title: 'Dots and boxes',
+        description: 'Challenge someone or play vs the bot',
       },
       {
         id: 'sf-challenge',
-        title: 'Challenge someone to Sink the Fleet',
-        description: 'Played in the Mini App; anyone in this chat can join',
-      },
-      {
-        id: 'sf-vs-bot',
-        title: 'Play Sink the Fleet vs the bot',
-        description: 'Easy, Normal or Hard',
+        title: 'Sink the Fleet',
+        description: 'Challenge someone or play vs the bot',
       },
     ]);
-    expect(results).toHaveLength(14);
+    expect(results).toHaveLength(7);
   });
 
   it('carry a tip to use the command when asked from a group, for Mini App games only', () => {
     const tip = 'Tip: send /four in this group to get turn reminders.';
     for (const chatType of ['group', 'supergroup']) {
-      const [challenge, vsBot] = inlineResults(fourInARowGame, MINIAPP_URL, 'Ada', 42, chatType);
+      const [challenge] = inlineResults(fourInARowGame, MINIAPP_URL, 'Ada', 42, chatType);
       expect(challenge).toMatchObject({
         description: tip,
         input_message_content: {
           message_text: `${invitationText(fourInARowGame, 'Ada')}\n\n${tip}`,
         },
       });
-      // Notices are for two players: the vs-bot result stays as it was.
-      expect(vsBot).toMatchObject({ description: 'Easy, Normal or Hard' });
     }
     for (const chatType of ['private', 'sender', undefined]) {
       expect(inlineResults(fourInARowGame, MINIAPP_URL, 'Ada', 42, chatType)).toEqual(
@@ -243,7 +206,7 @@ describe('inline results', () => {
   it('leave out a Mini App game when there is no Mini App', () => {
     expect(chatView(fourInARowGame, undefined)).toBeUndefined();
     expect(inlineResults(fourInARowGame, undefined, 'Ada', 42)).toEqual([]);
-    expect(inlineResults(ticTacToeGame, undefined, 'Ada', 42)).toHaveLength(2);
+    expect(inlineResults(ticTacToeGame, undefined, 'Ada', 42)).toHaveLength(1);
   });
 });
 
@@ -260,7 +223,7 @@ describe('a game without a bot', () => {
   it('does not mention the bot', () => {
     expect(invitationText(noBot, 'Ada')).toBe("Ada wants to play tic-tac-toe. Who's in?");
     expect(ownGameText(noBot)).toBe('You created this game: wait for someone to join.');
-    expect(startLine(noBot)).toBe('/play: tic-tac-toe here');
+    expect(startLine(noBot)).toBe('/three: tic-tac-toe here');
   });
 });
 
@@ -281,10 +244,6 @@ describe('a game with one bot level', () => {
 
   it('does not ask for a level', () => {
     expect(levelText(oneLevel, 'Ada')).toBe('Ada is playing tic-tac-toe vs the bot.');
-    expect(inlineResults(oneLevel, undefined, 'Ada', 42)[1]).toMatchObject({
-      id: 'tt-vs-bot',
-      description: 'Against the bot',
-    });
   });
 });
 

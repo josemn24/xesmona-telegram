@@ -73,7 +73,7 @@ Use generic or original game names: avoid trademarks such as "Connect Four", "Qu
 
 ### Tic-tac-toe in the chat (MVP)
 
-1. `@bot` in any chat (inline mode) or `/play` in a group.
+1. `@bot` in any chat (inline mode) or `/three` (alias `/play`) in a group.
 2. The bot posts the invitation; a second player taps "Join".
 3. The board is a 3×3 inline keyboard. Each button carries `ttt:<game>:<cell>:<version>` in
    `callback_data` (max 64 bytes).
@@ -83,13 +83,13 @@ Use generic or original game names: avoid trademarks such as "Connect Four", "Qu
 5. When the game ends, the message shows the result and a rematch button. In inline mode,
    callbacks arrive with `inline_message_id` and the bot doesn't need to be in the chat.
 
-Vs bot: the creator taps "Play vs bot" on the invitation (or picks "Play vs bot" in inline
-mode), chooses a level, and the board appears. After each move the server computes the bot's
-reply and saves both moves before editing the message once.
+Vs bot: the creator taps "Play vs bot" on the invitation, chooses a level, and the board
+appears. After each move the server computes the bot's reply and saves both moves before editing
+the message once.
 
 ### Mini App games (Four in a row, Walls)
 
-1. `@bot` in any chat (inline mode) or `/play` in a group.
+1. `@bot` in any chat (inline mode) or the game's command (`/four`, `/walls`) in a group.
 2. The bot posts the invitation with a direct link to the Mini App.
 3. A second player joins; both open the Mini App, the backend validates their identity and
    grants them access to the game's private channel.
