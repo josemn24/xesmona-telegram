@@ -1,6 +1,6 @@
 // User-facing texts shared by every game in the chat (English for now; i18n will use
 // Telegram's language_code). Game-specific texts live with each game.
-import { formatTimeControl, type ClockSnapshot } from '@xesmona/games/clock';
+import { formatTimeControl, timeControlFor, type ClockSnapshot } from '@xesmona/games/clock';
 
 /** What the texts need to know about a game (a `ChatGame`). */
 interface Described {
@@ -91,7 +91,6 @@ export const startLine = (game: Described) =>
     ? 'in the Mini App'
     : `here${withBot(game) ? ', against a friend or against me' : ''}`);
 
-/** Titles of the game's inline results. */
 /**
  * Turn reminders only reach games started with their command in a group (ADR 0018): inline
  * invitations from a group carry this tip.
@@ -104,11 +103,59 @@ export const REMINDERS_LINE =
   "In a group, start a game with its command (/walls, /four…) and I'll tell players when it's " +
   'their turn.';
 
+// Names are written for mid-sentence use ("tic-tac-toe"): capitalize them as a title.
+const titleOf = (game: Described) => game.name.charAt(0).toUpperCase() + game.name.slice(1);
+
+/** Title and description of the game's inline result. */
 export const inlineTexts = (game: Described) => ({
-  challengeTitle: `Challenge someone to ${game.name}`,
-  challengeDescription: game.play.miniApp
-    ? 'Played in the Mini App; anyone in this chat can join'
-    : 'Anyone in this chat can join',
-  vsBotTitle: `Play ${game.name} vs the bot`,
-  vsBotDescription: oneLevel(game) ? 'Against the bot' : 'Easy, Normal or Hard',
+  title: titleOf(game),
+  description: withBot(game) ? 'Challenge someone or play vs the bot' : 'Challenge someone',
 });
+
+// --- Onboarding: commands menu, /start, /help, group welcome --------------------------------
+
+/** The game's entry in the commands menu: "Tic-tac-toe in the chat". */
+export const commandDescription = (game: Described) =>
+  `${titleOf(game)} ${game.play.miniApp ? 'in the Mini App' : 'in the chat'}`;
+
+export const START_DESCRIPTION = 'Welcome and games';
+export const HELP_DESCRIPTION = 'How to play';
+
+/** /start: the games available here and where to go next. */
+export const startText = (games: readonly Described[], username: string) =>
+  "Hi! I'm the Xesmona games bot.\n\n" +
+  games.map((game) => `${startLine(game)}\n`).join('') +
+  `Or type @${username} in any chat to send a game there.` +
+  (games.some((game) => game.play.miniApp) ? `\n\n${REMINDERS_LINE}` : '') +
+  '\n\nSend /help to learn how to play.';
+
+/** A game as /help needs it: its type says whether it has a competitive mode (ADR 0019). */
+type Helped = Described & { engine: { type: string } };
+
+/** /help: every way to start a game, and the modes, for the games available here. */
+export const helpText = (games: readonly Helped[], username: string) => {
+  const commands = games.map((game) => `/${game.command}`).join(', ');
+  const sections = [
+    `In a group: add me, send a game's command (${commands}) and someone taps ✋ Join.`,
+    `In any chat, even without me: type @${username} and pick a game.`,
+  ];
+  if (games.some(withBot)) {
+    sections.push('Against me: tap 🤖 Play vs bot on your invitation and pick a level.');
+  }
+  if (games.some((game) => game.play.miniApp)) sections.push(REMINDERS_LINE);
+  if (games.some((game) => timeControlFor(game.engine.type))) {
+    sections.push(
+      'Competitive mode: in a group, tap ⏱ Competitive on your invitation before anyone joins. ' +
+        'Each player has a clock, and there is no rematch.',
+    );
+  }
+  return `How to play\n\n${sections.join('\n\n')}`;
+};
+
+/** Sent once when the bot is added to a group. */
+export const groupWelcomeText = (games: readonly Described[]) =>
+  `Hi! Start a game with its command: ${games.map((game) => `/${game.command}`).join(', ')}.\n` +
+  'Send /help for more.';
+
+/** The answer to anything else written to the bot in private. */
+export const PRIVATE_FALLBACK_TEXT = 'I play games in chats. Send /help to see how.';

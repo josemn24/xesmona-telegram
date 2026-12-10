@@ -23,6 +23,10 @@ export const CHAT_GAMES: readonly ChatGame<TurnState>[] = [
   fleetGame,
 ];
 
+/** The games that can be played here: a Mini App game needs the Mini App URL. */
+export const availableGames = ({ MINIAPP_URL: miniAppUrl }: Pick<BotEnv, 'MINIAPP_URL'>) =>
+  CHAT_GAMES.filter((game) => chatView(game, miniAppUrl));
+
 /** Games played in the Mini App: each gets its routes at /api/games/<type>. */
 export const MINIAPP_GAMES = CHAT_GAMES.filter((game) => game.play.miniApp).map(
   (game) => game.engine,

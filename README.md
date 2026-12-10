@@ -23,7 +23,7 @@ pnpm dev
 
 - Server: http://localhost:3000/health
 - Mini App: http://localhost:5173/apps/games/ (outside Telegram the environment is mocked)
-- Send `/ping` to the bot in Telegram: it replies `pong`. `/play` starts a tic-tac-toe game.
+- Send `/ping` to the bot in Telegram: it replies `pong`. `/three` (or `/play`) starts a tic-tac-toe game.
 
 ## Database changes
 

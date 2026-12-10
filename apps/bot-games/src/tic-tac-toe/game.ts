@@ -8,7 +8,8 @@ import { boardView } from './text';
 export const ticTacToeGame: ChatGame<State> = {
   engine: ticTacToe,
   name: 'tic-tac-toe',
-  command: 'play',
+  command: 'three',
+  aliases: ['play'],
   prefix: PREFIX,
   play: { miniApp: false, view: boardView },
   register: registerMoves,

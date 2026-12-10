@@ -93,19 +93,22 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
-describe('/play without a database', () => {
-  it('tells the user when the game cannot be created', async () => {
-    const down = {
-      from: () => {
-        throw new Error('database down');
-      },
-    } as unknown as Db;
-    const { bot, calls } = harness(down);
-    await expect(bot.handleUpdate(command(ADA, '/play'))).rejects.toThrow('database down');
-    expect(calls('sendMessage').map((c) => c.payload.text)).toEqual([
-      'Something went wrong, try again.',
-    ]);
-  });
+describe('/three without a database', () => {
+  it.each(['/three', '/play'])(
+    '%s tells the user when the game cannot be created',
+    async (text) => {
+      const down = {
+        from: () => {
+          throw new Error('database down');
+        },
+      } as unknown as Db;
+      const { bot, calls } = harness(down);
+      await expect(bot.handleUpdate(command(ADA, text))).rejects.toThrow('database down');
+      expect(calls('sendMessage').map((c) => c.payload.text)).toEqual([
+        'Something went wrong, try again.',
+      ]);
+    },
+  );
 });
 
 describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {

@@ -15,7 +15,7 @@ the three cells (`Outcome.line`) so the message can highlight them.
 
 ## How it is played in Telegram
 
-1. `@bot` in any chat (inline mode) or `/play` in a group posts an invitation.
+1. `@bot` in any chat (inline mode) or `/three` (alias `/play`) in a group posts an invitation.
 2. A second player taps "Join", or the creator taps "Play vs bot" and picks a level.
 3. Each button carries `ttt:<game>:<cell>:<version>` in `callback_data` (64-byte limit).
 4. The server checks turn and version, saves the move and edits the message. A user who isn't

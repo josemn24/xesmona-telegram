@@ -41,7 +41,8 @@ Local development stays on long polling with a test bot (see the README and `.en
 Use a different bot from the local test bot.
 
 1. In @BotFather, `/newbot`, then `/setinline` and `/setinlinefeedback` (enabled). Leave privacy
-   mode on.
+   mode on. Don't use `/setcommands`: the server publishes the commands menu (private chats and
+   groups) from the games list every time it starts, and would replace it.
 2. After the first Railway deploy (you need its domain), `/newapp` with the URL
    `https://<railway-domain>/apps/games/`. The direct link it gives, `https://t.me/<bot>/<app>`, is
    `BOT_GAMES_MINIAPP_URL`.
