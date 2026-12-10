@@ -30,25 +30,31 @@ tournaments into the bot.
 - **One game per match.** Each match has a **home player** who sends the game's command in the
   group, and so moves first (seat 0 starts, `startingSeat`). The schedule balances home matches:
   3 or 4 per player over 7 rounds.
-- **The game of each round** is chosen by the organiser, the same for every match of that round.
-  Any of the bot's 7 games may be used; Mini App games come first.
-- **Competitive by default** (ADR 0019): the home player sends the command in the group and taps
-  "⏱ Competitive" before the opponent joins. Tic-tac-toe and rock paper scissors have no
-  competitive mode and are played casual. A loss on time is an ordinary loss; a cancelled lobby
-  doesn't count, and the invitation is sent again.
+- **The game of each round** is chosen by the organiser before the tournament starts, the same
+  for every match of that round, and published with the schedule. League and knockout matches
+  use the five Mini App games, the ones with a competitive mode: Four in a row, Walls, Wall Race,
+  Dots and boxes and Sink the Fleet.
+- **Competitive** (ADR 0019): the home player sends the command in the group and taps
+  "⏱ Competitive" before the opponent joins. A loss on time is an ordinary loss; a cancelled
+  lobby doesn't count, and the invitation is sent again.
+- **Tic-tac-toe and rock paper scissors** have no competitive mode. They may be used, played
+  casual, for special cases such as a tiebreak game; when exactly is still to decide.
 - **Points:** 3 for a win, 1 for a draw, 0 for a loss.
 - **Tiebreakers in the league,** in order: points, head-to-head (when they met), the sum of the
-  opponents' points (Buchholz), wins, then a playoff game decided by the organiser.
+  opponents' points (Buchholz), wins, then a tiebreak game set by the organiser.
 - **Knockouts:** the top 8 go to quarter-finals (1st v 8th, 2nd v 7th, 3rd v 6th, 4th v 5th),
   then semi-finals (winner of 1v8 v winner of 4v5, and 2v7 v 3v6) and the final. **One game per
   match; the better-placed player is home and moves first.** A draw is replayed with the other
   player moving first, until there is a winner; if the deadline passes without one, the
-  better-placed player goes through. Best of three is an option still to decide.
+  better-placed player goes through. Best of three was considered and left out: one game is
+  quicker and easier to fit in 24 hours.
 
 ### 2. Deadlines
 
 - Every match has a **start time** set by the organiser and a **24-hour window** from it to be
   played.
+- **The rhythm is set by hand,** round by round: about 4 or 5 rounds a week, so the league takes
+  under two weeks. Start times are written in the data file, not computed from a fixed rule.
 - Times are stored with their offset and shown in Europe/Madrid.
 - **A match not played in its window** is decided by the organiser:
   - if one player didn't show up, they lose;

@@ -4,8 +4,10 @@ How to build the public, hand-edited tournament site decided in
 [ADR 0021](../adr/0021-friends-tournament-site.md): 16 friends, a 7-round league with one table,
 then single-game knockouts for the top 8, followed on a read-only page.
 
-Status: designed (2026-12-10), not started. Still to decide: best of three in the knockouts, the
-game of each round, the dates.
+Status: designed (2026-12-10), not started. Decided: one game per knockout match, the organiser
+picks each round's game among the five Mini App games, about 4 or 5 rounds a week set by hand.
+Still to decide: when tic-tac-toe or rock paper scissors may be used (tiebreak games), the actual
+games and dates.
 
 ## Principles
 
@@ -30,7 +32,7 @@ E  Draw, players' OK and launch                                               ne
 Pure TypeScript in `apps/tournament/src/rules/`, with no React and no dates read from the clock
 (the current time is a parameter), tested with Vitest.
 
-- **Types:** `Player { id, name }`, `Round { number, game }` (one of the bot's 7 game types),
+- **Types:** `Player { id, name }`, `Round { number, game }` (one of the five Mini App game types; a tiebreak game may be any of the bot's 7),
   `Match { id, round, home, away, start, result? }`, and for knockouts `Tie { id, stage, home,
 away, start, games[] }`. A result is `home | away | draw`, or a forfeit decided by the
   organiser: `home` or `away` didn't show up, or `both`. Each played game may carry the link to
@@ -116,5 +118,4 @@ Vite, React and Tailwind, like the Mini Apps, with `base: '/apps/tournament/'`; 
 
 - Tournaments in the bot: commands, sign-up, matches linked to games, automatic results.
 - Opening a finished game from the page in the Mini App.
-- Best of three in the knockouts, until it is decided.
 - More than one tournament at a time, and history of past tournaments.
