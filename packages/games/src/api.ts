@@ -112,7 +112,62 @@ export type ApiErrorCode =
   // time ran out, and "Ready" outside a lobby (or a setup move after its deadline).
   | 'not_started'
   | 'flagged'
-  | 'not_in_lobby';
+  | 'not_in_lobby'
+  // The admin metrics (ADR 0020): the user isn't in BOT_<ID>_ADMIN_IDS.
+  | 'not_admin';
+
+/** The periods the admin metrics panel offers, in days (ADR 0020). */
+export const ADMIN_PERIODS = [7, 30, 90] as const;
+export type AdminPeriodDays = (typeof ADMIN_PERIODS)[number];
+
+/** A count in the period and in the previous period of the same length. */
+export interface PeriodCount {
+  current: number;
+  previous: number;
+}
+
+/**
+ * `GET /admin/metrics?days=` (ADR 0020): aggregates only, never names or ids. Built by
+ * `public.admin_metrics` (supabase/schemas/80_admin_metrics.sql): change both together. Counts
+ * are of the period unless said otherwise; weeks and days are in UTC.
+ */
+export interface AdminMetrics {
+  /** `from` and `to` are ISO timestamps; the period is `[from, to)`. */
+  period: { days: number; from: string; to: string };
+  totals: {
+    /** Distinct people with a move. */
+    activePlayers: PeriodCount;
+    /** Distinct groups (chat id < 0) with a move; `@bot` games don't say their chat. */
+    activeGroups: PeriodCount;
+    /** Games created with a mode set (someone joined, or vs bot). */
+    gamesStarted: PeriodCount;
+    /** Users first seen by the bots. */
+    newUsers: PeriodCount;
+  };
+  /** Started games per game type, most played first; types with no games are left out. */
+  byGame: { gameType: string; pvp: number; vsBot: number }[];
+  /** Where started games were posted: `@bot`, a command in a group or in a private chat. */
+  origin: { inline: number; group: number; private: number };
+  botLevels: { easy: number; normal: number; hard: number };
+  /** Invitations posted by a command (`@bot` ones only get a row when tapped). */
+  invitations: {
+    total: number;
+    joined: number;
+    vsBot: number;
+    /** Expired with nobody joining. */
+    unanswered: number;
+    /** Still open. */
+    waiting: number;
+  };
+  /** Started games by status; `playing` includes competitive lobbies. */
+  completion: { finished: number; expired: number; playing: number };
+  /** Competitive games by how they ended; `open` hasn't ended. */
+  competitive: Record<EndReason | 'open', number>;
+  /** All users by Telegram `language_code` (`unknown` when missing), all time. */
+  languages: { language: string; users: number }[];
+  /** The last 12 ISO weeks, oldest first; `week` is its Monday, `YYYY-MM-DD`. */
+  weeklyPlayers: { week: string; players: number }[];
+}
 
 /**
  * 409 for a move that came after the mover's time ran out (ADR 0019): it wasn't saved, and

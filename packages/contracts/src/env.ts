@@ -22,6 +22,23 @@ export const serverEnvSchema = z
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
+/** `123, 456` → a set of positive integer ids; anything malformed fails the whole list. */
+const adminIdsSchema = z.string().transform((value, ctx): ReadonlySet<number> => {
+  const ids = new Set<number>();
+  for (const part of value.split(',').map((s) => s.trim())) {
+    const id = Number(part);
+    if (!/^\d+$/.test(part) || id < 1 || !Number.isSafeInteger(id)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `"${part}" is not a Telegram user id: use positive integers separated by commas`,
+      });
+      return z.NEVER;
+    }
+    ids.add(id);
+  }
+  return ids;
+});
+
 /** Variables of a specific bot, read with the BOT_<ID>_ prefix (e.g. BOT_GAMES_TOKEN). */
 export const botEnvSchema = z.object({
   TOKEN: z.string().regex(/^\d+:[\w-]+$/, 'Invalid bot token format'),
@@ -32,6 +49,13 @@ export const botEnvSchema = z.object({
     .optional(),
   /** Mini App direct link, e.g. https://t.me/<bot>/<app>. */
   MINIAPP_URL: z.url().optional(),
+  /**
+   * Numeric Telegram user ids of the admins, comma-separated (ADR 0020). Ids, not usernames: a
+   * username can change hands, and the id is what initData proves. Server only.
+   */
+  ADMIN_IDS: adminIdsSchema.optional(),
+  /** HTTPS URL of the admin metrics Mini App, opened by `/admin` (ADR 0020). */
+  ADMIN_URL: z.url({ protocol: /^https$/, error: 'Must be an https URL' }).optional(),
 });
 
 export type BotEnv = z.infer<typeof botEnvSchema>;

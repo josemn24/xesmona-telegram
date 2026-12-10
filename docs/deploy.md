@@ -75,9 +75,25 @@ Use a different bot from the local test bot.
    | `BOT_GAMES_TOKEN`          | production bot token                                          |
    | `BOT_GAMES_WEBHOOK_SECRET` | random, 16–256 chars `[A-Za-z0-9_-]` (`openssl rand -hex 32`) |
    | `BOT_GAMES_MINIAPP_URL`    | direct link from step 2                                       |
+   | `BOT_GAMES_ADMIN_IDS`      | admins' numeric Telegram ids, comma-separated (step 4)        |
+   | `BOT_GAMES_ADMIN_URL`      | `https://<railway-domain>/apps/admin/`                        |
 
    Railway sets `PORT`. On start the server registers each bot's webhook at
    `PUBLIC_URL/webhook/<id>`.
+
+### 4. Admin metrics panel
+
+The panel (ADR 0020) opens with `/admin`, sent to the bot in a private chat. It answers only the
+ids in `BOT_GAMES_ADMIN_IDS`; for anyone else `/admin` is an unknown command. Ids, not usernames.
+
+1. From the admin's account, start a game with the production bot once (`/three` in a private
+   chat, or `@bot` in any chat), so it has a row. `/start` and `/help` don't record anyone.
+2. In the Supabase SQL editor, find the id:
+   `select id from telegram_users where username = '<username>';`
+3. Set `BOT_GAMES_ADMIN_IDS` to it (more admins: comma-separated) and `BOT_GAMES_ADMIN_URL` to
+   `https://<railway-domain>/apps/admin/`, and apply the changes.
+4. Send `/admin` to the bot in private: the answer has an "Open metrics" button. No BotFather
+   `/newapp` is needed.
 
 ## Deploying a change
 

@@ -1,10 +1,12 @@
 // The bot's onboarding handlers (/start, /help, the group welcome, the private fallback and the
 // inline results), with a stubbed Telegram API and no database: only the inline query writes to
 // it, the user's name, which a stub accepts.
-import type { Db } from '@xesmona/contracts';
+import type { BotEnv, Db } from '@xesmona/contracts';
 import { Bot } from 'grammy';
 import type { Update, UserFromGetMe } from 'grammy/types';
 import { describe, expect, it } from 'vitest';
+import { botCommands } from './commands';
+import { availableGames } from './catalog';
 import { gamesBot } from './index';
 
 const MINIAPP_URL = 'https://t.me/test_bot/games';
@@ -15,7 +17,7 @@ const GROUP = { id: -3, type: 'group' as const, title: 'Test' };
 
 type Call = { method: string; payload: Record<string, unknown> };
 
-function harness() {
+function harness(config: Partial<BotEnv> = {}) {
   const bot = new Bot('123:test', { botInfo });
   const calls: Call[] = [];
   bot.api.config.use(async (_prev, method, payload) => {
@@ -24,7 +26,7 @@ function harness() {
     return { ok: true, result } as unknown as Awaited<ReturnType<typeof _prev>>;
   });
   const db = { from: () => ({ upsert: async () => ({ error: null }) }) } as unknown as Db;
-  gamesBot.setup(bot, { TOKEN: '123:test', MINIAPP_URL }, { db });
+  gamesBot.setup(bot, { TOKEN: '123:test', MINIAPP_URL, ...config }, { db });
   const payloads = (method: string) =>
     calls.filter((c) => c.method === method).map((c) => c.payload);
   const sent = () => payloads('sendMessage');
@@ -133,6 +135,45 @@ describe('private fallback', () => {
     await bot.handleUpdate(message(PRIVATE, 'Ada wants to play', { via_bot: botInfo }));
     await bot.handleUpdate(message(GROUP, 'hola'));
     expect(sent().map((p) => p.text)).toEqual(['pong 🏓']);
+  });
+});
+
+describe('/admin', () => {
+  const ADMIN_URL = 'https://example.com/apps/admin/';
+  const FALLBACK = 'I play games in chats. Send /help to see how.';
+
+  it('offers the metrics panel to an admin in private, as a web_app button', async () => {
+    const { bot, sent } = harness({ ADMIN_IDS: new Set([ADA.id]), ADMIN_URL });
+    await bot.handleUpdate(message(PRIVATE, '/admin'));
+    const [reply] = sent();
+    expect(sent()).toHaveLength(1);
+    expect(reply?.reply_markup).toEqual({
+      inline_keyboard: [[{ text: '📊 Open metrics', web_app: { url: ADMIN_URL } }]],
+    });
+  });
+
+  it('is an unknown command for anyone else, or without the URL', async () => {
+    for (const config of [
+      { ADMIN_IDS: new Set([999]), ADMIN_URL },
+      { ADMIN_IDS: new Set([ADA.id]) },
+      { ADMIN_URL },
+    ]) {
+      const { bot, sent } = harness(config);
+      await bot.handleUpdate(message(PRIVATE, '/admin'));
+      expect(sent().map((p) => p.text)).toEqual([FALLBACK]);
+    }
+  });
+
+  it('says nothing in a group, even to an admin', async () => {
+    const { bot, sent } = harness({ ADMIN_IDS: new Set([ADA.id]), ADMIN_URL });
+    await bot.handleUpdate(message(GROUP, '/admin'));
+    expect(sent()).toEqual([]);
+  });
+
+  it('stays out of the commands menu', () => {
+    const commands = botCommands(availableGames({ MINIAPP_URL }));
+    const names = [...commands.private, ...commands.groups].map((c) => c.command);
+    expect(names).not.toContain('admin');
   });
 });
 

@@ -392,6 +392,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_metrics: { Args: { p_days: number }; Returns: Json }
       attach_message: {
         Args: {
           p_chat_id: number

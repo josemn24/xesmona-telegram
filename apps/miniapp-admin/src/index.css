@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+
+/* Telegram theme colors (variables injected by the SDK's bindCssVars), as in miniapp-games. */
+@theme inline {
+  --color-tg-bg: var(--tg-theme-bg-color, #ffffff);
+  --color-tg-text: var(--tg-theme-text-color, #000000);
+  --color-tg-hint: var(--tg-theme-hint-color, #707579);
+  --color-tg-link: var(--tg-theme-link-color, #3390ec);
+  --color-tg-button: var(--tg-theme-button-color, #3390ec);
+  --color-tg-button-text: var(--tg-theme-button-text-color, #ffffff);
+  /* Surfaces on the page background, mixed from the text colour so they always show: some
+     themes (iOS dark) send the same black as bg and secondary bg. */
+  --color-tg-surface: color-mix(
+    in srgb,
+    var(--tg-theme-text-color, #000000) 7%,
+    var(--tg-theme-bg-color, #ffffff)
+  );
+  --color-tg-surface-strong: color-mix(
+    in srgb,
+    var(--tg-theme-text-color, #000000) 14%,
+    var(--tg-theme-bg-color, #ffffff)
+  );
+  /* Chart series, mixed with the theme so they suit light and dark themes. */
+  --color-admin-1: color-mix(
+    in srgb,
+    var(--tg-theme-button-color, #3390ec) 85%,
+    var(--tg-theme-bg-color, #ffffff)
+  );
+  --color-admin-2: color-mix(in srgb, #e0a23b 80%, var(--tg-theme-bg-color, #ffffff));
+  --color-admin-3: color-mix(in srgb, #3fae7a 80%, var(--tg-theme-bg-color, #ffffff));
+  --color-admin-4: color-mix(
+    in srgb,
+    var(--tg-theme-hint-color, #707579) 70%,
+    var(--tg-theme-bg-color, #ffffff)
+  );
+  --color-admin-up: #3fae7a;
+  --color-admin-down: #e5484d;
+}
+
+html,
+body {
+  background: var(--color-tg-bg);
+  color: var(--color-tg-text);
+  -webkit-tap-highlight-color: transparent;
+}
