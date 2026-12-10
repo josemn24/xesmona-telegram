@@ -10,16 +10,19 @@ WORKDIR /repo
 COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm turbo run build --filter=@xesmona/server --filter=@xesmona/miniapp-games \
-  --filter=@xesmona/miniapp-admin
+  --filter=@xesmona/miniapp-admin --filter=@xesmona/tournament
 
 # The server bundles the internal packages (tsup noExternal), so it only needs its production
 # dependencies. The layout keeps apps/server/dist/../../miniapp-<name>/dist, where the server
-# looks for the Mini Apps (apps/server/src/index.ts): the games and the admin panel (ADR 0020).
+# looks for the static apps (apps/server/src/index.ts): the games, the admin panel (ADR 0020)
+# and the tournament site (ADR 0021).
 RUN pnpm --filter @xesmona/server deploy --prod /app/apps/server \
   && mkdir -p /app/apps/miniapp-games \
   && cp -r apps/miniapp-games/dist /app/apps/miniapp-games/dist \
   && mkdir -p /app/apps/miniapp-admin \
-  && cp -r apps/miniapp-admin/dist /app/apps/miniapp-admin/dist
+  && cp -r apps/miniapp-admin/dist /app/apps/miniapp-admin/dist \
+  && mkdir -p /app/apps/tournament \
+  && cp -r apps/tournament/dist /app/apps/tournament/dist
 
 FROM node:24-slim
 ENV NODE_ENV=production

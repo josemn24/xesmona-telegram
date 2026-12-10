@@ -54,6 +54,8 @@ const miniApps = {
   games: '../../miniapp-games/dist',
   // The admins' metrics panel (ADR 0020); its API answers only BOT_GAMES_ADMIN_IDS.
   admin: '../../miniapp-admin/dist',
+  // The friends' tournament: a public, read-only web page, not a Mini App (ADR 0021).
+  tournament: '../../tournament/dist',
 } as const;
 for (const [name, relative] of Object.entries(miniApps)) {
   const dir = fileURLToPath(new URL(relative, import.meta.url));

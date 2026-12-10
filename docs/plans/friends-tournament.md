@@ -4,7 +4,8 @@ How to build the public, hand-edited tournament site decided in
 [ADR 0021](../adr/0021-friends-tournament-site.md): 16 friends, a 7-round league with one table,
 then single-game knockouts for the top 8, followed on a read-only page.
 
-Status: designed (2026-12-10), not started. Decided: one game per knockout match, the organiser
+Status: phases A to D built on `feature/friends-tournament` (2026-12-10), with sample data;
+not deployed. Decided: one game per knockout match, the organiser
 picks each round's game among the five Mini App games, pairings fixed by the draw, dates
 proposed with the draw (about 4 or 5 rounds a week) and changeable by hand during the
 tournament. Still to decide: when tic-tac-toe or rock paper scissors may be used (tiebreak
@@ -103,8 +104,9 @@ Vite, React and Tailwind, like the Mini Apps, with `base: '/apps/tournament/'`; 
   game. The current round opens by default.
 - **Bracket:** quarter-finals, semi-finals and final, provisional until the league ends.
 - **Latest results** at the top.
-- Works on a phone first. `<meta name="robots" content="noindex">` and a `robots.txt` that
-  disallows everything.
+- Works on a phone first. `<meta name="robots" content="noindex">`. No `robots.txt`: crawlers
+  read it only at the domain's root, not under `/apps/tournament/`, and a `Disallow` would stop
+  them from seeing the `noindex`.
 - **Tests:** the formatting of dates, deadlines and statuses.
 
 **Done when:** `pnpm check` passes and the site renders the sample data in the browser.
