@@ -217,8 +217,8 @@ export function Rounds({ view, ctx }: { view: View; ctx: Context }) {
         ))}
       </div>
       <p className="mt-2 px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
-        El jugador local envía el comando de la jornada en el grupo y pulsa ⏱ Competitive antes de que se
-        una el rival. Cada partido tiene 24 horas desde su inicio. Las horas son de Madrid.
+        El jugador local envía el comando de la jornada en el grupo y pulsa ⏱ Competitive antes de
+        que se una el rival. Cada partido tiene 24 horas desde su inicio. Las horas son de Madrid.
       </p>
     </section>
   );
