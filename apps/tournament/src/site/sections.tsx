@@ -331,7 +331,7 @@ export function BracketSection({ view, ctx }: { view: View; ctx: Context }) {
         const game = ties[0]?.game;
         return (
           <div key={stage}>
-            <SectionTitle hint={game && <GameBadge game={game} />}>{title}</SectionTitle>
+            <SectionTitle hint={<GameBadge game={game} />}>{title}</SectionTitle>
             <div className="grid gap-2 sm:grid-cols-2">
               {ties.map((tie) => (
                 <TieCard key={tie.id} tie={tie} ctx={ctx} seedOf={seedOf} />

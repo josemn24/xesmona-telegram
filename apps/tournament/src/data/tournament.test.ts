@@ -1,5 +1,6 @@
 // Checks the real data file, so a hand edit that breaks it fails `pnpm check` before a deploy.
 import { describe, expect, it } from 'vitest';
+import { missingGames } from '../rules/checks';
 import { startOf, toMillis } from '../rules/time';
 import { defineTournament, type TieRecord } from '../rules/types';
 import { tournament } from './tournament';
@@ -62,6 +63,10 @@ describe('the data file', () => {
       expect(start, m.id).toBeDefined();
       expect(toMillis(start!), m.id).toBeLessThanOrEqual(now);
     }
+  });
+
+  it('announces the game of every round and stage before it starts', () => {
+    expect(missingGames(tournament, Date.now())).toEqual([]);
   });
 
   it('links games with t.me message links', () => {

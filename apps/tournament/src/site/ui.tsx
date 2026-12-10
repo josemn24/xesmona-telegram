@@ -22,7 +22,10 @@ export function Pill({ label }: { label: StatusLabel }) {
   );
 }
 
-export function GameBadge({ game }: { game: GameId }) {
+export function GameBadge({ game }: { game: GameId | undefined }) {
+  if (game === undefined) {
+    return <span className="text-stone-500 italic dark:text-stone-400">Game to be announced</span>;
+  }
   return (
     <span className="inline-flex items-baseline gap-1.5">
       <span className="font-medium">{GAMES[game].name}</span>

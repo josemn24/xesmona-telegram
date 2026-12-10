@@ -27,7 +27,7 @@ export type TieStatus = MatchStatus | { kind: 'waiting'; for: 'league' | 'ties' 
 export interface Tie<P extends string = string> {
   id: TieId;
   stage: Stage;
-  game: CompetitiveGame;
+  game?: CompetitiveGame;
   /** The better-placed player, home in every game's first; known once both sides are. */
   home?: P;
   away?: P;
@@ -81,7 +81,6 @@ export function bracket<P extends string>(
     const tie: Tie<P> = {
       id,
       stage,
-      game: settings.game,
       homeFrom,
       awayFrom,
       games,
@@ -90,6 +89,7 @@ export function bracket<P extends string>(
       ...(home && { home }),
       ...(away && { away }),
       ...(start && { start }),
+      ...(settings.game && { game: settings.game }),
     };
     if (home && away && !provisional) {
       const decisive = games.find((game) => game.result !== 'draw')?.result as Side | undefined;

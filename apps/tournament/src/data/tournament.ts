@@ -34,8 +34,8 @@ export const tournament = defineTournament({
     { number: 3, game: 'wallsrace', start: '2026-12-10T20:00:00+01:00' },
     { number: 4, game: 'boxes', start: '2026-12-11T20:00:00+01:00' },
     { number: 5, game: 'fleet', start: '2026-12-14T20:00:00+01:00' },
-    { number: 6, game: 'four', start: '2026-12-15T20:00:00+01:00' },
-    { number: 7, game: 'walls' },
+    { number: 6, start: '2026-12-15T20:00:00+01:00' },
+    { number: 7 },
   ],
   matches: [
     {
@@ -180,7 +180,7 @@ export const tournament = defineTournament({
     { id: 'r7m8', round: 7, home: 'javi', away: 'elena' },
   ],
   knockout: {
-    stages: { quarter: { game: 'four' }, semi: { game: 'walls' }, final: { game: 'fleet' } },
+    stages: { quarter: { game: 'four' }, semi: { game: 'walls' }, final: {} },
     ties: {},
   },
   tiebreaks: [],

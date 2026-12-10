@@ -5,10 +5,10 @@ How to build the public, hand-edited tournament site decided in
 then single-game knockouts for the top 8, followed on a read-only page.
 
 Status: phases A to D built on `feature/friends-tournament` (2026-12-10), with sample data;
-not deployed. Decided: one game per knockout match, the organiser
-picks each round's game among the five Mini App games, pairings fixed by the draw, dates
-proposed with the draw (about 4 or 5 rounds a week) and changeable by hand during the
-tournament. Still to decide: when tic-tac-toe or rock paper scissors may be used (tiebreak
+not deployed. Decided: one game per knockout match, the organiser picks each round's game among
+the five Mini App games, pairings fixed by the draw, dates proposed with the draw (about 4 or 5
+rounds a week) and changeable by hand during the tournament, and games optional until a round or
+stage starts. Still to decide: when tic-tac-toe or rock paper scissors may be used (tiebreak
 games), the actual games and the first dates.
 
 ## Principles
@@ -36,7 +36,7 @@ E  Draw, players' OK and launch                                               ne
 Pure TypeScript in `apps/tournament/src/rules/`, with no React and no dates read from the clock
 (the current time is a parameter), tested with Vitest.
 
-- **Types:** `Player { id, name }`, `Round { number, game, start? }` (one of the five Mini App
+- **Types:** `Player { id, name }`, `Round { number, game?, start? }` (one of the five Mini App
   game types; a tiebreak game may be any of the bot's 7), `Match { id, round, home, away,
 start?, result? }`, and for knockouts `Tie { id, stage, home, away, start?, games[] }`. A
   result is `home | away | draw`, or a forfeit decided by the organiser: `home` or `away` didn't
@@ -83,11 +83,11 @@ start?, result? }`, and for knockouts `Tie { id, stage, home, away, start?, game
   the code can't move a match; from then on the pairings stay as drawn and the dates are edited
   by hand.
 - A validation test over the real data file: every id exists, every match is in the schedule,
-  no result in the future and none on a match without a start time, links are `https://t.me/`
-  links.
+  no result in the future and none on a match without a start time, no round or knockout stage
+  started (or with a result) without a game, links are `https://t.me/` links.
 - `apps/tournament/README.md`: how to add a result and a forfeit, move a whole round, move one
-  match, leave a round without a date, change the game of a round that hasn't started, add a
-  tiebreak and more rounds, and how to publish (commit and deploy).
+  match, leave a round without a date, set or change the game of a round that hasn't started,
+  add a tiebreak and more rounds, and how to publish (commit and deploy).
 
 **Done when:** the data file passes its validation test and the README covers each edit.
 
@@ -98,7 +98,8 @@ Vite, React and Tailwind, like the Mini Apps, with `base: '/apps/tournament/'`; 
 
 - **Table:** position, name, played, W/D/L, points and the opponents' points sum, with the top 8
   marked.
-- **Rounds:** one section per round with its game, each match with the home player first, its
+- **Rounds:** one section per round with its game ("game to be announced" when it has none),
+  each match with the home player first, its
   start time and deadline in Europe/Madrid ("date to be confirmed" when it has none, and a mark
   on a match moved away from its round's time), its status, the result and the link to the
   game. The current round opens by default.
@@ -122,8 +123,8 @@ Vite, React and Tailwind, like the Mini Apps, with `base: '/apps/tournament/'`; 
 ### E. Draw, players' OK and launch
 
 - Ask the players in the group whether their names may appear on a public page.
-- Fill in the real players, run the draw, choose the game of the first rounds and review the
-  proposed dates, commit and deploy. Dates are adjusted later as the tournament goes.
+- Fill in the real players, run the draw, choose the game of at least the first round and review
+  the proposed dates, commit and deploy. Dates and games are set later as the tournament goes.
 - Share the link in the group, with the rules in short: how to start a match (the home player
   sends the command and taps ⏱ Competitive), the 24-hour window, and how forfeits and ties are
   decided.

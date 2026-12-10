@@ -1,8 +1,9 @@
 # Friends' tournament site
 
-A public, read-only page for a one-off tournament among friends ([ADR 0021](../../docs/adr/0021-friends-tournament-site.md),
-[plan](../../docs/plans/friends-tournament.md)): a 7-round league with one table, then single-game
-knockouts for the top 8. It is served by `apps/server` at `/apps/tournament/`.
+A public, read-only page for a one-off tournament among friends
+([ADR 0021](../../docs/adr/0021-friends-tournament-site.md),
+[plan](../../docs/plans/friends-tournament.md)): a 7-round league with one table, then
+single-game knockouts for the top 8. It is served by `apps/server` at `/apps/tournament/`.
 
 Everything the page shows comes from one hand-edited file,
 [`src/data/tournament.ts`](src/data/tournament.ts). It holds only facts and the organiser's
@@ -18,15 +19,15 @@ functions in `src/rules/`.
 ## The draw
 
 ```bash
-pnpm --filter @xesmona/tournament schedule --seed 2027 --rounds 7 --from 2027-01-11 --time 20:00 --days mon,tue,thu,fri --games four,walls,wallsrace,boxes,fleet
+pnpm --filter @xesmona/tournament schedule --seed 2027 --rounds 7 --from 2027-01-11 --time 20:00 --days mon,tue,thu,fri
 ```
 
 It shuffles the players of the data file with the seed, takes the first rounds of a round-robin
 (every player home 3 or 4 times over 7 rounds) and proposes a start time per round on the given
 weekdays, in Europe/Madrid. Paste the printed `rounds` and `matches` into the data file, with the
 comment that records the options. The same options give the same draw. Without `--from`, rounds
-have no date yet. `--games` is cycled over the rounds: pick each round's game by hand afterwards
-if you prefer.
+have no date yet. Rounds have no game either unless you pass `--games four,walls,…`, which is
+cycled over the rounds.
 
 Once published, **the pairings and home players don't change**; dates and games do (below).
 
@@ -57,7 +58,10 @@ so do their deadlines.
 
 **A round without a date yet:** leave out its `start`; the page shows "date to be confirmed".
 
-**Change a round's game:** edit `game` on a round that hasn't started.
+**Set or change a round's game:** add or edit `game` on a round that hasn't started. A round
+without one shows "game to be announced"; it must have one before it starts, and `pnpm check`
+fails if a round has started, or has a result, without a game. Knockout stages work the same
+way, with `game` in `knockout.stages`.
 
 **A tiebreak.** When points, head-to-head, the opponents' points and wins leave players level
 (the page shows a shared place), the organiser sets their order after a tiebreak game, best
@@ -71,9 +75,9 @@ tiebreaks: [['ines', 'leo']],
 out the same, so paste only the new rounds and matches.
 
 **Knockouts.** Who plays whom is computed from the table. Each stage has its game and start time
-in `knockout.stages`; a tie may have its own `start`. Record each game from the tie's point of
-view (home is the better-placed player and moves first; after a draw the other player moves
-first in the replay):
+(both optional until it starts) in `knockout.stages`; a tie may have its own `start`. Record
+each game from the tie's point of view (home is the better-placed player and moves first; after
+a draw the other player moves first in the replay):
 
 ```ts
 ties: {

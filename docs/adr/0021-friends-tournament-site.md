@@ -33,10 +33,11 @@ tournaments into the bot.
   group, and so moves first (seat 0 starts, `startingSeat`). The schedule balances home matches:
   3 or 4 per player over 7 rounds.
 - **The game of each round** is chosen by the organiser, the same for every match of that
-  round, and published with the schedule; it may still change for a round that hasn't started.
-  League and knockout matches
-  use the five Mini App games, the ones with a competitive mode: Four in a row, Walls, Wall Race,
-  Dots and boxes and Sink the Fleet.
+  round. Like dates, it needn't be known at the draw: it may be set or changed at any point
+  before the round starts, and a round without one shows "game to be announced". It must be
+  set before the round starts: the home player needs it to send the command. The same goes for
+  each knockout stage. League and knockout matches use the five Mini App games, the ones with a
+  competitive mode: Four in a row, Walls, Wall Race, Dots and boxes and Sink the Fleet.
 - **Competitive** (ADR 0019): the home player sends the command in the group and taps
   "⏱ Competitive" before the opponent joins. A loss on time is an ordinary loss; a cancelled
   lobby doesn't count, and the invitation is sent again.

@@ -42,7 +42,8 @@ export interface Player<P extends string = string> {
 
 export interface Round {
   number: number;
-  game: CompetitiveGame;
+  /** The game of every match in the round; none yet: "game to be announced". */
+  game?: CompetitiveGame;
   /** When the round's matches start; none yet: "date to be confirmed". */
   start?: StartTime;
 }
@@ -62,7 +63,8 @@ export type Stage = 'quarter' | 'semi' | 'final';
 export type TieId = 'qf1' | 'qf2' | 'qf3' | 'qf4' | 'sf1' | 'sf2' | 'final';
 
 export interface StageSettings {
-  game: CompetitiveGame;
+  /** The game of every tie in the stage; none yet: "game to be announced". */
+  game?: CompetitiveGame;
   start?: StartTime;
 }
 
