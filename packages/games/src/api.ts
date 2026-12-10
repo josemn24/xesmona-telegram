@@ -112,7 +112,9 @@ export type ApiErrorCode =
   // time ran out, and "Ready" outside a lobby (or a setup move after its deadline).
   | 'not_started'
   | 'flagged'
-  | 'not_in_lobby';
+  | 'not_in_lobby'
+  // The admin metrics (ADR 0020): the user isn't in BOT_<ID>_ADMIN_IDS.
+  | 'not_admin';
 
 /** The periods the admin metrics panel offers, in days (ADR 0020). */
 export const ADMIN_PERIODS = [7, 30, 90] as const;

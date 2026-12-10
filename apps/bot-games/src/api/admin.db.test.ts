@@ -8,8 +8,11 @@ import { fileURLToPath } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
 import type { AdminMetrics } from '@xesmona/games/api';
+import { signInitData } from '@xesmona/telegram-auth/testing';
+import type { Bot } from 'grammy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BOT_PLAYER_NAME } from '../games/model';
+import { gamesApi } from '.';
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -19,6 +22,7 @@ const {
   SUPABASE_PUBLISHABLE_KEY: publishableKey,
 } = process.env;
 
+const TOKEN = '123456:TEST-token_for-unit-tests';
 const DAY = 24 * 60 * 60 * 1000;
 // A language no real user has, so its count is this suite's alone.
 const LANGUAGE = 'xx';
@@ -334,5 +338,18 @@ describe.skipIf(!url || !key)('admin_metrics (local database)', () => {
     const { data, error } = await anon.rpc('admin_metrics', { p_days: 7 });
     expect(error).not.toBeNull();
     expect(data).toBeNull();
+  });
+
+  it('serves the metrics to an admin through the API', async () => {
+    const app = gamesApi({} as Bot, { TOKEN, ADMIN_IDS: new Set([U1]) }, { db });
+    const res = await app.request('/admin/metrics?days=7', {
+      headers: {
+        authorization: `tma ${signInitData({ user: { id: U1, first_name: 'Ada' } }, TOKEN)}`,
+      },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as AdminMetrics;
+    expect(body.period.days).toBe(7);
+    expect(body.weeklyPlayers).toHaveLength(12);
   });
 });
