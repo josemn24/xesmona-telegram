@@ -27,6 +27,13 @@
       "env": {
         "SERVER_URL": "http://localhost:3000"
       }
+    },
+    {
+      "name": "tournament",
+      "runtimeExecutable": "apps/tournament/node_modules/.bin/vite",
+      "runtimeArgs": ["apps/tournament"],
+      "port": 5175,
+      "url": "http://localhost:5175"
     }
   ]
 }

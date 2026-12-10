@@ -21,7 +21,8 @@ const LAYOUT: { id: TieId; stage: Stage; home: Source; away: Source }[] = [
 
 export const QUALIFIERS = 8;
 
-export type TieStatus = MatchStatus | { kind: 'waiting' };
+/** `waiting`: for the league to end (the bracket is provisional) or for the earlier ties. */
+export type TieStatus = MatchStatus | { kind: 'waiting'; for: 'league' | 'ties' };
 
 export interface Tie<P extends string = string> {
   id: TieId;
@@ -85,7 +86,7 @@ export function bracket<P extends string>(
       awayFrom,
       games,
       nextFirst: games.length % 2 === 0 ? 'home' : 'away',
-      status: { kind: 'waiting' },
+      status: { kind: 'waiting', for: provisional ? 'league' : 'ties' },
       ...(home && { home }),
       ...(away && { away }),
       ...(start && { start }),

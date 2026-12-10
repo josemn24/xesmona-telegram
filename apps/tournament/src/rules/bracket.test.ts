@@ -56,7 +56,7 @@ describe('bracket', () => {
     ]);
     expect(tie(b, 'qf1')).toMatchObject({ game: 'four', start: QF_START, nextFirst: 'home' });
     expect(tie(b, 'qf1').status.kind).toBe('open');
-    expect(tie(b, 'sf1').status.kind).toBe('waiting');
+    expect(tie(b, 'sf1').status).toEqual({ kind: 'waiting', for: 'ties' });
     expect(tie(b, 'sf1').home).toBeUndefined();
   });
 
@@ -65,7 +65,7 @@ describe('bracket', () => {
     expect(b.provisional).toBe(true);
     expect(sides(b, 'qf1')).toEqual(['p1', 'p8']);
     expect(tie(b, 'qf1').winner).toBeUndefined();
-    expect(tie(b, 'qf1').status.kind).toBe('waiting');
+    expect(tie(b, 'qf1').status).toEqual({ kind: 'waiting', for: 'league' });
   });
 
   it('is provisional while a place in the top 8 or the cut is shared', () => {

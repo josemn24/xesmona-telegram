@@ -1,0 +1,350 @@
+// The page's sections: latest results, the table, the rounds and the bracket.
+import type { Source, Tie } from '../rules/bracket';
+import type { StandingsRow } from '../rules/standings';
+import type { Side, Stage } from '../rules/types';
+import { formatWindow, resultText, statusLabel, winningSide } from './format';
+import { Card, GameBadge, GameLinkButton, Pill, SectionTitle } from './ui';
+import type { MatchView, RoundView, View } from './view';
+
+export interface Context {
+  name: (id: string) => string;
+  timeZone: string;
+  now: number;
+}
+
+// ---------------------------------------------------------------- matches
+
+function MatchRow({
+  view,
+  ctx,
+  showStatus = true,
+}: {
+  view: MatchView;
+  ctx: Context;
+  showStatus?: boolean;
+}) {
+  const { match, status } = view;
+  const win = match.result === undefined ? undefined : winningSide(match.result);
+  const when = formatWindow(status, ctx.timeZone);
+  const side = (s: Side) => (
+    <span
+      className={
+        win === undefined ? '' : win === s ? 'font-semibold' : 'text-stone-500 dark:text-stone-400'
+      }
+    >
+      {ctx.name(match[s])}
+    </span>
+  );
+  return (
+    <li className="py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 truncate">
+          {side('home')}
+          <span className="mx-1.5 text-xs text-stone-400">vs</span>
+          {side('away')}
+        </div>
+        {match.link && <GameLinkButton href={match.link} />}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
+        {match.result !== undefined ? (
+          <span className="font-medium text-stone-700 dark:text-stone-200">
+            {resultText(match.result, ctx.name(match.home), ctx.name(match.away))}
+          </span>
+        ) : (
+          showStatus && <Pill label={statusLabel(status, ctx.now)} />
+        )}
+        {match.result === undefined && when && <span>{when}</span>}
+        {view.moved && match.result === undefined && (
+          <span className="text-warn dark:text-amber-300">· moved</span>
+        )}
+      </div>
+    </li>
+  );
+}
+
+export function LatestResults({ latest, ctx }: { latest: MatchView[]; ctx: Context }) {
+  if (latest.length === 0) return null;
+  return (
+    <section>
+      <SectionTitle>Latest results</SectionTitle>
+      <Card className="py-0">
+        <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+          {latest.map((view) => (
+            <MatchRow key={view.match.id} view={view} ctx={ctx} />
+          ))}
+        </ul>
+      </Card>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- table
+
+export function Table({
+  table,
+  ctx,
+  qualifiers,
+}: {
+  table: StandingsRow[];
+  ctx: Context;
+  qualifiers: number;
+}) {
+  const th = 'px-1.5 py-2 text-right font-medium';
+  const td = 'px-1.5 py-2 text-right';
+  return (
+    <section>
+      <SectionTitle hint={`Top ${qualifiers} go to the knockouts`}>Table</SectionTitle>
+      <Card className="overflow-x-auto p-0">
+        <table className="w-full text-sm">
+          <thead className="text-xs text-stone-500 dark:text-stone-400">
+            <tr className="border-b border-stone-200 dark:border-stone-800">
+              <th className="py-2 pr-1 pl-3 text-left font-medium">#</th>
+              <th className="px-1.5 py-2 text-left font-medium">Player</th>
+              <th className={th} title="Played">
+                P
+              </th>
+              <th className={th} title="Won">
+                W
+              </th>
+              <th className={th} title="Drawn">
+                D
+              </th>
+              <th className={th} title="Lost">
+                L
+              </th>
+              <th className={th} title="Points">
+                Pts
+              </th>
+              <th className={`${th} pr-3`} title="Sum of the opponents' points">
+                Opp
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {table.map((row, i) => {
+              const qualified = i < qualifiers;
+              const cut = i === qualifiers - 1 && table.length > qualifiers;
+              return (
+                <tr
+                  key={row.player}
+                  className={`${cut ? 'border-b-2 border-dashed border-stone-300 dark:border-stone-700' : 'border-b border-stone-100 last:border-0 dark:border-stone-800'}`}
+                >
+                  <td className="relative py-2 pr-1 pl-3 text-left text-stone-500 dark:text-stone-400">
+                    {qualified && (
+                      <span className="bg-accent absolute inset-y-1 left-0 w-1 rounded-r" />
+                    )}
+                    {row.shared ? `=${row.position}` : row.position}
+                  </td>
+                  <td className="max-w-[9rem] truncate px-1.5 py-2 text-left font-medium">
+                    {ctx.name(row.player)}
+                  </td>
+                  <td className={td}>{row.played}</td>
+                  <td className={td}>{row.won}</td>
+                  <td className={td}>{row.drawn}</td>
+                  <td className={td}>{row.lost}</td>
+                  <td className={`${td} font-semibold`}>{row.points}</td>
+                  <td className={`${td} pr-3 text-stone-500 dark:text-stone-400`}>
+                    {row.opponentsPoints}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </Card>
+      <p className="mt-2 px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
+        3 points for a win, 1 for a draw. Ties on points are broken by the matches between the tied
+        players (if they all met), then the opponents&apos; points (Opp), then wins, then a tiebreak
+        game. “=” marks a shared place.
+      </p>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- rounds
+
+function RoundSection({ view, ctx, open }: { view: RoundView; ctx: Context; open: boolean }) {
+  const { round, matches, played } = view;
+  const first = matches.map((m) => m.status).find((s) => 'start' in s && s.start !== undefined);
+  const when = round.start
+    ? formatWindow(first ?? { kind: 'unscheduled' }, ctx.timeZone)
+    : undefined;
+  return (
+    <details
+      open={open}
+      className="group rounded-xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
+    >
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-3 [&::-webkit-details-marker]:hidden">
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-2">
+            <span className="font-semibold">Round {round.number}</span>
+            <GameBadge game={round.game} />
+          </div>
+          <div className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+            {round.start ? (when ?? '') : 'Date to be confirmed'}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
+          {played}/{matches.length}
+          <span className="transition-transform group-open:rotate-180">▾</span>
+        </div>
+      </summary>
+      <ul className="divide-y divide-stone-100 border-t border-stone-100 px-3 dark:divide-stone-800 dark:border-stone-800">
+        {matches.map((m) => (
+          <MatchRow key={m.match.id} view={m} ctx={ctx} />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+export function Rounds({ view, ctx }: { view: View; ctx: Context }) {
+  return (
+    <section>
+      <SectionTitle hint="Home player listed first">Rounds</SectionTitle>
+      <div className="space-y-2">
+        {view.rounds.map((round) => (
+          <RoundSection
+            key={round.round.number}
+            view={round}
+            ctx={ctx}
+            open={round.round.number === view.currentRound}
+          />
+        ))}
+      </div>
+      <p className="mt-2 px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
+        The home player sends the round&apos;s command in the group and taps ⏱ Competitive before
+        the opponent joins. Each match has 24 hours from its start. Times are in Madrid time.
+      </p>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- bracket
+
+const STAGES: { stage: Stage; title: string }[] = [
+  { stage: 'quarter', title: 'Quarter-finals' },
+  { stage: 'semi', title: 'Semi-finals' },
+  { stage: 'final', title: 'Final' },
+];
+
+function sourceText(source: Source): string {
+  if ('seed' in source)
+    return `${source.seed}${['st', 'nd', 'rd'][source.seed - 1] ?? 'th'} in the league`;
+  const labels: Record<string, string> = {
+    qf1: 'QF 1',
+    qf2: 'QF 2',
+    qf3: 'QF 3',
+    qf4: 'QF 4',
+    sf1: 'SF 1',
+    sf2: 'SF 2',
+  };
+  return `Winner of ${labels[source.winnerOf]}`;
+}
+
+function TieCard({
+  tie,
+  ctx,
+  seedOf,
+}: {
+  tie: Tie;
+  ctx: Context;
+  seedOf: (id: string) => number | undefined;
+}) {
+  const side = (s: Side) => {
+    const player = tie[s];
+    const from = s === 'home' ? tie.homeFrom : tie.awayFrom;
+    const won = tie.winner !== undefined && tie.winner === player;
+    const lost = tie.winner !== undefined && !won;
+    const seed = player ? seedOf(player) : undefined;
+    return (
+      <div
+        className={`flex items-center justify-between gap-2 py-1 ${lost ? 'text-stone-400 dark:text-stone-500' : ''}`}
+      >
+        <span
+          className={`truncate ${won ? 'font-semibold' : ''} ${player ? '' : 'text-stone-400 italic dark:text-stone-500'}`}
+        >
+          {player ? ctx.name(player) : sourceText(from)}
+        </span>
+        <span className="shrink-0 text-xs text-stone-400">
+          {won && <span className="text-live mr-1 dark:text-emerald-300">✓</span>}
+          {seed !== undefined && `#${seed}`}
+        </span>
+      </div>
+    );
+  };
+  const decided =
+    tie.decidedBy === 'noShow'
+      ? 'by forfeit'
+      : tie.decidedBy === 'deadline'
+        ? 'deadline passed: better-placed goes through'
+        : undefined;
+  const when = tie.winner === undefined ? formatWindow(tie.status, ctx.timeZone) : undefined;
+  return (
+    <Card>
+      {side('home')}
+      <div className="border-t border-stone-100 dark:border-stone-800" />
+      {side('away')}
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
+        {tie.winner === undefined && <Pill label={statusLabel(tie.status, ctx.now)} />}
+        {decided && <span>{decided}</span>}
+        {when && <span>{when}</span>}
+      </div>
+      {tie.games.length > 0 && (
+        <ol className="mt-1.5 space-y-0.5 text-xs text-stone-500 dark:text-stone-400">
+          {tie.games.map((game, i) => (
+            <li key={i} className="flex items-center justify-between gap-2">
+              <span>
+                Game {i + 1}:{' '}
+                {game.result === 'draw' ? 'draw' : `${ctx.name(tie[game.result] ?? '')} won`}
+              </span>
+              {game.link && <GameLinkButton href={game.link} />}
+            </li>
+          ))}
+        </ol>
+      )}
+      {tie.winner === undefined && tie.games.length > 0 && tie.home && tie.away && (
+        <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+          Replay: {ctx.name(tie[tie.nextFirst]!)} moves first.
+        </p>
+      )}
+    </Card>
+  );
+}
+
+export function BracketSection({ view, ctx }: { view: View; ctx: Context }) {
+  const { bracket } = view;
+  const seedOf = (id: string) => {
+    const i = bracket.seeds.indexOf(id);
+    return i === -1 ? undefined : i + 1;
+  };
+  return (
+    <section className="space-y-4">
+      {bracket.provisional && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          Provisional: the league isn&apos;t over yet, so these are the current top 8 and may
+          change.
+        </p>
+      )}
+      {STAGES.map(({ stage, title }) => {
+        const ties = bracket.ties.filter((t) => t.stage === stage);
+        const game = ties[0]?.game;
+        return (
+          <div key={stage}>
+            <SectionTitle hint={game && <GameBadge game={game} />}>{title}</SectionTitle>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {ties.map((tie) => (
+                <TieCard key={tie.id} tie={tie} ctx={ctx} seedOf={seedOf} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      <p className="px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
+        One game per tie; the better-placed player (#) is home and moves first. A draw is replayed
+        with the other player moving first. If the deadline passes without a winner, the
+        better-placed player goes through.
+      </p>
+    </section>
+  );
+}

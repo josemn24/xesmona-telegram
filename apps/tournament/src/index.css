@@ -1,0 +1,16 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-accent: #2f6fde;
+  --color-live: #1a9a5c;
+  --color-warn: #c77700;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  @apply bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100;
+  font-feature-settings: 'tnum';
+}
