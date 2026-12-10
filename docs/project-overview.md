@@ -132,8 +132,8 @@ the message once.
    pawns start at the bottom and race to the top
    ([games/wall-race.md](games/wall-race.md), [ADR 0013](adr/0013-walls-board-layouts.md), plan in
    [plans/phase-4b-wall-race.md](plans/phase-4b-wall-race.md)): released (2026-12-04), merged
-   to `main` with its migration pushed; still to do: `/setcommands` and the checklist in
-   production. **4c, the bot** for both games
+   to `main` with its migration pushed; still to do: the checklist in
+   production (the commands menu is now published by the server). **4c, the bot** for both games
    ([plans/phase-4c-walls-bot.md](plans/phase-4c-walls-bot.md)): code done (2026-12-04) on
    `feature/walls-bot`, Easy, Normal and Hard for Walls and Wall Race; still to do: the check in
    Telegram with the test bot, then the release._

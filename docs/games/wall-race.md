@@ -128,7 +128,7 @@ behind the other pawn, no page scroll. Walls looks as before (seat 1's board tur
 lines).
 
 Released (2026-12-04): `feature/wall-race` merged to `main` (PR #5) and the `game_type`
-migration pushed to production. **Still to do:** BotFather `/setcommands` with `/wallsrace`, the
+migration pushed to production. **Still to do:** the
 checklist in
 [plans/phase-4b-wall-race.md](../plans/phase-4b-wall-race.md#e-wall-race-screen-and-release)
 in production on iOS, Android and macOS, and checking that 31 px squares are usable on a short

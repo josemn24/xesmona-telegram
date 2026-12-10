@@ -1,36 +1,43 @@
 import { defineBot } from '@xesmona/contracts';
 import { InlineKeyboard } from 'grammy';
 import { gamesApi } from './api';
-import { CHAT_GAMES, gameViews } from './catalog';
+import { CHAT_GAMES, availableGames, gameViews } from './catalog';
+import { syncCommands } from './commands';
 import { startClockTicker } from './games/clock';
-import { chatView, inlineResults, registerInvitations } from './games/invitations';
+import { inlineResults, registerInvitations } from './games/invitations';
 import { startWorker } from './games/render';
 import { processNotices } from './notices/worker';
 import { displayName } from './games/model';
 import { clockTick, upsertUser } from './games/store';
-import { REMINDERS_LINE, startLine } from './games/texts';
+import { PRIVATE_FALLBACK_TEXT, groupWelcomeText, helpText, startText } from './games/texts';
 
 export const gamesBot = defineBot({
   id: 'games',
   description: 'Xesmona multiplayer games',
   setup(bot, config, { db }) {
-    // Games that can be played here (a Mini App game needs MINIAPP_URL).
-    const available = CHAT_GAMES.filter((game) => chatView(game, config.MINIAPP_URL));
+    const available = availableGames(config);
 
     bot.command('start', async (ctx) => {
-      const text =
-        "Hi! I'm the Xesmona games bot.\n\n" +
-        available.map((game) => `${startLine(game)}\n`).join('') +
-        'Or type @' +
-        ctx.me.username +
-        ' in any chat to send a game there.' +
-        (available.some((game) => game.play.miniApp) ? `\n\n${REMINDERS_LINE}` : '');
+      const keyboard = new InlineKeyboard();
       // `web_app` buttons are not allowed in groups: we use a `url` button
       // with the Mini App direct link (https://t.me/<bot>/<app>?startapp=...).
-      if (!config.MINIAPP_URL) return void (await ctx.reply(text));
-      await ctx.reply(text, {
-        reply_markup: new InlineKeyboard().url('🎮 Open games', config.MINIAPP_URL),
+      if (config.MINIAPP_URL) keyboard.url('🎮 Open games', config.MINIAPP_URL);
+      if (ctx.chat.type === 'private') {
+        keyboard.url('➕ Add to group', `https://t.me/${ctx.me.username}?startgroup=true`);
+      }
+      await ctx.reply(startText(available, ctx.me.username), {
+        ...(keyboard.inline_keyboard.flat().length > 0 && { reply_markup: keyboard }),
       });
+    });
+
+    bot.command('help', (ctx) => ctx.reply(helpText(available, ctx.me.username)));
+
+    // Added to a group (not a change of rights once in it): say how to start a game.
+    bot.chatType(['group', 'supergroup']).on('my_chat_member', async (ctx) => {
+      const { old_chat_member: before, new_chat_member: after } = ctx.myChatMember;
+      const wasOut = before.status === 'left' || before.status === 'kicked';
+      const isIn = after.status === 'member' || after.status === 'administrator';
+      if (wasOut && isIn) await ctx.reply(groupWelcomeText(available));
     });
 
     bot.command('ping', (ctx) => ctx.reply('pong 🏓'));
@@ -51,6 +58,14 @@ export const gamesBot = defineBot({
     for (const game of CHAT_GAMES) {
       registerInvitations(bot, db, 'games', game, config.MINIAPP_URL);
     }
+
+    // Last, so every command above answers first: anything else written in private (text, an
+    // unknown command, a sticker or a file) gets a pointer to /help. Not invitations sent with
+    // @bot in this chat (`via_bot`), and not service messages.
+    bot.chatType('private').on(['message:text', 'message:file'], async (ctx) => {
+      if (ctx.message.via_bot) return;
+      await ctx.reply(PRIVATE_FALLBACK_TEXT);
+    });
   },
   api: gamesApi,
   start: (bot, config, { db }) => {
@@ -60,6 +75,12 @@ export const gamesBot = defineBot({
       CHAT_GAMES.filter((game) => game.play.miniApp).map((game) => [game.engine.type, game]),
     );
     const jobs = miniAppUrl ? [() => processNotices(bot.api, db, { games, miniAppUrl })] : [];
+    // The commands menu, published on every start (it is cheap and idempotent). A failure only
+    // leaves the previous menu: log it without the error object, which may hold the token.
+    syncCommands(bot.api, availableGames(config)).catch((error: unknown) => {
+      const reason = error instanceof Error ? error.message : String(error);
+      console.error(`[bot:games] setMyCommands failed: ${reason}`);
+    });
     const stops = [
       startWorker(bot.api, db, gameViews(config), { jobs }),
       // Competitive clocks (ADR 0019), on a timer of their own: a slow render can't delay a flag.
