@@ -23,15 +23,18 @@ tournaments into the bot.
   groups of four: nobody is out after three matches, the draw matters less, and one table is
   easier to follow.
 - **16 players, 7 rounds** (may change). Each player meets 7 of the other 15.
-- **A fixed schedule, drawn at the start**, from the first N rounds of a round-robin made with
-  the circle method. Every round is known from day one, and more rounds can be added later
-  without changing the ones already played. The Swiss system (pairing by points each round) is
-  fairer but needs pairing after every round, which is too much by hand.
+- **Fixed pairings, drawn at the start**, from the first N rounds of a round-robin made with
+  the circle method. Who meets whom in each round, and who is home, is known from day one and
+  never changes; more rounds can be added later without changing the ones already played. The
+  Swiss system (pairing by points each round) is fairer but needs pairing after every round,
+  which is too much by hand. **Dates are not fixed:** the draw comes with a first proposal of
+  dates that the organiser may change during the tournament (section 2).
 - **One game per match.** Each match has a **home player** who sends the game's command in the
   group, and so moves first (seat 0 starts, `startingSeat`). The schedule balances home matches:
   3 or 4 per player over 7 rounds.
-- **The game of each round** is chosen by the organiser before the tournament starts, the same
-  for every match of that round, and published with the schedule. League and knockout matches
+- **The game of each round** is chosen by the organiser, the same for every match of that
+  round, and published with the schedule; it may still change for a round that hasn't started.
+  League and knockout matches
   use the five Mini App games, the ones with a competitive mode: Four in a row, Walls, Wall Race,
   Dots and boxes and Sink the Fleet.
 - **Competitive** (ADR 0019): the home player sends the command in the group and taps
@@ -51,15 +54,21 @@ tournaments into the bot.
 
 ### 2. Deadlines
 
-- Every match has a **start time** set by the organiser and a **24-hour window** from it to be
-  played.
-- **The rhythm is set by hand,** round by round: about 4 or 5 rounds a week, so the league takes
-  under two weeks. Start times are written in the data file, not computed from a fixed rule.
+- Every match has a **start time** and a **24-hour window** from it to be played. The window
+  always counts from the current start time: moving a match moves its deadline.
+- **Each round has a start time,** shared by its matches; a single match may have its own, which
+  replaces the round's. Moving a round is one change, and moving one match doesn't touch the
+  others.
+- **Dates are a proposal that can change.** The draw comes with first dates (about 4 or 5 rounds
+  a week, so the league takes under two weeks), and the organiser may change the start time of
+  any round or match that hasn't been played, at any point of the tournament. A round may also
+  have no date yet, shown as "date to be confirmed". Start times are written in the data file,
+  not computed from a fixed rule on every build.
 - Times are stored with their offset and shown in Europe/Madrid.
 - **A match not played in its window** is decided by the organiser:
   - if one player didn't show up, they lose;
   - if neither did, it counts as a loss for both (0 points each);
-  - in an exceptional case, the match is moved to a new start time.
+  - or the match is moved to a new start time.
 
 ### 3. The site
 
@@ -68,7 +77,8 @@ tournaments into the bot.
 - **Public, read-only:** anyone with the link sees it, nobody can edit it through it. It is
   marked `noindex` so search engines leave it out.
 - **The data is a typed file in the repository,** edited by hand by the organiser: the players,
-  the rounds with their game, the schedule with start times and home players, and the results.
+  the rounds with their game and start time, the schedule with home players (and a start time
+  for a match that was moved), and the results.
   Each change is a commit and a deploy, and git keeps the history. There is no backend, no
   database and no login: only whoever can commit can change it.
 - **Only results are entered.** The standings, the tiebreakers, the qualified players and the
