@@ -17,6 +17,16 @@
       "env": {
         "SERVER_URL": "http://localhost:3000"
       }
+    },
+    {
+      "name": "miniapp-admin",
+      "runtimeExecutable": "apps/miniapp-admin/node_modules/.bin/vite",
+      "runtimeArgs": ["apps/miniapp-admin"],
+      "port": 5174,
+      "url": "http://localhost:5174",
+      "env": {
+        "SERVER_URL": "http://localhost:3000"
+      }
     }
   ]
 }
