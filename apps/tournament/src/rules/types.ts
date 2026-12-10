@@ -77,7 +77,7 @@ export interface TieGame {
 /** What the data file holds about a knockout tie; who plays it comes from the bracket. */
 export interface TieRecord {
   start?: StartTime;
-  games?: TieGame[];
+  games?: readonly TieGame[];
   /** Decided by the organiser: this side didn't show up, so the other goes through. */
   noShow?: Side;
 }

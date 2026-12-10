@@ -85,6 +85,9 @@ start?, result? }`, and for knockouts `Tie { id, stage, home, away, start?, game
 - A validation test over the real data file: every id exists, every match is in the schedule,
   no result in the future and none on a match without a start time, no round or knockout stage
   started (or with a result) without a game, links are `https://t.me/` links.
+- Sample scenarios in `src/data/samples/` (before the start, mid-league, quarter-finals,
+  finished), each with its own frozen `now`, picked with `?sample=<id>` in development only,
+  validated like the real file and kept out of the production build.
 - `apps/tournament/README.md`: how to add a result and a forfeit, move a whole round, move one
   match, leave a round without a date, set or change the game of a round that hasn't started,
   add a tiebreak and more rounds, and how to publish (commit and deploy).

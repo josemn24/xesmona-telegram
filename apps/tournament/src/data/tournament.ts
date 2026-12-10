@@ -1,8 +1,11 @@
 // The tournament's data (ADR 0021), edited by hand: see README.md for each kind of change.
 // Only facts and the organiser's decisions go here; the table and the bracket are computed.
+// This is the only data the production build shows; the scenarios in samples/ are for
+// development.
 //
-// SAMPLE DATA: made-up players and results to try the site locally. The real players, draw and
-// dates replace them at launch, once the players have agreed to appear on a public page.
+// BEFORE LAUNCH: made-up players and a draw with no dates, games or results yet. The real
+// players, draw, games and dates replace them once the players have agreed to appear on a public
+// page.
 import { defineTournament } from '../rules/types';
 
 export const tournament = defineTournament({
@@ -27,116 +30,32 @@ export const tournament = defineTournament({
     { id: 'olga', name: 'Olga' },
     { id: 'pablo', name: 'Pablo' },
   ],
-  // Draw: pnpm --filter @xesmona/tournament schedule --seed 20261207 --rounds 7 --from 2026-12-07 --time 20:00 --days mon,tue,thu,fri --games four,walls,wallsrace,boxes,fleet
+  // Draw: pnpm --filter @xesmona/tournament schedule --seed 20261207 --rounds 7
   rounds: [
-    { number: 1, game: 'four', start: '2026-12-07T20:00:00+01:00' },
-    { number: 2, game: 'walls', start: '2026-12-08T20:00:00+01:00' },
-    { number: 3, game: 'wallsrace', start: '2026-12-10T20:00:00+01:00' },
-    { number: 4, game: 'boxes', start: '2026-12-11T20:00:00+01:00' },
-    { number: 5, game: 'fleet', start: '2026-12-14T20:00:00+01:00' },
-    { number: 6, start: '2026-12-15T20:00:00+01:00' },
+    { number: 1 },
+    { number: 2 },
+    { number: 3 },
+    { number: 4 },
+    { number: 5 },
+    { number: 6 },
     { number: 7 },
   ],
   matches: [
-    {
-      id: 'r1m1',
-      round: 1,
-      home: 'kira',
-      away: 'carla',
-      result: 'home',
-      link: 'https://t.me/c/1234567890/101',
-    },
-    {
-      id: 'r1m2',
-      round: 1,
-      home: 'javi',
-      away: 'marta',
-      result: 'away',
-      link: 'https://t.me/c/1234567890/102',
-    },
-    {
-      id: 'r1m3',
-      round: 1,
-      home: 'leo',
-      away: 'elena',
-      result: 'draw',
-      link: 'https://t.me/c/1234567890/103',
-    },
-    {
-      id: 'r1m4',
-      round: 1,
-      home: 'hugo',
-      away: 'ines',
-      result: 'home',
-      link: 'https://t.me/c/1234567890/104',
-    },
-    { id: 'r1m5', round: 1, home: 'pablo', away: 'fede', result: { noShow: 'away' } },
-    {
-      id: 'r1m6',
-      round: 1,
-      home: 'ada',
-      away: 'olga',
-      result: 'away',
-      link: 'https://t.me/c/1234567890/106',
-    },
-    {
-      id: 'r1m7',
-      round: 1,
-      home: 'dani',
-      away: 'bruno',
-      result: 'home',
-      link: 'https://t.me/c/1234567890/107',
-    },
-    {
-      id: 'r1m8',
-      round: 1,
-      home: 'gala',
-      away: 'nico',
-      result: 'draw',
-      link: 'https://t.me/c/1234567890/108',
-    },
-    {
-      id: 'r2m1',
-      round: 2,
-      home: 'marta',
-      away: 'kira',
-      result: 'away',
-      link: 'https://t.me/c/1234567890/111',
-    },
-    {
-      id: 'r2m2',
-      round: 2,
-      home: 'carla',
-      away: 'leo',
-      result: 'home',
-      link: 'https://t.me/c/1234567890/112',
-    },
-    { id: 'r2m3', round: 2, home: 'ines', away: 'javi', result: { noShow: 'both' } },
-    {
-      id: 'r2m4',
-      round: 2,
-      home: 'elena',
-      away: 'pablo',
-      result: 'home',
-      link: 'https://t.me/c/1234567890/114',
-    },
-    {
-      id: 'r2m5',
-      round: 2,
-      home: 'olga',
-      away: 'hugo',
-      result: 'draw',
-      link: 'https://t.me/c/1234567890/115',
-    },
-    { id: 'r2m6', round: 2, home: 'fede', away: 'dani', start: '2026-12-10T12:00:00+01:00' },
-    {
-      id: 'r2m7',
-      round: 2,
-      home: 'nico',
-      away: 'ada',
-      result: 'away',
-      link: 'https://t.me/c/1234567890/117',
-    },
+    { id: 'r1m1', round: 1, home: 'kira', away: 'carla' },
+    { id: 'r1m2', round: 1, home: 'javi', away: 'marta' },
+    { id: 'r1m3', round: 1, home: 'leo', away: 'elena' },
+    { id: 'r1m4', round: 1, home: 'hugo', away: 'ines' },
+    { id: 'r1m5', round: 1, home: 'pablo', away: 'fede' },
+    { id: 'r1m6', round: 1, home: 'ada', away: 'olga' },
+    { id: 'r1m7', round: 1, home: 'dani', away: 'bruno' },
+    { id: 'r1m8', round: 1, home: 'gala', away: 'nico' },
+    { id: 'r2m1', round: 2, home: 'marta', away: 'kira' },
+    { id: 'r2m2', round: 2, home: 'carla', away: 'leo' },
+    { id: 'r2m3', round: 2, home: 'ines', away: 'javi' },
+    { id: 'r2m4', round: 2, home: 'elena', away: 'pablo' },
+    { id: 'r2m5', round: 2, home: 'olga', away: 'hugo' },
+    { id: 'r2m6', round: 2, home: 'fede', away: 'dani' },
+    { id: 'r2m7', round: 2, home: 'nico', away: 'ada' },
     { id: 'r2m8', round: 2, home: 'bruno', away: 'gala' },
     { id: 'r3m1', round: 3, home: 'kira', away: 'leo' },
     { id: 'r3m2', round: 3, home: 'marta', away: 'ines' },
@@ -180,7 +99,7 @@ export const tournament = defineTournament({
     { id: 'r7m8', round: 7, home: 'javi', away: 'elena' },
   ],
   knockout: {
-    stages: { quarter: { game: 'four' }, semi: { game: 'walls' }, final: {} },
+    stages: { quarter: {}, semi: {}, final: {} },
     ties: {},
   },
   tiebreaks: [],

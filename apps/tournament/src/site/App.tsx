@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { QUALIFIERS } from '../rules/bracket';
 import type { Tournament } from '../rules/types';
 import { formatDateTime } from './format';
@@ -15,18 +15,30 @@ type TabId = (typeof TABS)[number]['id'];
 const tabFromHash = (): TabId =>
   TABS.find((tab) => `#${tab.id}` === window.location.hash)?.id ?? 'table';
 
-/** The current time, ticking every 30 seconds so statuses and time left stay fresh. */
-function useNow(): number {
+/**
+ * The current time, ticking every 30 seconds so statuses and time left stay fresh; or a fixed
+ * moment (a sample scenario in development).
+ */
+function useNow(fixed: number | undefined): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    if (fixed !== undefined) return;
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
-  }, []);
-  return now;
+  }, [fixed]);
+  return fixed ?? now;
 }
 
-export function App({ tournament }: { tournament: Tournament }) {
-  const now = useNow();
+export interface AppProps {
+  tournament: Tournament;
+  /** A frozen clock, for a sample scenario. */
+  fixedNow?: number;
+  /** Shown above the page in development only: the sample picker. */
+  devBar?: ReactNode;
+}
+
+export function App({ tournament, fixedNow, devBar }: AppProps) {
+  const now = useNow(fixedNow);
   const [tab, setTab] = useState<TabId>(tabFromHash);
   useEffect(() => {
     const onHash = () => setTab(tabFromHash());
@@ -53,6 +65,7 @@ export function App({ tournament }: { tournament: Tournament }) {
 
   return (
     <div className="mx-auto max-w-xl px-3 pt-[max(env(safe-area-inset-top),1rem)] pb-10">
+      {devBar}
       <header className="mb-4 px-1">
         <h1 className="text-2xl font-bold tracking-tight">{tournament.name}</h1>
         <p className="mt-0.5 text-sm text-stone-500 dark:text-stone-400">

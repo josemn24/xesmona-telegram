@@ -16,6 +16,26 @@ functions in `src/rules/`.
 - `pnpm --filter @xesmona/tournament test`: the rules and the checks on the data file.
 - `pnpm --filter @xesmona/tournament schedule …`: the draw (below).
 
+## Sample scenarios
+
+`src/data/samples/` holds made-up scenarios for trying the page locally. In development, pick
+one with the "Dev · data" selector at the top of the page, or with `?sample=<id>` in the URL:
+
+| id             | What it shows                                                                  |
+| -------------- | ------------------------------------------------------------------------------ |
+| `before-start` | Draw published, no results; some rounds without a date or a game               |
+| `mid-league`   | Round 2 of 7: forfeits, a moved match, an overdue match, games to be announced |
+| `league-done`  | League over, players level at the cut; quarter-finals in every state           |
+| `finished`     | Every match and tie played: the champion                                       |
+
+Each sample has its own `now`: the page's clock stops at that moment while it is shown, so a
+scenario looks the same whatever day you open it. The tests check every sample like the real
+data file, at its own `now`, and that each still shows what its description says. Samples never
+reach the production build: only `src/data/tournament.ts` does.
+
+To add one, write a file in `src/data/samples/` exporting a `sample` (see `sample.ts`) and list
+it in `src/data/samples/index.ts`.
+
 ## The draw
 
 ```bash

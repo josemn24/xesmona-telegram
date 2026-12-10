@@ -1,16 +1,28 @@
-// Checks the real data file, so a hand edit that breaks it fails `pnpm check` before a deploy.
+// Checks the real data file, so a hand edit that breaks it fails `pnpm check` before a deploy,
+// and every sample scenario at the moment it describes.
 import { describe, expect, it } from 'vitest';
 import { missingGames } from '../rules/checks';
 import { startOf, toMillis } from '../rules/time';
-import { defineTournament, type TieRecord } from '../rules/types';
-import { tournament } from './tournament';
+import { defineTournament, type TieRecord, type Tournament } from '../rules/types';
+import { SAMPLES } from './samples';
+import { tournament as real } from './tournament';
 
-const { players, rounds, matches, knockout, tiebreaks } = tournament;
-const ids = new Set<string>(players.map((p) => p.id));
 const START = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2}|Z)$/;
 const LINK = /^https:\/\/t\.me\/(c\/\d+|\w+)\/\d+$/;
 
-describe('the data file', () => {
+const cases: [string, Tournament, number][] = [
+  ['the data file', real, Date.now()],
+  ...SAMPLES.map((s): [string, Tournament, number] => [
+    `sample ${s.id}`,
+    s.tournament,
+    toMillis(s.now),
+  ]),
+];
+
+describe.each(cases)('%s', (_, tournament, now) => {
+  const { players, rounds, matches, knockout, tiebreaks } = tournament;
+  const ids = new Set<string>(players.map((p) => p.id));
+
   it('has unique player ids and names', () => {
     expect(ids.size).toBe(players.length);
     expect(new Set(players.map((p) => p.name)).size).toBe(players.length);
@@ -57,7 +69,6 @@ describe('the data file', () => {
   });
 
   it('has no result in the future, nor on a match without a start time', () => {
-    const now = Date.now();
     for (const m of matches.filter((m) => m.result !== undefined)) {
       const start = startOf(m, rounds);
       expect(start, m.id).toBeDefined();
@@ -66,7 +77,7 @@ describe('the data file', () => {
   });
 
   it('announces the game of every round and stage before it starts', () => {
-    expect(missingGames(tournament, Date.now())).toEqual([]);
+    expect(missingGames(tournament, now)).toEqual([]);
   });
 
   it('links games with t.me message links', () => {
@@ -92,7 +103,9 @@ describe('the data file', () => {
       expect(new Set(list).size).toBe(list.length);
     }
   });
+});
 
+describe('the data file types', () => {
   it('rejects unknown player ids and non-competitive games at compile time', () => {
     const stages = {
       quarter: { game: 'four' },
