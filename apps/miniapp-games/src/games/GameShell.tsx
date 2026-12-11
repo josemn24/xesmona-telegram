@@ -1,6 +1,6 @@
 // What every game screen shares around its board: the players, the status line, notices and the
-// end actions. A competitive game (ADR 0019) adds its lobby, the two clocks and the start
-// countdown.
+// end actions. A competitive game (ADR 0019) adds its lobby, a clock in each player's card and
+// the start countdown.
 import { other, startingSeat, type Outcome, type Seat, type TurnState } from '@xesmona/games';
 import type { GameSnapshot } from '@xesmona/games/api';
 import { miniApp } from '@tma.js/sdk-react';
@@ -58,8 +58,6 @@ export function GameShell<State extends TurnState>({
   const starting = startingSeat(snapshot.mode ?? 'pvp', snapshot.round);
   const turn = snapshot.state.turn;
   const clock = controls && snapshot.clock;
-  // The viewer's clock below the board and the opponent's above; spectators see seat 0 below.
-  const bottom: Seat = snapshot.you ?? 0;
   const inReadyLobby = clock && snapshot.status === 'lobby';
   const inSetupLobby = clock && clock.lobby && snapshot.status === 'playing';
   const showClocks =
@@ -85,17 +83,21 @@ export function GameShell<State extends TurnState>({
         {[starting, other(starting)].map((seat) => (
           <span
             key={seat}
-            className={`flex min-w-0 flex-1 basis-0 items-center gap-2 px-2.5 py-1 ${
-              seatBelow ? 'rounded-2xl' : 'rounded-full'
-            } ${seat === turn && outcome === null ? 'bg-tg-surface font-semibold' : ''}`}
+            className={`flex min-w-0 flex-1 basis-0 gap-2 px-2.5 py-1 ${
+              seatBelow || showClocks ? 'rounded-2xl' : 'rounded-full'
+            } ${showClocks ? 'items-start py-2' : 'items-center'} ${
+              seat === turn && outcome === null ? 'bg-tg-surface font-semibold' : ''
+            }`}
           >
             <span
               // The outline keeps a dot that matches the background visible.
-              className="ring-tg-hint/60 size-3 shrink-0 rounded-full ring-1"
+              className={`ring-tg-hint/60 size-3 shrink-0 rounded-full ring-1 ${
+                showClocks ? 'mt-1' : ''
+              }`}
               style={{ background: seatColor(seat) }}
               aria-hidden
             />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className={`flex min-w-0 flex-1 flex-col ${showClocks ? 'gap-1.5' : 'gap-0.5'}`}>
               <span className="flex min-w-0 items-center gap-2">
                 <span className="truncate">{playerName(snapshot, seat)}</span>
                 {seatDetail && (
@@ -103,6 +105,7 @@ export function GameShell<State extends TurnState>({
                 )}
               </span>
               {seatBelow?.(seat)}
+              {showClocks && clockOf(seat)}
             </span>
           </span>
         ))}
@@ -114,7 +117,6 @@ export function GameShell<State extends TurnState>({
           <LobbyCountdown deadline={clock.lobby.deadline} skewMs={controls.skewMs} />
         </p>
       )}
-      {showClocks && clockOf(other(bottom))}
       {inReadyLobby && controls ? (
         <ReadyLobby
           snapshot={snapshot}
@@ -129,7 +131,6 @@ export function GameShell<State extends TurnState>({
           {showClocks && controls && <StartCountdown clock={clock} skewMs={controls.skewMs} />}
         </div>
       )}
-      {showClocks && clockOf(bottom)}
 
       <p className="text-center text-lg font-semibold" aria-live="polite">
         {status ?? statusText(snapshot, outcome, sending)}
