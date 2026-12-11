@@ -1,7 +1,8 @@
 // One player's clock in a competitive game (ADR 0019), counted down on this device from the last
-// snapshot or broadcast. The running one is highlighted; under 20 s it turns red and under 10 s it
-// shows tenths, with a light haptic each second on the viewer's own clock. When the running clock
-// shows zero, it asks the server to end the game on time (`onZero`): only the server decides.
+// snapshot or broadcast. Shown in the player's card in the header, under their name. A clock that
+// doesn't run is dimmed; under 20 s it turns red and under 10 s it shows tenths, with a light
+// haptic each second on the viewer's own clock. When the running clock shows zero, it asks the
+// server to end the game on time (`onZero`): only the server decides.
 import type { Seat } from '@xesmona/games';
 import { remainingMs, type ClockSnapshot } from '@xesmona/games/clock';
 import { useEffect, useRef } from 'react';
@@ -44,17 +45,16 @@ export function Clock({ clock, seat, name, mine, skewMs, onZero }: ClockProps) {
     if (atZero) onZero();
   }, [atZero, onZero]);
 
+  // The time is the largest thing in the card: it must stay readable when it matters most.
   return (
-    <div
-      className={`flex items-center justify-between rounded-xl px-3 py-1.5 ${
-        running ? 'bg-tg-surface-strong font-semibold' : 'bg-tg-surface text-tg-hint'
-      }`}
+    <span
+      className={`font-mono text-xl leading-none tabular-nums ${
+        running ? 'font-semibold' : 'text-tg-hint'
+      } ${TONES[tone]}`}
+      role="timer"
       aria-label={`${name}'s clock`}
     >
-      <span className="truncate text-sm">{name}</span>
-      <span className={`font-mono text-xl tabular-nums ${TONES[tone]}`} role="timer">
-        {formatClock(ms)}
-      </span>
-    </div>
+      {formatClock(ms)}
+    </span>
   );
 }

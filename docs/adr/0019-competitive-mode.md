@@ -177,7 +177,9 @@ outage is never charged for it. Only the server measures the gap.
 
 ### 6. In the Mini App
 
-- **Two clocks** above and below the board, the running one highlighted. The client counts down
+- **Two clocks**, each in its player's card in the header, under the name (moved there from
+  above and below the board on 2026-12-11, to save vertical space on phones); the card of the
+  player whose clock runs is highlighted. The client counts down
   locally from the last snapshot or broadcast: both carry `clock_ms_*`, `clock_seat` and
   `clock_since`, absolute values the client can count from.
 - **Clock skew** is measured only on HTTP requests: the server's time in the response against
