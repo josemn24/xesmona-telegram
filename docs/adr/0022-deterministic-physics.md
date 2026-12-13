@@ -1,6 +1,7 @@
 # ADR 0022: Deterministic physics for Cap Football
 
-- Status: proposed (2026-12-13), not built yet
+- Status: proposed (2026-12-13), not built yet; revised the same day after a review (goals,
+  allowed operations, engines to check, replay after a goal)
 - Builds on: ADR 0009 (Mini App sessions and Realtime), ADR 0012 (`GameEngine` v2), ADR 0015
   (the bot's moves in the same save), ADR 0016 (clients get states, not moves)
 
@@ -16,8 +17,10 @@ App, which animates the shot as it happens, both for the player's own shot (the 
 update) and for the opponent's, which arrives through Realtime. If the two simulations can give
 different results, the player sees the ball go in and then sees it jump out, or the reverse.
 
-The Mini App runs in several JavaScript engines: JavaScriptCore in WKWebView on iOS and macOS, V8
-in the Android System WebView and in Chromium-based desktop clients. The server runs V8 in Node.
+The Mini App runs in several JavaScript engines: JavaScriptCore in WKWebView on iOS and macOS and
+in WebKitGTK on Linux, V8 in the Android System WebView and in WebView2 on Windows. Telegram Web
+runs in whatever browser opens it, which can be Firefox (SpiderMonkey). The server runs V8 in
+Node.
 
 Realtime broadcasts carry the game's state, not its moves (ADR 0009, ADR 0016), and the state is
 the position after the shot. On its own that's not enough to animate the opponent's shot.
@@ -33,9 +36,10 @@ the position after the shot. On its own that's not enough to animate the opponen
    doubles, and `+`, `-`, `*`, `/` and `Math.sqrt` are correctly rounded, so they give the same
    bits in every engine (JavaScript has no extended precision and doesn't fuse multiply and add).
    `Math.sin`, `cos`, `atan2`, `exp`, `pow`, `hypot` and the rest are "implementation-approximated"
-   by the spec and may differ between engines, so the simulation never calls them. Directions are
-   vectors, never angles; a length is `Math.sqrt(x * x + y * y)`. A lint rule (or a test that reads
-   the file) keeps other `Math.*` calls out of `physics.ts`.
+   by the spec and may differ between engines, so the simulation never calls them, and the same
+   goes for the `**` operator, which is `Math.pow`. Directions are vectors, never angles; a length
+   is `Math.sqrt(x * x + y * y)`. A test that reads `physics.ts` allows only `Math.sqrt`, `abs`,
+   `min`, `max`, `floor` and `round` (all exact) and fails on any other `Math.*` call and on `**`.
 3. **Fixed steps in a fixed order.** The simulation advances in a constant time step, never one
    based on the frame rate. A step is split into substeps so no piece moves more than half the
    ball's radius at once, which stops fast pieces from passing through each other. Collisions are
@@ -46,26 +50,37 @@ the position after the shot. On its own that's not enough to animate the opponen
    each position to the nearest integer and pushes apart any two pieces left overlapping. So a
    state never holds a long fraction, rounding errors don't build up from one turn to the next, and
    the state survives `jsonb` and JSON unchanged.
-5. **It always stops.** Every piece slows down by friction each step and stops below a minimum
+5. **Goals end the simulation.** The ball's crossing of a goal line is checked in every substep,
+   in the doubles, before any rounding: the moment it is wholly over the line between the posts,
+   the simulation stops and the goal counts. The rounding in point 4 therefore never decides a
+   goal, and the push that separates overlapping pieces keeps every piece inside the pitch. For
+   caps, the goal mouths are walls, so a cap never enters a goal.
+6. **It always stops.** Every piece slows down by friction each step and stops below a minimum
    speed. A step cap (about 10 seconds of game time) ends any simulation that hasn't stopped by
    then: every piece stops where it is. The cap also bounds how long a replay lasts.
-6. **The state carries the last shot.** The state has `last`: the seat, the shot and the positions
+7. **The state carries the last shot.** The state has `last`: the seat, the shot and the positions
    of all 11 pieces before it. The Mini App runs the simulation from those positions with that
-   shot to animate it, and the animation ends where the state says. This keeps broadcasts and the
-   API as they are for every game. Vs bot, `last` is the bot's shot, played from where the human's
+   shot to animate it, and the animation ends where the state says. After a goal the state holds
+   the kick-off formation: the Mini App animates the shot until the goal, a short celebration and
+   the pieces going back to the formation. This keeps broadcasts and the API as they are for every
+   game. Vs bot, `last` is the bot's shot, played from where the human's
    shot left the pieces; the human's own shot was already animated by the optimistic update
    (ADR 0015).
-7. **The server's result wins.** When an animation ends, the Mini App shows the state it received,
+8. **The server's result wins.** When an animation ends, the Mini App shows the state it received,
    so if a simulation ever differs, the pieces jump to the server's positions instead of the game
-   disagreeing. With points 2–4 that shouldn't happen; the tests below check it.
-8. **No change to `GameEngine`.** `parseMove` checks that a shot names one of the mover's caps and
+   disagreeing. With points 2–5 that shouldn't happen; the tests below check it.
+9. **No change to `GameEngine`.** `parseMove` checks that a shot names one of the mover's caps and
    that `dx` and `dy` are integers; `applyMove` refuses a shot that is too weak or too strong and
    runs the simulation. `legalMoves` returns a fixed sample of shots (every cap × 16 directions ×
    3 strengths), which the easier bots draw from.
-9. **Tested for determinism.** Golden files keep recorded shots and the exact positions they end
-   in; the tests fail if any position changes by one unit. The same files are checked on phones
-   before release (a hidden screen in the Mini App's dev build, or Playwright on WebKit and
-   Chromium later): iOS, Android and desktop must match the server.
+10. **Tested for determinism.** Golden files keep recorded shots and the exact positions they end
+    in; the tests fail if any position changes by one unit. The same files are checked on phones
+    before release (a hidden screen in the Mini App's dev build, or Playwright on WebKit and
+    Chromium later): iOS, Android, macOS and Windows must match the server. Those cover both
+    engines Telegram's own apps use, JavaScriptCore and V8; Linux runs JavaScriptCore too.
+    Firefox (Telegram Web) is not a release check: point 2 holds in any engine that follows the
+    spec, and point 8 covers a device that doesn't. If Playwright comes, its Firefox runs the
+    same files at no extra cost.
 
 ## Alternatives considered
 
@@ -88,8 +103,12 @@ the position after the shot. On its own that's not enough to animate the opponen
 - A change to the simulation while games are in progress is harmless: each state is already at
   rest, and the next shot is simulated by the new code on both sides once the Mini App is
   reloaded. A Mini App still running the old code may animate a shot slightly differently and then
-  jump to the server's positions (point 7).
-- The bot can simulate hundreds of shots per move, since the simulation is cheap and pure.
+  jump to the server's positions (point 8).
+- The bot can simulate hundreds of shots per move, since the simulation is cheap and pure. It runs
+  in the server's only Node process, so it works to a time budget rather than a count of shots
+  ([games/cap-football.md](../games/cap-football.md#bot)).
+- A replay can last up to the step cap, and the server knows its exact length from the number of
+  steps: competitive mode adds it to the next player's clock.
 - The tuning values (masses, friction, bounciness, the strongest shot) are constants in the
   engine; changing them is a change to the simulation, as above.
 - Other physics games (air hockey style, billiards style, a different number of caps) can reuse
