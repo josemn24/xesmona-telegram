@@ -172,6 +172,10 @@ competitive by default, followed on a public, read-only site (`apps/tournament`)
 file edited by hand, with nothing in the bot (designed 2026-12-10; site built 2026-12-10 with sample data on
 `feature/friends-tournament`, not deployed; real players, draw and launch still to do,
 [ADR 0021](adr/0021-friends-tournament-site.md), plan in
-[plans/friends-tournament.md](plans/friends-tournament.md)).
+[plans/friends-tournament.md](plans/friends-tournament.md)). Cap Football: table football with flat caps,
+one flick per turn, in the Mini App, the first game with physics and continuous moves; the
+simulation is our own and gives the same result on the server and on every client (designed
+2026-12-13, not started, [games/cap-football.md](games/cap-football.md),
+[ADR 0022](adr/0022-deterministic-physics.md)).
 
 **Backlog:** chess.
