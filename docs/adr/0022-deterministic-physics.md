@@ -1,7 +1,8 @@
 # ADR 0022: Deterministic physics for Cap Football
 
-- Status: proposed (2026-12-13), not built yet; revised the same day after a review (goals,
-  allowed operations, engines to check, replay after a goal)
+- Status: accepted (2026-12-13), not built yet; revised the same day after two reviews (goals,
+  allowed operations, engines to check, replay after a goal, the ball on the line, coordinates,
+  overlaps, glancing hits)
 - Builds on: ADR 0009 (Mini App sessions and Realtime), ADR 0012 (`GameEngine` v2), ADR 0015
   (the bot's moves in the same save), ADR 0016 (clients get states, not moves)
 
@@ -28,8 +29,8 @@ the position after the shot. On its own that's not enough to animate the opponen
 ## Decision
 
 1. **Our own simulation, no physics library.** The game needs circles against circles and against
-   straight walls, friction and bounces: about 200–300 lines in
-   `packages/games/src/caps/physics.ts`. Libraries (Matter.js, Planck.js and others) bring much
+   straight walls, posts, goal mouths that only the ball goes through, friction and bounces:
+   likely 400–600 lines in `packages/games/src/caps/physics.ts`. Libraries (Matter.js, Planck.js and others) bring much
    more than that, use trigonometry inside, and make no promise of the same result in different
    engines. A small simulation of our own is easy to read, test and keep pure.
 2. **Only arithmetic that every engine rounds the same way.** ECMAScript Numbers are IEEE-754
@@ -42,19 +43,34 @@ the position after the shot. On its own that's not enough to animate the opponen
    `min`, `max`, `floor` and `round` (all exact) and fails on any other `Math.*` call and on `**`.
 3. **Fixed steps in a fixed order.** The simulation advances in a constant time step, never one
    based on the frame rate. A step is split into substeps so no piece moves more than half the
-   ball's radius at once, which stops fast pieces from passing through each other. Collisions are
+   ball's radius at once, which stops fast pieces from passing through each other. Contacts are
+   checked at the end of each substep, so a glancing touch inside one substep can be missed; at
+   9 units per substep the deepest touch missed against the thinnest pair (ball and post, radii
+   18 and 8) is about 0.4 units, less than the integer step of the state. That is accepted: it
+   is identical on every engine, so it never splits the server from a client, and it can't be
+   seen. Finding the exact first contact between moving pieces would cost much more code for no
+   visible gain. Collisions are
    checked and resolved in the same order every time (by piece index), with no `Set` or sort that
    could change the order.
 4. **Integers in, integers out.** A shot is an integer vector, and the positions in the state are
-   integers. The simulation works in doubles, and when everything has stopped, the engine rounds
-   each position to the nearest integer and pushes apart any two pieces left overlapping. So a
-   state never holds a long fraction, rounding errors don't build up from one turn to the next, and
-   the state survives `jsonb` and JSON unchanged.
+   integers, in one system of pitch coordinates shared by the engine, the server and every client
+   (the Mini App only turns the drawing round for seat 1; see the game page). The simulation works
+   in doubles, and when everything has stopped, the engine rounds each position to the nearest
+   integer and then separates any pieces left overlapping, in a fixed way: passes over the pairs
+   in index order, each pushing the two pieces apart along the line between their centres and
+   clamping them inside the pitch (and caps out of the goals), until no pair overlaps or a pass
+   limit (a few passes) is reached; a last check moves any piece still out of place to the
+   nearest free integer position, searched in a fixed order. So a state never holds a long
+   fraction, rounding errors don't build up from one turn to the next, and the state survives
+   `jsonb` and JSON unchanged.
 5. **Goals end the simulation.** The ball's crossing of a goal line is checked in every substep,
    in the doubles, before any rounding: the moment it is wholly over the line between the posts,
-   the simulation stops and the goal counts. The rounding in point 4 therefore never decides a
-   goal, and the push that separates overlapping pieces keeps every piece inside the pitch. For
-   caps, the goal mouths are walls, so a cap never enters a goal.
+   the simulation stops and the goal counts. "Wholly over" is strict: the centre more than one
+   ball radius past the line. A ball that stops short of that is in play, and the rounding and
+   separation in point 4 never move a ball at rest to or past that threshold, so they never make
+   a goal, and a ball on the line is never counted at the start of the next shot. The separation
+   keeps every piece inside the pitch. For caps, the goal mouths are walls, so a cap never enters
+   a goal.
 6. **It always stops.** Every piece slows down by friction each step and stops below a minimum
    speed. A step cap (about 10 seconds of game time) ends any simulation that hasn't stopped by
    then: every piece stops where it is. The cap also bounds how long a replay lasts.
@@ -73,8 +89,10 @@ the position after the shot. On its own that's not enough to animate the opponen
    that `dx` and `dy` are integers; `applyMove` refuses a shot that is too weak or too strong and
    runs the simulation. `legalMoves` returns a fixed sample of shots (every cap × 16 directions ×
    3 strengths), which the easier bots draw from.
-10. **Tested for determinism.** Golden files keep recorded shots and the exact positions they end
-    in; the tests fail if any position changes by one unit. The same files are checked on phones
+10. **Tested for determinism.** Golden files keep recorded shots, the exact positions they end
+    in, the number of steps they take and the step of the goal, if any: two runs can end in the
+    same kick-off formation after different shots, so positions alone aren't enough. The tests
+    fail if any of it changes. The same files are checked on phones
     before release (a hidden screen in the Mini App's dev build, or Playwright on WebKit and
     Chromium later): iOS, Android, macOS and Windows must match the server. Those cover both
     engines Telegram's own apps use, JavaScriptCore and V8; Linux runs JavaScriptCore too.
@@ -107,6 +125,9 @@ the position after the shot. On its own that's not enough to animate the opponen
 - The bot can simulate hundreds of shots per move, since the simulation is cheap and pure. It runs
   in the server's only Node process, so it works to a time budget rather than a count of shots
   ([games/cap-football.md](../games/cap-football.md#bot)).
+- Showing a shot takes seconds, so the screen shows a state that lags the one it has; the shared
+  `useGame` gains one optional hook point (a shown snapshot for the haptics), described in
+  [games/cap-football.md](../games/cap-football.md#showing-a-shot). Other games don't change.
 - A replay can last up to the step cap, and the server knows its exact length from the number of
   steps: competitive mode adds it to the next player's clock.
 - The tuning values (masses, friction, bounciness, the strongest shot) are constants in the
