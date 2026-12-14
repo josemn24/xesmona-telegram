@@ -54,6 +54,13 @@ export interface GameEngine<State extends TurnState, Move, MoveError extends str
    */
   viewFor?(state: State, seat: Seat | null): unknown;
   /**
+   * For a game with `viewFor` whose secrets last only part of a round: true when every seat's
+   * view is the whole state, so broadcasts may carry it and clients may predict moves again.
+   * Clients call it on their view, so it must be false on any view that hides something
+   * (ADR 0023). Without it, a game with `viewFor` is hidden throughout.
+   */
+  isPublic?(state: State): boolean;
+  /**
    * True for a move either seat may make in any order, which can't conflict with the other
    * seat's (ADR 0014). A save of such a move that loses the version race is retried on the
    * fresh game instead of being refused as stale.

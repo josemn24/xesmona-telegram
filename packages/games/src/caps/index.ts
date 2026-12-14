@@ -17,6 +17,9 @@ import { TEAM, type Tuning } from './physics';
 export * from './physics';
 export * from './engine';
 export * from './formations';
+// viewFor and isPublic join the engine object with the server's per-state broadcasts
+// (ADR 0023, part 2). Wired earlier, clients would stop predicting shots.
+export * from './view';
 
 const moveSchema = z.union([
   z.strictObject({
