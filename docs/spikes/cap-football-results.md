@@ -123,6 +123,44 @@ sample of 1,200 games the side that kicks off scored 45.0 points, and 40.6 in Ha
 These are bot results with up to 360 games per cell, about ±2.6 points of standard error. They
 can't show that a kick-off goal is impossible.
 
+### Retuning Balanced (in progress)
+
+**2026-12-14.** This run used a local bench: the repo's engine and bot, with only the
+kick-off layout made configurable. With F3 on both sides, the bench gave exactly the repo
+engine's states over 759 shots. The mirror matches had 400 games per level.
+
+| Mirror match        | Easy points / reply | Normal points / reply | Hard points / reply |
+| ------------------- | ------------------: | --------------------: | ------------------: |
+| F3                  |         50.2 / 5.4% |          51.4 / 17.4% |        45.0 / 27.9% |
+| Balanced (ADR 0023) |         47.2 / 9.8% |          46.5 / 20.7% |        40.4 / 33.4% |
+| Diamond             |         45.0 / 3.9% |           47.2 / 1.1% |         51.8 / 9.5% |
+
+"Points" are those of the side that kicks off. "Reply" is the share of kick-offs conceded
+on the next shot. F3 also concedes many replies in Hard, so the "15%" in ADR 0023 should be
+read per level.
+
+The search tried 644 Balanced layouts with wings x 95–195, y 600–720 and defenders x 190–250,
+y 760–880. Every layout kept 66 units between caps for every offset.
+
+- **Screening:** mirror matches only, 100 games per level in Normal and Hard. Deeper
+  defenders (y 850–880) and deeper wings did best.
+- **Remeasure:** the 16 best were measured again with 400 games per level, all three levels,
+  but the run stopped partway. Complete results follow.
+
+| Layout: wing x, y · defender x, y | Easy points / reply | Normal points / reply | Hard points / reply |
+| --------------------------------- | ------------------: | --------------------: | ------------------: |
+| 175, 660 · 220, 880               |         51.0 / 1.8% |           51.4 / 3.2% |         51.2 / 5.6% |
+| 195, 690 · 250, 850               |         47.5 / 4.0% |           48.2 / 6.2% |         53.2 / 1.9% |
+| 195, 660 · 235, 850               |         49.1 / 4.8% |           47.2 / 9.5% |         50.0 / 1.5% |
+| 195, 630 · 235, 850               |         46.0 / 3.8% |           51.4 / 6.2% |         54.5 / 5.6% |
+| 95, 720 · 220, 880                |         50.5 / 0.8% |           46.0 / 1.4% |         47.8 / 9.9% |
+| 95, 720 · 235, 850                |         49.6 / 1.6% |           45.1 / 3.2% |         47.2 / 6.2% |
+| 95, 720 · 205, 880                |         45.8 / 2.8% |           45.0 / 4.4% |        41.9 / 10.4% |
+
+None of these games had a direct goal from kick-off. Their matchups against Attacking,
+Defensive and Diamond, and the stress scan, are still to run. The leader, 175, 660 ·
+220, 880, also needs 1,200 mirror games.
+
 ## Bot validation before F3
 
 **2026-12-14 · Automated checks passed.** The [bot](../games/cap-football.md#bot) uses the
