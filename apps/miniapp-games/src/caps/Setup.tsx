@@ -52,22 +52,26 @@ export function Setup({ phase, seat, chosen, initial, sending, onConfirm }: Setu
   const name = FORMATION_TEXT[selected].name;
   return (
     <form
-      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3"
+      className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-3 overflow-y-auto px-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!sending) onConfirm?.(selected);
       }}
     >
       <PitchDefs />
-      <fieldset className="grid grid-cols-2 gap-2" disabled={sending}>
-        <legend className="sr-only">Choose your formation</legend>
+      <fieldset
+        className="grid grid-cols-2 gap-2"
+        disabled={sending}
+        role="radiogroup"
+        aria-label="Choose your formation"
+      >
         {FORMATION_IDS.map((id) => {
           const text = FORMATION_TEXT[id];
           const checked = id === selected;
           return (
             <label
               key={id}
-              className="bg-tg-surface has-focus-visible:outline-tg-link flex cursor-pointer flex-col overflow-hidden rounded-2xl border-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+              className="bg-tg-surface has-focus-visible:outline-tg-link relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
               style={{ borderColor: checked ? ring : 'transparent' }}
             >
               <input
@@ -77,6 +81,7 @@ export function Setup({ phase, seat, chosen, initial, sending, onConfirm }: Setu
                 checked={checked}
                 onChange={() => setSelected(id)}
                 className="sr-only"
+                aria-label={`${text.name}, ${text.shape}`}
                 aria-describedby={`formation-${id}-line`}
               />
               <FormationPreview formation={id} seat={colourSeat} />

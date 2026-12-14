@@ -1,21 +1,46 @@
-// Only reachable in a Vite development build. No API calls, game writes or bot opponent.
+// Only reachable in a Vite development build. No API calls, game writes or bot opponent. Each
+// team's formation is chosen here, and the formation setup screen can be shown without a server.
 import { useEffect, useReducer, useRef, useState } from 'react';
 import {
   DEFAULTS,
+  DEFAULT_FORMATION,
+  FORMATION_IDS,
   applyMove,
   initialState,
   outcome,
+  type FormationId,
   type Move,
+  type State,
   type Tuning,
 } from '@xesmona/games/caps';
 import { checkReferences } from '@xesmona/games/caps/reference';
 import { open, playback, type Snapshot } from './playback';
 import { DEFAULT_PULL, DEFAULT_TOUCH, type Zoom } from './aim';
-import { MatchPitch, kickoffHint } from './CapsScreen';
+import { MatchPitch } from './CapsScreen';
+import { FORMATION_TEXT } from './formations';
+import { kickoffHint } from './phase';
 import { colours } from './Pitch';
+import { Setup } from './Setup';
 import { tap } from '../telegram';
 
-function start(tuning: Tuning): Snapshot {
+type Formations = [FormationId, FormationId];
+const BOTH_DEFAULT: Formations = [DEFAULT_FORMATION, DEFAULT_FORMATION];
+
+/** A round placed as a real one is: the engine's setup, then each team's formation (ADR 0023). */
+function placed(tuning: Tuning, [blue, orange]: Formations): State {
+  let state = initialState(0, tuning, undefined, true);
+  for (const [seat, formation] of [
+    [1, orange],
+    [0, blue],
+  ] as const) {
+    const next = applyMove(state, seat, { formation }, tuning);
+    if (!next.ok) throw new Error(next.reason);
+    state = next.state;
+  }
+  return state;
+}
+
+function start(tuning: Tuning, formations: Formations = BOTH_DEFAULT): Snapshot {
   return {
     id: 'lab',
     gameType: 'caps',
@@ -29,7 +54,7 @@ function start(tuning: Tuning): Snapshot {
     players: [],
     you: 0,
     winnerSeat: null,
-    state: initialState(0, tuning),
+    state: placed(tuning, formations),
   };
 }
 const settings = [
@@ -42,9 +67,13 @@ const settings = [
 ] as const;
 const defaults = { ...DEFAULTS, pull: DEFAULT_PULL, touch: DEFAULT_TOUCH };
 const team = ['Blue', 'Orange'];
+const SETUP_VIEWS = ['choose', 'waiting', 'watching'] as const;
 export default function Lab() {
   const [view, dispatch] = useReducer(playback, defaults, (settings) => open(start(settings)));
   const [tuning, setTuning] = useState(defaults);
+  const [formations, setFormations] = useState(BOTH_DEFAULT);
+  // The setup screen shown without a server, to iterate on its design.
+  const [setupView, setSetupView] = useState<(typeof SETUP_VIEWS)[number] | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [zoom, setZoom] = useState<Zoom | null>(null);
   const [checks, setChecks] = useState<ReturnType<typeof checkReferences>>([]);
@@ -74,11 +103,16 @@ export default function Lab() {
       });
     }
   }
-  function reset(next = tuning) {
+  function reset(next = tuning, lineup = formations) {
     dispatch({
       type: 'refresh',
-      snapshot: { ...start(next), round: shown.round + 1, version: shown.version + 1 },
+      snapshot: { ...start(next, lineup), round: shown.round + 1, version: shown.version + 1 },
     });
+  }
+  function formation(seat: 0 | 1, id: FormationId) {
+    const lineup: Formations = seat === 0 ? [id, formations[1]] : [formations[0], id];
+    setFormations(lineup);
+    reset(tuning, lineup);
   }
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
@@ -97,16 +131,31 @@ export default function Lab() {
       </header>
       {/* Edge to edge and about as tall as in the match screen, so the edge zoom behaves alike. */}
       <div className="-mx-4 flex h-[74dvh] flex-col">
-        <MatchPitch
-          view={view}
-          dispatch={dispatch}
-          flipped={flipped}
-          play={busy || result ? undefined : shoot}
-          tuning={tuning}
-          pull={tuning.pull}
-          touch={tuning.touch}
-          onZoom={setZoom}
-        />
+        {setupView ? (
+          <Setup
+            key={setupView}
+            phase={setupView}
+            seat={setupView === 'watching' ? null : 0}
+            chosen={formations[0]}
+            initial={formations[0]}
+            sending={false}
+            onConfirm={(id) => {
+              formation(0, id);
+              setSetupView(null);
+            }}
+          />
+        ) : (
+          <MatchPitch
+            view={view}
+            dispatch={dispatch}
+            flipped={flipped}
+            play={busy || result ? undefined : shoot}
+            tuning={tuning}
+            pull={tuning.pull}
+            touch={tuning.touch}
+            onZoom={setZoom}
+          />
+        )}
       </div>
       <div className="flex justify-between gap-2 text-sm">
         <strong aria-live="polite">{status}</strong>
@@ -129,6 +178,42 @@ export default function Lab() {
         <button className="flex-1 rounded-xl bg-tg-surface py-2.5" onClick={() => reset()}>
           New match
         </button>
+      </div>
+      <div className="flex gap-2 text-sm">
+        {([0, 1] as const).map((seat) => (
+          <label key={seat} className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="text-tg-hint text-xs">{team[seat]} formation</span>
+            <select
+              className="w-full min-w-0 rounded-xl bg-tg-surface px-2 py-2"
+              value={formations[seat]}
+              disabled={busy}
+              onChange={(e) => formation(seat, e.target.value as FormationId)}
+            >
+              {FORMATION_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {FORMATION_TEXT[id].name} · {FORMATION_TEXT[id].shape}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <label className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-tg-hint text-xs">Setup screen</span>
+          <select
+            className="w-full min-w-0 rounded-xl bg-tg-surface px-2 py-2"
+            value={setupView ?? 'off'}
+            onChange={(e) =>
+              setSetupView(e.target.value === 'off' ? null : (e.target.value as typeof setupView))
+            }
+          >
+            <option value="off">Off</option>
+            {SETUP_VIEWS.map((v) => (
+              <option key={v} value={v}>
+                {v[0]!.toUpperCase() + v.slice(1)}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       <details className="rounded-2xl bg-tg-surface p-3 text-sm">
         <summary className="font-semibold">Cap Football · Development</summary>
