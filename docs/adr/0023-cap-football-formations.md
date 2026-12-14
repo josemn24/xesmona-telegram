@@ -7,7 +7,8 @@
   ADR 0019 (competitive mode), ADR 0022 (deterministic physics)
 - Measurements: [Cap Football results](../spikes/cap-football-results.md#formations)
 - Plans: [part 1, the engine](../plans/cap-football-formations.md);
-  [part 2, public state per save](../plans/cap-football-formations-part-2.md)
+  [part 2, public state per save](../plans/cap-football-formations-part-2.md);
+  [part 3, the setup screen](../plans/cap-football-formations-part-3.md)
 
 ## Context
 
