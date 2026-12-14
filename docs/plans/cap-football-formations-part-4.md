@@ -1,8 +1,10 @@
 # Plan: Cap Football formations, part 4 (switching the setup on)
 
-Status: planned (2026-12-14), not started. Parts 1–3 are built on `feature/caps-formations`:
+Status: A–C built on `feature/caps-formations` (2026-12-14), after
 [the engine](cap-football-formations.md), [public state per save](cap-football-formations-part-2.md)
-and [the setup screen](cap-football-formations-part-3.md).
+and [the setup screen](cap-football-formations-part-3.md). `pnpm check` passes with the
+database tests against the local Supabase. Next: the release and the play tests (D), then
+removing F3 (E). See "Results".
 
 ## Context
 
@@ -147,9 +149,27 @@ At least 7 days after the release, when idle matches have expired (ADR 0010).
 - A rematch button inside the Mini App.
 - Formation statistics in the admin metrics.
 
+## Results
+
+- **A.** `caps.initialState` opens every round in the setup. Tests that only shoot start from
+  `initialState(…)` without the setup (a placed F3 round), the difficulty series included, so
+  its numbers still hold until E. The handler tests play the setup through the API: the row
+  stays private until both have chosen, Ada's view hides Ben's choice, a shot or `'f3'` during
+  the setup gets 422, and the rematch opens a new setup. A notices test checks the reminder
+  asks both players to choose their formations.
+- **A, a change from the plan.** Two simultaneous requests with the same formation give 200
+  and 422, not 409. A formation is a simultaneous move (ADR 0014): the lost race is retried on
+  the saved game, where that seat has already chosen, so it is refused. Nothing is saved twice.
+- **B.** Static files went out with `Last-Modified` and no `Cache-Control`, so a webview could
+  cache `index.html` heuristically. `apps/server/src/static.ts` now sends `no-cache` for HTML,
+  the SPA fallback included (even for a missing asset), and
+  `public, max-age=31536000, immutable` for files under `assets/`. Checked by
+  `static.test.ts` and with `curl` against the running server.
+
 ## Done when
 
-- [ ] A–C committed, `pnpm check` passes, and the pull request is open.
+- [x] A–C committed, and `pnpm check` passes.
+- [ ] The pull request is open.
 - [ ] Deployed in order, and the play tests in D recorded.
 - [ ] ADR 0023 accepted.
 - [ ] F3 removed after the 7-day check (E).

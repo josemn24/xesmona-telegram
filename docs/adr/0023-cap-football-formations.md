@@ -1,8 +1,8 @@
 # ADR 0023: Choosing a formation in Cap Football
 
-- Status: proposed (2026-12-14); parts 1 (engine), 2 (public state per save) and 3 (setup
-  screen) built, setup not switched on; part 4 (switching it on)
-  [planned](../plans/cap-football-formations-part-4.md)
+- Status: proposed (2026-12-14); built and switched on in
+  [part 4](../plans/cap-football-formations-part-4.md) on `feature/caps-formations`, not yet
+  released. Accepted once the play tests on phones pass.
 - Builds on: ADR 0005 (play vs bot), ADR 0009 (Mini App sessions and Realtime), ADR 0014
   (simultaneous, hidden moves), ADR 0016 (per-seat views), ADR 0018 (turn notifications),
   ADR 0019 (competitive mode), ADR 0022 (deterministic physics)
@@ -178,5 +178,10 @@ Two properties of the game make the choice harder than in Sink the Fleet:
   The kick-off tests and the F3 measurements are replaced by the formation tests in point 8.
 - Competitive mode (ADR 0019) needs nothing extra: the initial state waits on both seats, so
   the setup is its lobby, with the 2-minute deadline and no clock until both have chosen.
-- The chat message doesn't change: the setup is not shown there, and turn notices name the
-  seats still to choose.
+- The chat message gets one line during the setup ("Both players choose a formation, then
+  first to 2 goals · 60 shots max"), never saying who chose what. Turn notices name the seats
+  still to choose and ask them to "choose your formation(s)", as Sink the Fleet asks to place
+  the fleets.
+- The server sends the Mini App's HTML with `Cache-Control: no-cache` (and the hashed assets
+  as immutable), so a phone loads the build that can show the setup as soon as it is deployed.
+  A Mini App left open across the deploy shows the new setup only once reopened.

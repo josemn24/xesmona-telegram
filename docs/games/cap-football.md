@@ -79,7 +79,9 @@ line, so it can still touch that ball (32 + 18 = 50, the sum of the radii, is th
 reaches). When the engine rounds the positions at rest, it never moves the ball to or past the
 goal threshold (ADR 0022).
 
-**Kick-off formation F3 (1–2–2).** Seat 0 starts from the following base coordinates.
+**Kick-off formation F3 (1–2–2).** Before formations (see [Formations](#formations)) every
+match started from F3; it now plays on only in matches started before then. Seat 0 starts from
+the following base coordinates.
 
 | Pieces    | Base centres           | Variation    |
 | --------- | ---------------------- | ------------ |
@@ -196,7 +198,10 @@ confirmations share a single replay. A reconnect or a gap skips to the saved sta
 5. **Haptics** (ADR 0017): a light tap when a shot leaves, a heavier one for a goal, the usual
    ones for your turn, a refused shot and the end of the game. Each one fires when the animation
    reaches its moment, not when the state arrives (see [Showing a shot](#showing-a-shot)).
-6. **Turn notices** in groups (ADR 0018) need nothing special: `turn` names the seat awaited.
+6. **Turn notices** in groups (ADR 0018): during the formation setup they name every seat still
+   to choose and ask them to "choose your formation(s)"; afterwards `turn` names the seat
+   awaited, with the usual "it's your turn". The chat message says both players choose a
+   formation during the setup, never who chose what.
 
 ### Showing a shot
 
@@ -245,12 +250,14 @@ note above).
 
 ## Formations
 
-Planned in [ADR 0023](../adr/0023-cap-football-formations.md), with an
-implementation plan in parts: [part 1, the engine](../plans/cap-football-formations.md) and
-[part 2, public state per save](../plans/cap-football-formations-part-2.md), both built, and
-[part 3, the setup screen](../plans/cap-football-formations-part-3.md), built. Until [part 4](../plans/cap-football-formations-part-4.md) switches the setup on,
-every match uses
-F3 (see [The pitch](#the-pitch)).
+Every round, rematches and matches vs bot included, starts with both players choosing a
+formation ([ADR 0023](../adr/0023-cap-football-formations.md)). Built in four parts:
+[the engine](../plans/cap-football-formations.md),
+[public state per save](../plans/cap-football-formations-part-2.md),
+[the setup screen](../plans/cap-football-formations-part-3.md) and
+[switching it on](../plans/cap-football-formations-part-4.md). F3 (see
+[The pitch](#the-pitch)) only plays on in matches started before the switch, and leaves the
+code once none is left.
 
 - **Four formations:** Balanced 1–2–2 (deeper than F3, which goes), Attacking 1–1–3,
   Defensive 1–3–1 and Diamond 1–1–2–1. The keeper is fixed and the ±12 variation stays.
@@ -329,7 +336,7 @@ null until both are in, and spectators see only who has chosen. Outside the setu
 the state. Every save stores `isPublic(state)` as `games.state_public`, and the Realtime
 trigger (`supabase/schemas/30_realtime.sql`) sends the state when it is true. `caps` is not in
 `game_state_is_public`. The Mini App predicts and animates the player's own shot whenever its
-snapshot is public, which until part 4 is always.
+snapshot is public, which is always outside the setup.
 
 ## Open questions
 
