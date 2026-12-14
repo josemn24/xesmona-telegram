@@ -1,14 +1,13 @@
 import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
-import { serveStatic } from '@hono/node-server/serve-static';
 import { webhookCallback } from 'grammy';
 import { Hono } from 'hono';
 import { logger } from 'hono/logger';
 import { createBots } from './bots';
 import { createServices } from './db';
 import { loadEnv } from './env';
+import { serveApp } from './static';
 
 const env = loadEnv();
 const bots = createBots(process.env, () => createServices(env));
@@ -60,13 +59,7 @@ const miniApps = {
 for (const [name, relative] of Object.entries(miniApps)) {
   const dir = fileURLToPath(new URL(relative, import.meta.url));
   if (!existsSync(dir)) continue;
-  const root = path.relative(process.cwd(), dir);
-  const prefix = `/apps/${name}`;
-  app.use(
-    `${prefix}/*`,
-    serveStatic({ root, rewriteRequestPath: (p) => p.slice(prefix.length) || '/' }),
-  );
-  app.get(`${prefix}/*`, serveStatic({ root, path: 'index.html' })); // fallback SPA
+  serveApp(app, name, dir);
 }
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, ({ port }) => {

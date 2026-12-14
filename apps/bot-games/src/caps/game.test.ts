@@ -1,4 +1,4 @@
-import { caps } from '@xesmona/games/caps';
+import { caps, initialState } from '@xesmona/games/caps';
 import { it, expect } from 'vitest';
 import { gameOf } from '../games/fixtures';
 import { nextTurn } from '../games/turns';
@@ -11,6 +11,8 @@ import {
 import { capsGame, gameText } from './game';
 
 const link = 'https://t.me/test_bot/games';
+// Shots need placed pieces: `initialState` without the setup places a round straight away.
+const placed = (starting: 0 | 1, seed?: number) => initialState(starting, undefined, seed);
 const game = gameOf(caps.initialState(0), {
   gameType: 'caps',
   round: 0,
@@ -23,7 +25,7 @@ it('ends on shot 60 whether the human or the bot takes it', () => {
   const quiet = { cap: 1, dx: 38, dy: 0 };
   for (const shots of [58, 59]) {
     const match = gameOf(
-      { ...caps.initialState(0), isKickoff: false, shots },
+      { ...placed(0), isKickoff: false, shots },
       { mode: 'vs_bot', botLevel: 'easy' },
     );
     const result = nextTurn(caps, match, 0, quiet, () => 0);
@@ -37,7 +39,7 @@ it('ends on shot 60 whether the human or the bot takes it', () => {
 });
 
 it('limits the bot reply after a human goal and replays the predicted formation', () => {
-  const match = gameOf(caps.initialState(0, undefined, 1234), { mode: 'vs_bot', botLevel: 'hard' });
+  const match = gameOf(placed(0, 1234), { mode: 'vs_bot', botLevel: 'hard' });
   const state = match.state;
   state.shots = 2;
   state.isKickoff = false;
@@ -55,8 +57,26 @@ it('limits the bot reply after a human goal and replays the predicted formation'
   expect(Math.hypot(last.dx, last.dy)).toBeLessThanOrEqual(470);
   expect(result.save.state.isKickoff).toBe(false);
 });
+it('saves the human formation and the bot’s in one change, then waits for the human kick-off', () => {
+  const match = gameOf(caps.initialState(0, undefined, 1234), {
+    mode: 'vs_bot',
+    botLevel: 'easy',
+  });
+  const result = nextTurn(caps, match, 0, { formation: 'attacking' }, () => 0.99);
+  if (!result.ok) throw Error(result.error);
+  expect(result.save.moves).toEqual([
+    { seat: 0, move: { formation: 'attacking' } },
+    { seat: 1, move: { formation: 'diamond' } },
+  ]);
+  const { state } = result.save;
+  expect(state.formations).toEqual(['attacking', 'diamond']);
+  expect(state.caps).toHaveLength(10);
+  expect(state.turn).toBe(0);
+  expect(state.isKickoff).toBe(true);
+  expect(caps.awaiting(state)).toEqual([0]);
+});
 it('does not reply to a final human shot', () => {
-  const match = gameOf(caps.initialState(0), { mode: 'vs_bot', botLevel: 'hard' });
+  const match = gameOf(placed(0), { mode: 'vs_bot', botLevel: 'hard' });
   match.state.score = [0, 1];
   match.state.shots = 59;
   match.state.isKickoff = false;
@@ -119,4 +139,21 @@ it('shows the final score, winner and rematch with the same seat colours', () =>
   expect(gameText(end)).toContain('Ada wins!');
   expect(gameText({ ...end, winnerSeat: null, result: 'draw' })).toContain('Draw!');
   expect(JSON.stringify(miniAppGameKeyboard('cf', end, link))).toContain('cfr:');
+});
+it('says both players choose a formation during the setup, and never which', () => {
+  expect(gameText(game)).toContain('Both players choose a formation, then first to 2 goals');
+  const one = caps.applyMove(game.state, 0, { formation: 'attacking' });
+  if (!one.ok) throw Error(one.reason);
+  expect(gameText({ ...game, state: one.state })).not.toMatch(/attacking/i);
+  const both = caps.applyMove(one.state, 1, { formation: 'diamond' });
+  if (!both.ok) throw Error(both.reason);
+  expect(gameText({ ...game, state: both.state })).toContain('Pull a cap back and release');
+});
+it('asks for formations in group reminders during the setup only', () => {
+  const phrase = capsGame.noticePhrase!;
+  expect(phrase(game.state, [0, 1])).toBe('choose your formations');
+  const one = caps.applyMove(game.state, 0, { formation: 'attacking' });
+  if (!one.ok) throw Error(one.reason);
+  expect(phrase(one.state, [1])).toBe('choose your formation');
+  expect(phrase(placed(0), [0])).toBeUndefined();
 });

@@ -20,7 +20,7 @@ import {
   type State as FleetState,
 } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
-import { caps, type State as CapsState } from '@xesmona/games/caps';
+import { caps, initialState as capsRound, type State as CapsState } from '@xesmona/games/caps';
 import { ticTacToe } from '@xesmona/games/tic-tac-toe';
 import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
 import { signInitData } from '@xesmona/telegram-auth/testing';
@@ -94,6 +94,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
   async function newGame(players: NewPlayer[], extra: { botLevel?: 'easy' } = {}) {
     const game = await createGame<State>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: fourInARow.type,
       createdBy: ADA.id,
@@ -148,12 +149,14 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
   it('saves one Cap Football shot per version and returns its replay to the rival', async () => {
     const game = await createGame<CapsState>(db, {
+      statePublic: true,
       botId: 'games',
       gameType: caps.type,
       createdBy: ADA.id,
       status: 'playing',
       mode: 'pvp',
-      state: caps.initialState(0),
+      // A placed round: the setup is covered in caps/handlers.db.test.ts.
+      state: capsRound(0),
       players: [
         { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
         { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
@@ -274,6 +277,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     async function wallsGame(state: Partial<WallsState> = {}) {
       const game = await createGame<WallsState>(db, {
+        statePublic: false,
         botId: 'games',
         gameType: walls.type,
         createdBy: ADA.id,
@@ -352,6 +356,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     it('vs bot saves the move and the bot reply as two versions', async () => {
       const game = await createGame<WallsState>(db, {
+        statePublic: false,
         botId: 'games',
         gameType: walls.type,
         createdBy: ADA.id,
@@ -386,6 +391,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     async function raceGame(state: Partial<WallsState> = {}) {
       const game = await createGame<WallsState>(db, {
+        statePublic: false,
         botId: 'games',
         gameType: wallRace.type,
         createdBy: ADA.id,
@@ -464,6 +470,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     async function fleetGame(state: Partial<FleetState> = {}) {
       const game = await createGame<FleetState>(db, {
+        statePublic: false,
         botId: 'games',
         gameType: fleet.type,
         createdBy: ADA.id,
@@ -537,6 +544,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     it('vs bot, places the bot fleet with the human one and keeps it hidden', async () => {
       const game = await createGame<FleetState>(db, {
+        statePublic: false,
         botId: 'games',
         gameType: fleet.type,
         createdBy: ADA.id,
@@ -600,6 +608,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     it('does not find malformed ids, unknown ids or games without a Mini App', async () => {
       const chatGame = await createGame(db, {
+        statePublic: false,
         botId: 'games',
         gameType: ticTacToe.type,
         createdBy: ADA.id,
@@ -640,6 +649,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       expect((await presence(randomUUID(), ADA)).status).toBe(404);
       expect((await presence('not-a-uuid', ADA)).status).toBe(404);
       const chatGame = await createGame(db, {
+        statePublic: false,
         botId: 'games',
         gameType: ticTacToe.type,
         createdBy: ADA.id,
@@ -683,6 +693,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       status: 'lobby' | 'playing' = 'lobby',
     ): Promise<Game<S>> {
       const invitation = await createGame<S>(db, {
+        statePublic: false,
         botId: 'games',
         gameType: engine.type,
         createdBy: ADA.id,
@@ -695,7 +706,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       await attachMessage(db, invitation.id, GROUP_ID, messageId++);
       const attached = await findGame<S>(db, engine.type, invitation.id);
       const timed = attached && (await setTimeControl(db, attached, ADA.id, TC));
-      const joined = timed && (await joinGame(db, timed, BEN, timed.state, status));
+      const joined = timed && (await joinGame(db, timed, BEN, timed.state, false, status));
       if (!joined) throw new Error('not joined');
       return joined;
     }

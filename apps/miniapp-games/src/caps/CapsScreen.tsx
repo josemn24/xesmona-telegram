@@ -3,10 +3,11 @@ import {
   caps,
   SHOT_LIMIT,
   maxShot,
-  KICKOFF_MAX_SHOT,
-  MAX_SHOT,
   DEFAULTS,
-  type State,
+  FORMATION_IDS,
+  isSetup,
+  type CapsView,
+  type FormationId,
   type Tuning,
   type Move,
 } from '@xesmona/games/caps';
@@ -14,10 +15,11 @@ import type { GameLookup } from '@xesmona/games/api';
 import type { GameFeedback } from '../games/feedback';
 import { SESSION_EXPIRED } from '../games/errors';
 import { GameShell } from '../games/GameShell';
-import { isMyTurn } from '../games/status';
+import { isMyTurn, playerName } from '../games/status';
 import { useGame } from '../games/useGame';
 import { enterFullscreen, exitFullscreen, tap } from '../telegram';
 import type { Zoom } from './aim';
+import { deviceStorage, lastFormation, rememberFormation } from './formations';
 import { Pitch, colours } from './Pitch';
 import {
   animate,
@@ -29,10 +31,17 @@ import {
   type Playback,
   type Clip,
 } from './playback';
+import { Setup } from './Setup';
+import { footerHint, setupPhase } from './phase';
 
-const feedback: GameFeedback<State> = {
+const feedback: GameFeedback<CapsView> = {
   moment: (a, b) => (a.score[0] < b.score[0] || a.score[1] < b.score[1] ? 'heavy' : null),
+  // Choosing a formation is no one's turn: no buzz until the kick-off (ADR 0023).
+  inSetup: isSetup,
 };
+
+const offered = (id: unknown): id is FormationId =>
+  (FORMATION_IDS as readonly unknown[]).includes(id);
 
 interface RunningProps {
   clip: Clip;
@@ -79,7 +88,7 @@ function Running({ clip, dispatch, flipped, tuning }: RunningProps) {
   );
 }
 
-export const kickoffHint = `Kick-off · ${(100 * KICKOFF_MAX_SHOT) / MAX_SHOT}% max power`;
+export { kickoffHint } from './phase';
 
 export function MatchPitch({
   view,
@@ -140,24 +149,33 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
     enterFullscreen();
     return exitFullscreen;
   }, []);
-  const ready = !recovering && !sending && !queue.length && isMyTurn(shown, outcome);
+  const phase = setupPhase(shown);
+  const me = shown.you;
+  // The viewer's own formation is in their view once confirmed: remember it for the next round,
+  // whichever device confirmed it.
+  const mine = me === null ? null : shown.state.formations?.[me];
+  useEffect(() => {
+    if (offered(mine)) rememberFormation(deviceStorage(), mine);
+  }, [mine]);
+  const ready = !phase && !recovering && !sending && !queue.length && isMyTurn(shown, outcome);
   const status = recovering
     ? 'Syncing the match…'
-    : queue.length && !outcome
-      ? queue[0]?.bot
-        ? 'Bot’s shot…'
-        : 'Shot in play…'
-      : undefined;
-  // How to shoot, until each player has taken a shot; the kick-off cap on power whenever it applies.
-  const hint = outcome
-    ? null
-    : !ready
-      ? 'First to 2 goals'
-      : maxShot(shown.state) === KICKOFF_MAX_SHOT
-        ? kickoffHint
-        : shown.state.shots < 2
-          ? 'Pull back a cap and release'
-          : null;
+    : phase === 'choose'
+      ? sending
+        ? 'Sending your formation…'
+        : 'Choose your formation'
+      : phase === 'waiting'
+        ? `Waiting for ${me === null ? '…' : playerName(shown, me === 0 ? 1 : 0)} to choose…`
+        : phase === 'watching'
+          ? 'The players are choosing formations · watching'
+          : queue.length && !outcome
+            ? queue[0]?.bot
+              ? 'Bot’s shot…'
+              : 'Shot in play…'
+            : undefined;
+  // How to shoot until each player has taken a shot, the opponent's formation until the first
+  // shot, and the kick-off cap on power whenever it applies.
+  const hint = footerHint(shown, outcome, ready);
   function shoot(move: Move) {
     tap();
     void play(move);
@@ -189,11 +207,11 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
         ) : (
           // One row: the status, a hint while it helps, and the shots left.
           <div className="flex items-baseline justify-between gap-3">
-            <span className="font-semibold" aria-live="polite">
+            <span className="shrink-0 font-semibold whitespace-nowrap" aria-live="polite">
               {line}
             </span>
             {hint && <span className="text-tg-hint min-w-0 truncate text-xs">{hint}</span>}
-            {!outcome && (
+            {!outcome && !phase && (
               <span className="text-tg-hint shrink-0 text-xs tabular-nums">
                 {SHOT_LIMIT - shown.state.shots} shots left
               </span>
@@ -207,12 +225,28 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
         </strong>
       )}
     >
-      <MatchPitch
-        view={view}
-        dispatch={dispatch}
-        flipped={shown.you === 1}
-        play={ready ? shoot : undefined}
-      />
+      {phase ? (
+        // A new round opens a new setup, preselecting the last choice again.
+        <Setup
+          key={shown.round}
+          phase={phase}
+          seat={me}
+          chosen={offered(mine) ? mine : null}
+          initial={lastFormation(deviceStorage())}
+          sending={sending}
+          onConfirm={(formation) => {
+            tap();
+            void play({ formation });
+          }}
+        />
+      ) : (
+        <MatchPitch
+          view={view}
+          dispatch={dispatch}
+          flipped={shown.you === 1}
+          play={ready ? shoot : undefined}
+        />
+      )}
     </GameShell>
   );
 }

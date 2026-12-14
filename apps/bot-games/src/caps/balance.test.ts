@@ -1,14 +1,14 @@
 // Run separately from CI with CAPS_BALANCE=1. The positions depend only on the rules,
 // never on the players being evaluated. Each player gets both sides of each position.
 import { type BotLevel, type Seat } from '@xesmona/games';
-import { caps, TEAM, maxShot, type State, type Move } from '@xesmona/games/caps';
+import { caps, initialState, TEAM, maxShot, type State, type CapsMove } from '@xesmona/games/caps';
 import { expect, it } from 'vitest';
 
 function seeded(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-function play(state: State, move: Move) {
+function play(state: State, move: CapsMove) {
   const result = caps.applyMove(state, state.turn, move);
   if (!result.ok) throw Error(result.reason);
   return result.state;
@@ -24,7 +24,8 @@ function stream(seed: number) {
 }
 
 function position(rng: () => number, i: number, midgame: boolean) {
-  let state = caps.initialState((i % 2) as Seat, undefined, 1 + Math.floor(rng() * 2147483646));
+  // The difficulty series measures the F3 kick-off it was tuned on, without the setup.
+  let state = initialState((i % 2) as Seat, undefined, 1 + Math.floor(rng() * 2147483646));
   if (!midgame) return state;
   // Start with several legal, roughly aimed shots, excluding resets after goals.
   for (let j = 0; j < 4 + (i % 9); j++) {
@@ -142,7 +143,7 @@ it.runIf(process.env.CAPS_BALANCE === '1')(
         goals = 0;
       for (let i = 0; i < games; i++) {
         const first = (i % 2) as Seat;
-        let state = caps.initialState(first, undefined, 1 + Math.floor(layouts() * 2147483646));
+        let state = initialState(first, undefined, 1 + Math.floor(layouts() * 2147483646));
         // The layout generator also uses Park–Miller. Reserve 4 draws for
         // each of up to 4 formations (including the final reset).
         for (let j = 0; j < 16; j++) layouts();

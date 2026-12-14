@@ -15,7 +15,8 @@ create function public.create_game(
   p_mode text default null,
   p_bot_level text default null,
   p_inline_message_id text default null,
-  p_chat_instance text default null
+  p_chat_instance text default null,
+  p_state_public boolean default false
 )
 returns public.games
 language plpgsql
@@ -25,12 +26,12 @@ declare
   v_game public.games;
 begin
   insert into public.games (
-    bot_id, game_type, created_by, mode, bot_level, status, state,
+    bot_id, game_type, created_by, mode, bot_level, status, state, state_public,
     inline_message_id, chat_instance
   )
   values (
     p_bot_id, p_game_type, p_created_by, p_mode, p_bot_level, p_status, p_state,
-    p_inline_message_id, p_chat_instance
+    coalesce(p_state_public, false), p_inline_message_id, p_chat_instance
   )
   on conflict (bot_id, inline_message_id) where inline_message_id is not null do nothing
   returning * into v_game;
@@ -88,7 +89,8 @@ create function public.join_game(
   p_telegram_user_id bigint,
   p_display_name text,
   p_state jsonb,
-  p_status text default 'playing'
+  p_status text default 'playing',
+  p_state_public boolean default false
 )
 returns public.games
 language plpgsql
@@ -106,6 +108,7 @@ begin
   set mode = 'pvp',
     status = case when time_control is null then 'playing' else p_status end,
     state = p_state,
+    state_public = coalesce(p_state_public, false),
     clock_ms_0 = (time_control ->> 'base_ms')::integer,
     clock_ms_1 = (time_control ->> 'base_ms')::integer,
     lobby_ready = case when time_control is not null then '{}'::smallint[] end,
@@ -132,7 +135,8 @@ create function public.start_vs_bot(
   p_expected_version integer,
   p_bot_level text,
   p_bot_name text,
-  p_state jsonb
+  p_state jsonb,
+  p_state_public boolean default false
 )
 returns public.games
 language plpgsql
@@ -143,7 +147,7 @@ declare
 begin
   update public.games
   set mode = 'vs_bot', bot_level = p_bot_level, status = 'playing', state = p_state,
-    time_control = null, version = version + 1, updated_at = now()
+    state_public = coalesce(p_state_public, false), time_control = null, version = version + 1, updated_at = now()
   where id = p_game_id and version = p_expected_version and status = 'waiting'
   returning * into v_game;
 
@@ -164,6 +168,8 @@ $$;
 -- A competitive game (ADR 0019) also needs `p_mover`, the seat that moved, and
 -- `p_running_seat`, the seat awaited after the move (`runningSeatAfter`); its save also runs the
 -- clock (save_competitive_game, 70_competitive.sql). Casual games ignore both.
+-- `p_state_public` is the engine's `isPublic(p_state)` (ADR 0023): every function that writes
+-- `state` takes it, so `games.state_public` always describes the stored state.
 create function public.save_game(
   p_game_id uuid,
   p_expected_version integer,
@@ -174,7 +180,8 @@ create function public.save_game(
   p_result text default null,
   p_winner_seat smallint default null,
   p_mover smallint default null,
-  p_running_seat smallint default null
+  p_running_seat smallint default null,
+  p_state_public boolean default false
 )
 returns public.games
 language plpgsql
@@ -194,12 +201,13 @@ begin
   if v_competitive then
     return public.save_competitive_game(
       p_game_id, p_expected_version, p_state, p_status, p_round, p_moves, p_result,
-      p_winner_seat, p_mover, p_running_seat
+      p_winner_seat, p_mover, p_running_seat, p_state_public
     );
   end if;
 
   update public.games
-  set state = p_state, status = p_status, result = p_result, winner_seat = p_winner_seat,
+  set state = p_state, state_public = coalesce(p_state_public, false), status = p_status,
+    result = p_result, winner_seat = p_winner_seat,
     round = p_round, version = version + greatest(v_count, 1), updated_at = now()
   where id = p_game_id and version = p_expected_version
   returning * into v_game;

@@ -8,14 +8,16 @@ import {
   TEAM,
   DEFAULTS,
   outcome,
+  type CapsView,
 } from '@xesmona/games/caps';
 import type { PresentationEvent } from '../games/useGame';
 
-export type Snapshot = GameSnapshot<State>;
+/** A player's view: during the formation setup it hides the opponent's choice (ADR 0023). */
+export type Snapshot = GameSnapshot<CapsView>;
 export type Clip = { target: Snapshot; shot: NonNullable<State['last']>; bot: boolean };
 export type Playback = { shown: Snapshot; queue: Clip[]; recovering: boolean };
 export type Action =
-  PresentationEvent<State> | { type: 'crossed' | 'complete'; shot: Clip['shot'] };
+  PresentationEvent<CapsView> | { type: 'crossed' | 'complete'; shot: Clip['shot'] };
 
 export function open(shown: Snapshot): Playback {
   return { shown, queue: [], recovering: false };
@@ -23,6 +25,7 @@ export function open(shown: Snapshot): Playback {
 
 function samePosition(a: Position, b: Position) {
   return (
+    a.caps.length === b.caps.length &&
     a.ball.x === b.ball.x &&
     a.ball.y === b.ball.y &&
     a.caps.every((p, i) => p.x === b.caps[i]?.x && p.y === b.caps[i]?.y)

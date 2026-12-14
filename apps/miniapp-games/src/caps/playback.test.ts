@@ -36,7 +36,33 @@ const first = step(initial);
 const second = step(first);
 const prediction = { ...first, version: initial.version };
 const predict = () => playback(open(initial), { type: 'prediction', snapshot: prediction });
+// A setup round (ADR 0023): no pieces until both formations are in.
+const setup = snapshot(initialState(0, undefined, 777, true), 0);
+function choose(s: Snapshot, seat: 0 | 1, formation: 'balanced' | 'diamond', version: number) {
+  const next = applyMove(s.state, seat, { formation });
+  if (!next.ok) throw Error(next.reason);
+  return snapshot(next.state, version);
+}
+
 describe('Cap Football timeline', () => {
+  it('opens the first kick-off after the setup without a clip', () => {
+    const waiting = choose(setup, 1, 'diamond', 1);
+    const placed = choose(waiting, 0, 'balanced', 2);
+    expect(placed.state.caps).toHaveLength(10);
+    let view = playback(open(setup), { type: 'refresh', snapshot: waiting });
+    expect(view).toEqual(open(waiting));
+    view = playback(view, { type: 'confirmed', snapshot: placed });
+    expect(view).toEqual(open(placed));
+  });
+  it('keeps an unchanged setup on refresh, and opens a new round in setup', () => {
+    const again = { ...setup, state: structuredClone(setup.state) };
+    expect(playback(open(setup), { type: 'refresh', snapshot: again }).shown.state).toBe(
+      setup.state,
+    );
+    const rematch = { ...setup, round: 1, version: 9 };
+    expect(playback(open(second), { type: 'refresh', snapshot: rematch })).toEqual(open(rematch));
+    expect(playback(open(second), { type: 'confirmed', snapshot: rematch })).toEqual(open(rematch));
+  });
   it('animates the local shot once even if two acknowledgements arrive in flight', () => {
     let view = predict();
     const shot = view.queue[0]!.shot;

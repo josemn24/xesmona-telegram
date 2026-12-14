@@ -8,6 +8,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
 import type { TurnState } from '@xesmona/games';
 import { timeControlFor } from '@xesmona/games/clock';
+import { caps } from '@xesmona/games/caps';
 import { fleet } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { GrammyError, type Api } from 'grammy';
@@ -70,6 +71,7 @@ describe.skipIf(!url || !key)('turn notices (local database)', () => {
   /** An invitation posted with `/four` in `chatId`, joined by Bruno when `join` is set. */
   async function invitation(chatId = GROUP_ID): Promise<Game<State>> {
     const game = await createGame<State>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: fourInARow.type,
       createdBy: ADA.id,
@@ -87,7 +89,7 @@ describe.skipIf(!url || !key)('turn notices (local database)', () => {
 
   async function started(chatId = GROUP_ID): Promise<Game<State>> {
     const waiting = await invitation(chatId);
-    const joined = await joinGame(db, waiting, BRUNO, fourInARow.initialState(0));
+    const joined = await joinGame(db, waiting, BRUNO, fourInARow.initialState(0), false);
     if (!joined) throw new Error('stale');
     return joined;
   }
@@ -101,6 +103,7 @@ describe.skipIf(!url || !key)('turn notices (local database)', () => {
     const result = fourInARow.applyMove(game.state, game.state.turn, column);
     if (!result.ok) throw new Error(result.reason);
     const saved = await saveGame(db, game, {
+      statePublic: false,
       state: result.state,
       status,
       round: 0,
@@ -155,6 +158,7 @@ describe.skipIf(!url || !key)('turn notices (local database)', () => {
 
   it('schedules nothing vs bot, inline or in a private chat', async () => {
     const vsBot = await createGame<State>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: fourInARow.type,
       createdBy: ADA.id,
@@ -175,6 +179,7 @@ describe.skipIf(!url || !key)('turn notices (local database)', () => {
     await move(vsBotAttached, 3);
 
     const inline = await createGame<State>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: fourInARow.type,
       createdBy: ADA.id,
@@ -348,6 +353,7 @@ describe.skipIf(!url || !key)('turn notice job (local database)', () => {
     competitive?: { lobby: 'lobby' | 'playing' },
   ): Promise<Game<S>> {
     const game = await createGame<S>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: engine.type,
       createdBy: JOB_ADA.id,
@@ -369,6 +375,7 @@ describe.skipIf(!url || !key)('turn notice job (local database)', () => {
       waiting,
       JOB_BRUNO,
       engine.initialState(0),
+      false,
       competitive?.lobby,
     );
     if (!joined) throw new Error('stale');
@@ -383,6 +390,7 @@ describe.skipIf(!url || !key)('turn notice job (local database)', () => {
     const result = fourInARow.applyMove(game.state, game.state.turn, column);
     if (!result.ok) throw new Error(result.reason);
     const saved = await saveGame(db, game, {
+      statePublic: false,
       state: result.state,
       status,
       round: 0,
@@ -523,6 +531,19 @@ describe.skipIf(!url || !key)('turn notice job (local database)', () => {
     expect(text).toBe(
       `<a href="tg://user?id=${JOB_ADA.id}">Ada</a>, @${JOB_BRUNO.username}, ` +
         'place your fleets in Sink the Fleet.',
+    );
+    expect(await row(game.id)).toMatchObject({ live_seats: [0, 1] });
+  });
+
+  it('asks both players to choose their formations in Cap Football', async () => {
+    const game = await started(caps);
+    await age(game.id);
+    const { api, sendMessage } = fakeApi();
+    await run(api);
+    const text = sendMessage.mock.calls.find(([chatId]) => chatId === JOB_GROUP_ID)?.[1];
+    expect(text).toBe(
+      `<a href="tg://user?id=${JOB_ADA.id}">Ada</a>, @${JOB_BRUNO.username}, ` +
+        'choose your formations in Cap Football.',
     );
     expect(await row(game.id)).toMatchObject({ live_seats: [0, 1] });
   });

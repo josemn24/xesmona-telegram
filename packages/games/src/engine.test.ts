@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { LINES_OF_BOX, applyMove } from './dots-and-boxes/engine';
 import { dotsAndBoxes } from './dots-and-boxes/index';
-import { awaitingSeats, type Outcome, type Seat } from './engine';
+import { initialState as capsState } from './caps/engine';
+import { isPublic as capsIsPublic } from './caps/view';
+import { awaitingSeats, statePublic, type Outcome, type Seat } from './engine';
 
 describe('awaitingSeats', () => {
   const engine = (result: Outcome) => ({ outcome: () => result });
@@ -30,5 +32,24 @@ describe('awaitingSeats', () => {
     }
     // Seat 1 drew the fourth side and plays again.
     expect(awaitingSeats(dotsAndBoxes, state)).toEqual([1]);
+  });
+});
+
+describe('statePublic', () => {
+  const state = { turn: 0 as Seat };
+
+  it('is false for an engine without isPublic', () => {
+    expect(statePublic({}, state)).toBe(false);
+  });
+
+  it("is the engine's isPublic otherwise", () => {
+    expect(statePublic({ isPublic: () => true }, state)).toBe(true);
+    expect(statePublic({ isPublic: () => false }, state)).toBe(false);
+  });
+
+  it("follows Cap Football's setup: hidden until both formations are in (ADR 0023)", () => {
+    const engine = { isPublic: capsIsPublic };
+    expect(statePublic(engine, capsState(0, undefined, 1, true))).toBe(false);
+    expect(statePublic(engine, capsState(0, undefined, 1))).toBe(true);
   });
 });

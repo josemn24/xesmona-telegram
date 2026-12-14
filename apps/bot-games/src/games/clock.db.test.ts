@@ -122,6 +122,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
   }: { chatId?: number; type?: string } = {}): Promise<GameRow> {
     const state = type === 'fleet' ? fleet.initialState(0) : fourInARow.initialState(0);
     const game = await createGame(db, {
+      statePublic: false,
       botId: 'games',
       gameType: type,
       createdBy: ADA.id,
@@ -289,6 +290,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
 
     it('keeps a competitive game out of inline messages and malformed time controls', async () => {
       const inlineGame = await createGame(db, {
+        statePublic: false,
         botId: 'games',
         gameType: fourInARow.type,
         createdBy: ADA.id,
@@ -740,7 +742,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
 
     it('joins either lobby, and starts a ready lobby once both are ready', async () => {
       const invited = await load((await competitive()).id);
-      const lobby = await joinGame(db, invited, BRUNO, invited.state, 'lobby');
+      const lobby = await joinGame(db, invited, BRUNO, invited.state, false, 'lobby');
       if (!lobby) throw new Error('stale join');
       expect(lobby).toMatchObject({ status: 'lobby', clock: { lobby: { ready: [] } } });
 
@@ -748,7 +750,9 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
         (await competitive({ type: 'fleet' })).id,
         'fleet',
       );
-      expect(await joinGame(db, fleetInvited, BRUNO, fleetInvited.state, 'playing')).toMatchObject({
+      expect(
+        await joinGame(db, fleetInvited, BRUNO, fleetInvited.state, false, 'playing'),
+      ).toMatchObject({
         status: 'playing',
         clock: { runningSeat: null, lobby: { ready: [] } },
       });
@@ -818,6 +822,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
       const over = await flagGame(db, await load(game.id));
       if (!over) throw new Error('not flagged');
       const rematch = saveGame(db, over, {
+        statePublic: false,
         state: fourInARow.initialState(1),
         status: 'playing',
         round: 1,

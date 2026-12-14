@@ -1,10 +1,15 @@
 # ADR 0023: Choosing a formation in Cap Football
 
-- Status: proposed (2026-12-14); not built
+- Status: proposed (2026-12-14); built and switched on in
+  [part 4](../plans/cap-football-formations-part-4.md) on `feature/caps-formations`, not yet
+  released. Accepted once the play tests on phones pass.
 - Builds on: ADR 0005 (play vs bot), ADR 0009 (Mini App sessions and Realtime), ADR 0014
   (simultaneous, hidden moves), ADR 0016 (per-seat views), ADR 0018 (turn notifications),
   ADR 0019 (competitive mode), ADR 0022 (deterministic physics)
 - Measurements: [Cap Football results](../spikes/cap-football-results.md#formations)
+- Plans: [part 1, the engine](../plans/cap-football-formations.md);
+  [part 2, public state per save](../plans/cap-football-formations-part-2.md);
+  [part 3, the setup screen](../plans/cap-football-formations-part-3.md)
 
 ## Context
 
@@ -85,6 +90,11 @@ Two properties of the game make the choice harder than in Sink the Fleet:
 
    Engines without `isPublic` behave as before: Sink the Fleet stays hidden throughout.
 
+   Built in part 2: `statePublic(engine, state)` in `packages/games`, a required field of every
+   save in `games/store.ts`, `p_state_public` on the five functions that write `state`, and
+   `isHidden` in the Mini App's `games/status.ts`. `caps` left the list, and a data migration
+   marked its existing rows public.
+
 6. **In the Mini App.**
    - The setup screen shows four cards, each a to-scale drawing of the formation with the real
      pitch and caps, in the player's colour, with its name, shape and one line about its
@@ -95,6 +105,13 @@ Two properties of the game make the choice harder than in Sink the Fleet:
    - The cards form a radio group with labels, for screen readers.
    - A rematch starts a new round with a new setup, so a player can change formation between
      matches without leaving the Mini App.
+   - Until the round's first shot, the footer names the opponent's formation ("Ben plays
+     Diamond", or "vs Diamond · 47% max power" for the player who kicks off).
+
+   Built in part 3: `caps/Setup.tsx`, with the card texts and the last choice in
+   `caps/formations.ts` (`localStorage`, key `xesmona.caps.formation`). The choice is
+   remembered once the player's own view shows it confirmed, so a refused choice isn't. The
+   Lab picks each team's formation and shows the setup screen without a server.
 
 7. **Vs bot.** The bot chooses at random, with the server's random source and never from the
    human's choice. As in Sink the Fleet, the human's formation and the bot's reply are one
@@ -161,5 +178,10 @@ Two properties of the game make the choice harder than in Sink the Fleet:
   The kick-off tests and the F3 measurements are replaced by the formation tests in point 8.
 - Competitive mode (ADR 0019) needs nothing extra: the initial state waits on both seats, so
   the setup is its lobby, with the 2-minute deadline and no clock until both have chosen.
-- The chat message doesn't change: the setup is not shown there, and turn notices name the
-  seats still to choose.
+- The chat message gets one line during the setup ("Both players choose a formation, then
+  first to 2 goals · 60 shots max"), never saying who chose what. Turn notices name the seats
+  still to choose and ask them to "choose your formation(s)", as Sink the Fleet asks to place
+  the fleets.
+- The server sends the Mini App's HTML with `Cache-Control: no-cache` (and the hashed assets
+  as immutable), so a phone loads the build that can show the setup as soon as it is deployed.
+  A Mini App left open across the deploy shows the new setup only once reopened.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOT_LEVELS, type Seat } from '../engine';
-import { bestShot, candidates, chooseMove } from './ai';
+import { bestShot, candidates, chooseShot } from './ai';
 import { applyMove, initialState, outcome, type State } from './engine';
 import { examples, referenceBoard } from './fixtures';
 import { BALL, mirror, simulate, TEAM, WIDTH, type Move, type Point } from './physics';
@@ -32,7 +32,7 @@ describe('Cap Football bot', () => {
       for (let i = 0; i < 16; i++) {
         const original = JSON.stringify(state);
         const seed = Math.ceil(rng() * 1_000_000);
-        const pick = () => chooseMove(state, state.turn, level, seeded(seed));
+        const pick = () => chooseShot(state, state.turn, level, seeded(seed));
         const move = pick();
         expect(pick()).toEqual(move);
         expect(JSON.stringify(state)).toEqual(original);
@@ -57,7 +57,7 @@ describe('Cap Football bot', () => {
     );
     const pick = (roll: number) => {
       const draws = [roll, 0, 0.5, 0.5];
-      return chooseMove(state, 0, 'easy', () => draws.shift() ?? 0.5);
+      return chooseShot(state, 0, 'easy', () => draws.shift() ?? 0.5);
     };
     expect(pick(0.799).cap).toBe(0);
     expect(pick(0.8)).toEqual({ cap: 1, dx: 805, dy: 0 });
@@ -78,7 +78,7 @@ describe('Cap Football bot', () => {
       };
       for (const roll of [0, 0.999999]) {
         const draws = level === 'normal' ? [roll, roll] : [0, roll, roll];
-        const move = chooseMove(state, 0, level, () => draws.shift() ?? 0.5);
+        const move = chooseShot(state, 0, level, () => draws.shift() ?? 0.5);
         expect(move.cap).toBe(0);
         expect(Math.abs(Math.hypot(move.dx, move.dy) - (roll ? max : min))).toBeLessThan(1);
         expect((Math.atan2(move.dx, -move.dy) * 180) / Math.PI).toBeCloseTo(
@@ -102,7 +102,7 @@ describe('Cap Football bot', () => {
     expect(play(state, { cap: 0, dx: 0, dy: -805 }).score).toEqual([1, 0]);
     const attempt = [0.9, 0, 0.5, 0.5];
     const draws = [...attempt, ...attempt];
-    const safe = chooseMove(state, 1, 'easy', () => draws.shift()!);
+    const safe = chooseShot(state, 1, 'easy', () => draws.shift()!);
     expect(draws).toHaveLength(0);
     expect(safe).toEqual({ cap: 0, dx: 80, dy: 0 });
     expect(play(state, safe).score).toEqual([0, 0]);
@@ -121,13 +121,13 @@ describe('Cap Football bot', () => {
         { x: 232, y: 300 },
       ],
     );
-    const move = chooseMove(attack, seat, 'normal', () => 0.5);
+    const move = chooseShot(attack, seat, 'normal', () => 0.5);
     expect(move.cap).toBe(0);
     expect(play(attack, move).score[seat]).toBe(1);
     const danger = pitch(seat, { x: 300, y: 780 }, [{ x: 300, y: 900 }], [{ x: 300, y: 420 }]);
     const clear = play(
       danger,
-      chooseMove(danger, seat, 'normal', () => 0.5),
+      chooseShot(danger, seat, 'normal', () => 0.5),
     );
     const end = seat === 0 ? clear.ball : mirror(clear.ball);
     expect(end.y).toBeLessThan(780);
@@ -164,7 +164,7 @@ describe('Cap Football bot', () => {
       { ...initialState(0), ...referenceBoard(), shots: 2, isKickoff: false },
       { cap: 4, dx: -193, dy: -282 },
     );
-    const move = chooseMove(state, 1, 'hard', () => 0.5);
+    const move = chooseShot(state, 1, 'hard', () => 0.5);
     const path: number[] = [];
     const result = simulate(state, { ...move, seat: 1 }, undefined, (frame) =>
       path.push(frame.ball.x),
@@ -177,7 +177,7 @@ describe('Cap Football bot', () => {
     const state = pitch(0, { x: 383, y: 900 }, [{ x: 100, y: 920 }], []);
     // With a −1.5° error this deflection goes in.
     expect(play(state, { cap: 2, dx: -224, dy: 949 }).score).toEqual([0, 1]);
-    const move = chooseMove(state, 0, 'hard', () => 0);
+    const move = chooseShot(state, 0, 'hard', () => 0);
     expect(move).toEqual({ cap: 2, dx: -249, dy: 943 });
     expect(play(state, move).score[1]).toBe(0);
   });
@@ -202,7 +202,7 @@ describe('Cap Football bot', () => {
     const rng = seeded(247);
     for (let i = 1; i <= 24; i++) {
       const state = initialState((i % 2) as Seat, undefined, 113047 * i);
-      const move = chooseMove(state, state.turn, level, rng);
+      const move = chooseShot(state, state.turn, level, rng);
       expect(Math.hypot(move.dx, move.dy)).toBeLessThanOrEqual(470);
       expect(play(state, move).score).toEqual([0, 0]);
     }

@@ -1,6 +1,16 @@
 // The server chooses a shot. The client only replays the saved vector (ADRs 0005 and 0022).
 import { other, pick, type BotLevel, type Seat } from '../engine';
-import { applyMove, maxShot, roundedShot, outcome, type State } from './engine';
+import {
+  applyMove,
+  isSetup,
+  maxShot,
+  normalise,
+  roundedShot,
+  outcome,
+  type CapsMove,
+  type State,
+} from './engine';
+import { FORMATION_IDS } from './formations';
 import {
   BALL,
   CAP,
@@ -190,7 +200,18 @@ function tap(state: State, seat: Seat, cap: number): Move {
   return concedes(state, seat, move) ? { ...move, dx: -dx } : move;
 }
 
-export function chooseMove(state: State, seat: Seat, level: BotLevel, rng = Math.random): Move {
+/**
+ * The bot's move: during setup a formation picked at random, never from the opponent's choice
+ * (ADR 0023); then a shot. `rng` is the server's random source.
+ */
+export function chooseMove(state: State, seat: Seat, level: BotLevel, rng = Math.random): CapsMove {
+  const s = normalise(state);
+  if (isSetup(s)) return { formation: pick(FORMATION_IDS, rng) };
+  return chooseShot(s, seat, level, rng);
+}
+
+/** The bot's shot once the pieces are on the pitch. */
+export function chooseShot(state: State, seat: Seat, level: BotLevel, rng = Math.random): Move {
   if (level === 'hard') {
     const best = bestShot(state, seat, candidates(state, seat), rng);
     const direction = Math.atan2(best.dy, best.dx) + aimError(rng, 1.5 * radians);

@@ -32,47 +32,68 @@ export const colours = ['#3099ff', '#ff8a36'] as const;
 // screen edges, and the goals' depth above and below.
 const VIEW = { x: -16, y: -50, width: 632, height: 1100 };
 
-const Field = memo(function Field() {
+/**
+ * The gradients and patterns the pitch and its pieces use. Their ids are document-wide, so a page
+ * with several drawings (the formation cards) mounts them once with `PitchDefs`.
+ */
+const Defs = memo(function Defs() {
+  return (
+    <defs>
+      <linearGradient id="lawn" x2="0" y2="1">
+        <stop stopColor="#0d503d" />
+        <stop offset=".46" stopColor="#16845e" />
+        <stop offset="1" stopColor="#0b5444" />
+      </linearGradient>
+      <pattern id="bands" width="600" height="200" patternUnits="userSpaceOnUse">
+        <rect width="600" height="100" fill="#d2ffe3" opacity=".062" />
+      </pattern>
+      <pattern id="mesh" width="13" height="13" patternUnits="userSpaceOnUse">
+        <path d="M0 0L13 13M13 0L0 13" stroke="#dcfff6" strokeWidth="1.5" opacity=".55" />
+      </pattern>
+      <radialGradient id="turf">
+        <stop offset=".3" stopColor="#afead1" stopOpacity=".04" />
+        <stop offset="1" stopColor="#001a15" stopOpacity=".26" />
+      </radialGradient>
+      <linearGradient id="rim" x2=".3" y2="1">
+        <stop stopColor="#f8ffff" />
+        <stop offset=".45" stopColor="#c5dae0" />
+        <stop offset=".9" stopColor="#829cb2" />
+        <stop offset="1" stopColor="#e4faff" />
+      </linearGradient>
+      <linearGradient id="blue" x2=".2" y2="1">
+        <stop stopColor="#49c8ff" />
+        <stop offset=".5" stopColor="#147deb" />
+        <stop offset="1" stopColor="#0c3fa6" />
+      </linearGradient>
+      <linearGradient id="amber" x2=".2" y2="1">
+        <stop stopColor="#ffcf63" />
+        <stop offset=".5" stopColor="#ff8229" />
+        <stop offset="1" stopColor="#bc3b10" />
+      </linearGradient>
+      <radialGradient id="leather" cx=".35" cy=".29" r=".72">
+        <stop stopColor="#fff" />
+        <stop offset=".65" stopColor="#f7fcff" />
+        <stop offset="1" stopColor="#a4bdc4" />
+      </radialGradient>
+    </defs>
+  );
+});
+
+/** The definitions alone, in an invisible SVG, for drawings drawn with `defs={false}`. */
+export function PitchDefs() {
+  // Not `display: none`: some browsers then drop the gradients it defines.
+  return (
+    <svg width="0" height="0" aria-hidden className="absolute">
+      <Defs />
+    </svg>
+  );
+}
+
+/** The lawn, the lines and the goals, in pitch units; with its own definitions by default. */
+export const Field = memo(function Field({ defs = true }: { defs?: boolean }) {
   return (
     <>
-      <defs>
-        <linearGradient id="lawn" x2="0" y2="1">
-          <stop stopColor="#0d503d" />
-          <stop offset=".46" stopColor="#16845e" />
-          <stop offset="1" stopColor="#0b5444" />
-        </linearGradient>
-        <pattern id="bands" width="600" height="200" patternUnits="userSpaceOnUse">
-          <rect width="600" height="100" fill="#d2ffe3" opacity=".062" />
-        </pattern>
-        <pattern id="mesh" width="13" height="13" patternUnits="userSpaceOnUse">
-          <path d="M0 0L13 13M13 0L0 13" stroke="#dcfff6" strokeWidth="1.5" opacity=".55" />
-        </pattern>
-        <radialGradient id="turf">
-          <stop offset=".3" stopColor="#afead1" stopOpacity=".04" />
-          <stop offset="1" stopColor="#001a15" stopOpacity=".26" />
-        </radialGradient>
-        <linearGradient id="rim" x2=".3" y2="1">
-          <stop stopColor="#f8ffff" />
-          <stop offset=".45" stopColor="#c5dae0" />
-          <stop offset=".9" stopColor="#829cb2" />
-          <stop offset="1" stopColor="#e4faff" />
-        </linearGradient>
-        <linearGradient id="blue" x2=".2" y2="1">
-          <stop stopColor="#49c8ff" />
-          <stop offset=".5" stopColor="#147deb" />
-          <stop offset="1" stopColor="#0c3fa6" />
-        </linearGradient>
-        <linearGradient id="amber" x2=".2" y2="1">
-          <stop stopColor="#ffcf63" />
-          <stop offset=".5" stopColor="#ff8229" />
-          <stop offset="1" stopColor="#bc3b10" />
-        </linearGradient>
-        <radialGradient id="leather" cx=".35" cy=".29" r=".72">
-          <stop stopColor="#fff" />
-          <stop offset=".65" stopColor="#f7fcff" />
-          <stop offset="1" stopColor="#a4bdc4" />
-        </radialGradient>
-      </defs>
+      {defs && <Defs />}
       <rect x="-16" y="-16" width="632" height="1032" rx="19" fill="url(#lawn)" />
       <rect width="600" height="1000" fill="url(#bands)" />
       <rect x="-16" y="-16" width="632" height="1032" rx="19" fill="url(#turf)" />
@@ -115,7 +136,8 @@ const Field = memo(function Field() {
   );
 });
 
-const Token = memo(function Token({ seat }: { seat: Seat }) {
+/** One cap in a seat's colours, centred on the origin. */
+export const Token = memo(function Token({ seat }: { seat: Seat }) {
   return (
     <>
       <circle r={CAP + 1} cy="5" fill="#001b21" opacity=".55" />

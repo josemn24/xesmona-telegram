@@ -9,11 +9,11 @@ import {
   POSTS,
   STEP_LIMIT,
   WIDTH,
-  kickoff,
   simulate,
   type Point,
   type Position,
 } from './physics';
+import { kickoff } from './formations';
 import { checkReferences } from './reference';
 import { examples } from './fixtures';
 import golden from './golden.json';
