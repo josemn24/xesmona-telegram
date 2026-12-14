@@ -1,5 +1,48 @@
 # Cap Football validation
 
+## Difficulty balance
+
+**2026-12-14 · F3 with the updated [bot profiles](../games/cap-football.md#bot).**
+Run the [seeded benchmark](../../apps/bot-games/src/caps/balance.test.ts) separately
+from the fast suite with local dependencies installed.
+
+```sh
+CAPS_BALANCE=1 pnpm --filter @xesmona/bot-games exec vitest run src/caps/balance.test.ts --reporter=verbose
+```
+
+The same selector runs in tests and live games. Each pairing starts with seed 63651711. Play each board twice, swap seats and reset each bot's random stream.
+The mid-game boards use 4–12 aimed shots and discard scoring moves. A draw earns
+half a point. Both samples must independently score 65–80 points per 100 games
+for adjacent levels and over 80 for Hard against Easy.
+
+| Higher vs lower | Start    | Games | Wins | Draws | Losses | Points per 100 |
+| --------------- | -------- | ----: | ---: | ----: | -----: | -------------: |
+| Normal vs Easy  | Kick-off |   600 |  433 |     1 |    166 |          72.25 |
+| Normal vs Easy  | Mid-game |   600 |  433 |     8 |    159 |          72.83 |
+| Hard vs Normal  | Kick-off |   600 |  455 |     0 |    145 |          75.83 |
+| Hard vs Normal  | Mid-game |   600 |  434 |     2 |    164 |          72.50 |
+| Hard vs Easy    | Kick-off |   300 |  259 |     0 |     41 |          86.33 |
+| Hard vs Easy    | Mid-game |   300 |  250 |     2 |     48 |          83.67 |
+
+The 3,000 cross-level games produced no own goals or goals directly from kick-off.
+The benchmark also reports decision times on 50 mid-game boards. These depend
+on the machine and load. Hard now considers at most 25 candidates, with no clock
+cutoff. The final execution check runs separately.
+
+In this run Hard took 3.06 ms at the median and 3.67 ms at the 95th percentile.
+The equal-level series alternates the opening seat and uses separate random
+streams for formation seeds and decisions. Across both series there were no
+direct goals in 8,340 kick-offs.
+
+| Match            | Games | Opener wins | Draws | Kick-offs | Mean shots |
+| ---------------- | ----: | ----------: | ----: | --------: | ---------: |
+| Easy vs Easy     |   500 |         234 |    17 |     1,247 |      27.54 |
+| Normal vs Normal |   500 |         228 |     0 |     1,203 |      16.58 |
+| Hard vs Hard     |   100 |          49 |     0 |       233 |      12.37 |
+
+These results compare bots. Check whether new players find Easy accessible and
+whether Hard offers enough variety on the [test devices](#telegram-device-checks).
+
 ## F3 kick-offs
 
 **2026-12-14.** The current [rules](../games/cap-football.md#the-pitch) replace the
@@ -15,9 +58,9 @@ With mirrored ±12 variation, the opener won 98 of 200 Hard games and 1,109 of 2
 Normal games in the prototype. Those runs included two ways of handling duplicate
 candidates. The shipped selector keeps duplicates.
 
-### Reproducing F3 results
+### F3 baseline before the difficulty update
 
-Run `CAPS_BALANCE=1 pnpm --filter @xesmona/bot-games exec vitest run src/caps/balance.test.ts --reporter=verbose`.
+The following historical figures use commit `d85d498` and the command above.
 The equal-level series alternates seats, separates the formation and move generators
 and reserves enough draws for all restarts. Hard tries up to 340 candidates per turn.
 The test counts every opening, including those after goals, and checks for direct goals
@@ -30,7 +73,7 @@ and own goals. It reports first-player wins rather than requiring an exact win r
 
 In the separate difficulty comparison, Normal beat Easy and Hard beat Normal in
 all 100 mid-game trials and all 20 full games per pairing. Across those 240 matches
-there were no goals on 299 kick-offs. The large gap between levels remains open.
+there were no goals on 299 kick-offs. This gap prompted the difficulty update above.
 These checks measure the seeded bots. They cannot establish human win rates or
 prove that every possible kick-off is goalless.
 
@@ -46,9 +89,7 @@ invitations. Physical Telegram checks are tracked separately below.
 
 ### Balance and timing
 
-Run `CAPS_BALANCE=1 pnpm --filter @xesmona/bot-games exec vitest run src/caps/balance.test.ts --reporter=verbose`
-separately from the fast tests. The [suite](../../apps/bot-games/src/caps/balance.test.ts)
-creates 50 different mid-game positions using legal shots independent of the bot strategies.
+The original pre-F3 suite used the earlier bot profiles. It created 50 different mid-game positions using legal shots independent of the bot strategies.
 Each position is played twice with the same seed and swapped levels. Hard gets up to
 340 attempts per shot for reproducibility. Each win scores one point and each draw scores
 half a point. Both pairings must reach 60 points separately.

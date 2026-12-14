@@ -15,7 +15,19 @@ import {
   type Point,
 } from './physics';
 
-export const HARD_BUDGET_MS = 50;
+const radians = Math.PI / 180;
+const profiles = {
+  easy: { error: 4 * radians, min: 650, max: 960 },
+  normal: { error: 2 * radians, min: 750, max: 990 },
+};
+type Profile = typeof profiles.easy;
+function aimError(rng: () => number, error: number) {
+  return (rng() * 2 - 1) * error;
+}
+function powerFor(rng: () => number, profile: Profile) {
+  return profile.min + rng() * (profile.max - profile.min);
+}
+
 const contact = BALL + CAP;
 const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 const angle = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x);
@@ -41,14 +53,14 @@ function limited(state: State, move: Move): Move {
   return roundedShot(move.cap, (move.dx * max) / length, (move.dy * max) / length, max);
 }
 
-function easy(state: State, seat: Seat, rng: () => number) {
+function nearby(state: State, seat: Seat, rng: () => number, profile: Profile) {
   const close = team(state, seat)
     .map((origin, cap) => ({ cap, origin, range: distance(origin, state.ball) }))
     .sort((a, b) => a.range - b.range);
   const { cap, origin } = pick(close.slice(0, 2), rng);
   return limited(
     state,
-    shot(cap, angle(origin, state.ball) + (rng() - 0.5) * 0.78, 180 + rng() * 730),
+    shot(cap, angle(origin, state.ball) + aimError(rng, profile.error), powerFor(rng, profile)),
   );
 }
 
@@ -95,15 +107,15 @@ function direct(state: State, seat: Seat, targets: Point[]) {
   return best;
 }
 
-function normal(state: State, seat: Seat, rng: () => number) {
+function geometric(state: State, seat: Seat, rng: () => number, profile: Profile) {
   const { x, y } = goal(seat);
   const attack = direct(
     state,
     seat,
     postsInside.map((x) => ({ x, y })),
   );
-  const error = (rng() - 0.5) * 0.08;
-  const power = 790 + rng() * 205;
+  const error = aimError(rng, profile.error);
+  const power = powerFor(rng, profile);
   if (attack) return limited(state, shot(attack.cap, attack.direction + error, power));
 
   // Try short, open lanes upfield. With no lane, choose the safest straight clearance.
@@ -149,60 +161,50 @@ export function bestShot(state: State, seat: Seat, moves: Iterable<Move>, rng: (
     }
     if (score === best) tied.push(move);
     // More goals cannot improve the result. Keep a choice of scoring shots.
-    if (best === Infinity && tied.length >= 8) break;
+    if (best === Infinity && tied.length === 2) break;
   }
   return pick(tied, rng);
 }
 
-function* candidates(state: State, seat: Seat, rng: () => number) {
+// Five caps × (three direct targets and two bank shots). Stop generating
+// candidates as soon as bestShot has two scoring options.
+export function* candidates(state: State, seat: Seat) {
   const caps = team(state, seat);
-  const { ball } = state;
   const { x, y } = goal(seat);
-  // Start with direct shots and bank shots off either side wall.
   for (const target of [...postsInside, 2 * BALL - x, 2 * (WIDTH - BALL) - x]) {
-    const hit = contactPoint(ball, angle(ball, { x: target, y }));
-    for (const [cap, origin] of caps.entries()) yield shot(cap, angle(origin, hit), 975);
-  }
-  // Sweep the angular width of the ball, from head-on to grazing contacts.
-  for (const power of [995, 820, 650]) {
-    for (let i = -10; i <= 10; i++) {
-      for (const [cap, origin] of caps.entries()) {
-        const offset = Math.asin((i / 10) * Math.min(1, contact / distance(origin, ball)));
-        yield shot(cap, angle(origin, ball) + offset, power);
-      }
-    }
-  }
-  // Include indirect hits through other caps and off the boards.
-  while (true) {
-    for (const [cap, origin] of caps.entries()) {
-      const direction =
-        rng() < 0.5
-          ? rng() * 2 * Math.PI
-          : angle(origin, ball) +
-            Math.asin((rng() * 2 - 1) * Math.min(1, contact / distance(origin, ball)));
-      yield shot(cap, direction, 450 + rng() * 550);
-    }
+    const hit = contactPoint(state.ball, angle(state.ball, { x: target, y }));
+    for (const [cap, origin] of caps.entries())
+      yield limited(state, shot(cap, angle(origin, hit), 975));
   }
 }
 
-export function chooseMove(
-  state: State,
-  seat: Seat,
-  level: BotLevel,
-  rng = Math.random,
-  // Fixed sample size for reproducible comparisons, time budget for live games.
-  trials?: number,
-): Move {
-  if (level === 'easy') return easy(state, seat, rng);
-  if (level === 'normal') return normal(state, seat, rng);
-  function* search() {
-    const deadline = Date.now() + HARD_BUDGET_MS;
-    let count = 0;
-    for (const move of candidates(state, seat, rng)) {
-      yield limited(state, move);
-      count++;
-      if (trials === undefined ? Date.now() >= deadline : count >= trials) break;
-    }
+function concedes(state: State, seat: Seat, move: Move) {
+  return value(state, seat, move) === -Infinity;
+}
+
+// Prefer the nearer side wall. Check the tap too, since the ball could
+// already be touching the cap on the goal line.
+function tap(state: State, seat: Seat, cap: number): Move {
+  const dx = state.caps[seat * TEAM + cap]!.x < WIDTH / 2 ? -80 : 80;
+  const move = { cap, dx, dy: 0 };
+  return concedes(state, seat, move) ? { ...move, dx: -dx } : move;
+}
+
+export function chooseMove(state: State, seat: Seat, level: BotLevel, rng = Math.random): Move {
+  if (level === 'hard') {
+    const best = bestShot(state, seat, candidates(state, seat), rng);
+    const direction = Math.atan2(best.dy, best.dx) + aimError(rng, 1.5 * radians);
+    const actual = limited(state, shot(best.cap, direction, Math.hypot(best.dx, best.dy)));
+    if (!concedes(state, seat, actual)) return actual;
+    return concedes(state, seat, best) ? tap(state, seat, best.cap) : best;
   }
-  return bestShot(state, seat, search(), rng);
+
+  const plan = () => {
+    const strategy = level === 'easy' && rng() >= 0.8 ? nearby : geometric;
+    return strategy(state, seat, rng, profiles[level]);
+  };
+  const first = plan();
+  if (!concedes(state, seat, first)) return first;
+  const retry = plan();
+  return concedes(state, seat, retry) ? tap(state, seat, first.cap) : retry;
 }

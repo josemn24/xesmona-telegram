@@ -251,23 +251,33 @@ tuned in play tests, like the others.
 [The server's shot selector](../../packages/games/src/caps/ai.ts) returns an integer vector
 for one of the bot's five caps. The same rules validate every human and bot shot.
 
-- **Easy** picks one of the two closest caps, aims at the ball and varies both angle and
-  power enough to miss or fall short.
-- **Normal** checks the path to the contact point and the ball's path towards goal. It
-  favours a good angle and a short approach, with small errors. If the goal is blocked,
-  it looks for an open lane upfield, then compares straight clearances.
-- **Hard** simulates one shot ahead. It tries direct and bank shots, sweeps the contact
-  angles at different strengths and samples indirect shots with any time left. A goal
-  takes priority. Otherwise it avoids own goals and rewards attacking position and cover
-  near its own goal. It draws among tied best shots and plays the chosen vector exactly.
+| Level  | Direction error | Open-play power | Shot selection                    |
+| ------ | --------------: | --------------: | --------------------------------- |
+| Easy   |             ±4° |         650–960 | 80% geometric play, 20% proximity |
+| Normal |             ±2° |         750–990 | Geometric play                    |
+| Hard   |           ±1.5° |             975 | Simulate up to 25 candidates      |
 
-At kick-off all three levels respect the same 470 limit. Normal and Hard shorten
-overpowered candidates before simulating them so they evaluate the shot they actually play.
+Power and angle are nominal values before integer rounding. Errors are uniform. All
+levels apply the 470 kick-off limit before evaluating shots. Only the server draws
+the errors. Clients replay the saved vector.
 
-Hard checks its 50 ms budget between simulations and can stop after finding eight goals.
-Tests inject a random source and use a fixed sample count. The [balance run](../spikes/cap-football-results.md#bot-validation)
-requires at least 60 points per 100 games against the next easier level. Matches against
-the bot never affect rankings.
+**Easy and Normal.** Geometric play looks for an open path to the contact point and
+from there to one of three targets in goal. It favours a good angle and a short
+approach. If blocked, it looks for an open lane upfield, then compares straight
+clearances. Proximity play picks one of the two closest caps and aims at the ball.
+If the resulting shot would concede, the bot plans once more. After two failed
+attempts it taps the first cap sideways at power 80, reversing the tap if necessary.
+
+**Hard.** Each of the five caps can aim at three direct targets or bank off either
+side wall. Hard stops searching after two scoring shots or all 25 candidates.
+It picks randomly among tied best shots, favouring goals, field position and
+defensive cover. It then applies the aiming error and checks the resulting shot.
+If it would concede, Hard uses the original vector or the emergency tap if both
+would concede. The final checks are separate from the 25-candidate search.
+
+The [balance run](../spikes/cap-football-results.md#difficulty-balance) checks that
+adjacent levels score 65–80 points per 100 games against the next easier level,
+and Hard scores over 80 against Easy. Matches against the bot never affect rankings.
 
 ## Spectators and visibility
 

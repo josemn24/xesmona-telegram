@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOT_LEVELS, type Seat } from '../engine';
-import { bestShot, chooseMove, HARD_BUDGET_MS } from './ai';
+import { bestShot, candidates, chooseMove } from './ai';
 import { applyMove, initialState, outcome, type State } from './engine';
 import { examples, referenceBoard } from './fixtures';
 import { BALL, mirror, simulate, TEAM, WIDTH, type Move, type Point } from './physics';
@@ -32,7 +32,7 @@ describe('Cap Football bot', () => {
       for (let i = 0; i < 16; i++) {
         const original = JSON.stringify(state);
         const seed = Math.ceil(rng() * 1_000_000);
-        const pick = () => chooseMove(state, state.turn, level, seeded(seed), 40);
+        const pick = () => chooseMove(state, state.turn, level, seeded(seed));
         const move = pick();
         expect(pick()).toEqual(move);
         expect(JSON.stringify(state)).toEqual(original);
@@ -42,34 +42,70 @@ describe('Cap Football bot', () => {
     }
   });
 
-  it('aims Easy at the ball with varying accuracy and power, missing more often than Normal', () => {
-    const state = initialState(0, undefined, 1234);
-    const rng = seeded(127);
-    const powers: number[] = [];
-    let easy = 0,
-      normal = 0;
-    for (let i = 0; i < 100; i++) {
-      const move = chooseMove(state, 0, 'easy', rng);
-      expect([3, 4]).toContain(move.cap);
-      const origin = state.caps[move.cap]!;
-      const aim = Math.atan2(state.ball.y - origin.y, state.ball.x - origin.x);
-      expect(Math.abs(Math.atan2(move.dy, move.dx) - aim)).toBeLessThan(0.4);
-      powers.push(Math.hypot(move.dx, move.dy));
-      function hit(m: Move) {
-        const next = play(state, m);
-        return (
-          next.score[0] + next.score[1] > 0 ||
-          next.ball.x !== state.ball.x ||
-          next.ball.y !== state.ball.y
+  it('switches Easy from a clear scoring lane to a nearby cap at 80%', () => {
+    const state = pitch(
+      0,
+      { x: 300, y: 300 },
+      [
+        { x: 300, y: 650 },
+        { x: 165, y: 300 },
+      ],
+      [
+        { x: 57, y: 72 },
+        { x: 232, y: 300 },
+      ],
+    );
+    const pick = (roll: number) => {
+      const draws = [roll, 0, 0.5, 0.5];
+      return chooseMove(state, 0, 'easy', () => draws.shift() ?? 0.5);
+    };
+    expect(pick(0.799).cap).toBe(0);
+    expect(pick(0.8)).toEqual({ cap: 1, dx: 805, dy: 0 });
+  });
+
+  it.each([
+    ['easy', 650, 960, 4],
+    ['normal', 750, 990, 2],
+    ['hard', 975, 975, 1.5],
+  ] as const)(
+    'uses the %s power range and angular spread on an open lane',
+    (level, min, max, degrees) => {
+      const state = {
+        ...initialState(0),
+        ...examples.find((e) => e.name === 'goal')!.before,
+        shots: 2,
+        isKickoff: false,
+      };
+      for (const roll of [0, 0.999999]) {
+        const draws = level === 'normal' ? [roll, roll] : [0, roll, roll];
+        const move = chooseMove(state, 0, level, () => draws.shift() ?? 0.5);
+        expect(move.cap).toBe(0);
+        expect(Math.abs(Math.hypot(move.dx, move.dy) - (roll ? max : min))).toBeLessThan(1);
+        expect((Math.atan2(move.dx, -move.dy) * 180) / Math.PI).toBeCloseTo(
+          roll ? degrees : -degrees,
+          1,
         );
       }
-      if (hit(move)) easy++;
-      if (hit(chooseMove(state, 0, 'normal', rng))) normal++;
-    }
-    expect(Math.max(...powers)).toBeLessThanOrEqual(470);
-    expect(Math.max(...powers) - Math.min(...powers)).toBeGreaterThan(200);
-    expect(easy).toBeGreaterThan(0);
-    expect(normal).toBeGreaterThan(easy);
+    },
+  );
+
+  it('retries a predicted own goal once, then uses a short sideways tap', () => {
+    const { before } = examples.find((e) => e.name === 'goal')!;
+    const state = {
+      ...initialState(1),
+      ...before,
+      caps: [...before.caps],
+      shots: 3,
+      isKickoff: false,
+    };
+    [state.caps[0], state.caps[5]] = [state.caps[5]!, state.caps[0]!];
+    expect(play(state, { cap: 0, dx: 0, dy: -805 }).score).toEqual([1, 0]);
+    const attempt = [0.9, 0, 0.5, 0.5];
+    const draws = [...attempt, ...attempt];
+    const safe = chooseMove(state, 1, 'easy', () => draws.shift()!);
+    expect(draws).toHaveLength(0);
+    expect(safe).toEqual({ cap: 0, dx: 80, dy: 0 });
+    expect(play(state, safe).score).toEqual([0, 0]);
   });
 
   it.each([0, 1] as const)('uses the open scoring lane and clears danger for seat %i', (seat) => {
@@ -114,6 +150,13 @@ describe('Cap Football bot', () => {
       chosen.add(bestShot(state, 0, [left, miss, right], rng));
     }
     expect(chosen).toEqual(new Set([left, right]));
+    function* twoGoals() {
+      yield left;
+      yield miss;
+      yield right;
+      throw Error('searched past the second goal');
+    }
+    expect(bestShot(state, 0, twoGoals(), () => 0.9)).toBe(right);
   });
 
   it('can score via a side wall after a glancing contact', () => {
@@ -121,13 +164,22 @@ describe('Cap Football bot', () => {
       { ...initialState(0), ...referenceBoard(), shots: 2, isKickoff: false },
       { cap: 4, dx: -193, dy: -282 },
     );
-    const move = chooseMove(state, 1, 'hard', () => 0, 25);
+    const move = chooseMove(state, 1, 'hard', () => 0.5);
     const path: number[] = [];
     const result = simulate(state, { ...move, seat: 1 }, undefined, (frame) =>
       path.push(frame.ball.x),
     );
     expect(result.goal).toBe(1);
     expect(path.some((x) => x < BALL + 4 || x > WIDTH - BALL - 4)).toBe(true);
+  });
+
+  it('keeps the original Hard shot when execution error would concede', () => {
+    const state = pitch(0, { x: 383, y: 900 }, [{ x: 100, y: 920 }], []);
+    // With a −1.5° error this deflection goes in.
+    expect(play(state, { cap: 2, dx: -224, dy: 949 }).score).toEqual([0, 1]);
+    const move = chooseMove(state, 0, 'hard', () => 0);
+    expect(move).toEqual({ cap: 2, dx: -249, dy: 943 });
+    expect(play(state, move).score[1]).toBe(0);
   });
 
   it('avoids an own goal and secures a draw on the last shot', () => {
@@ -150,17 +202,16 @@ describe('Cap Football bot', () => {
     const rng = seeded(247);
     for (let i = 1; i <= 24; i++) {
       const state = initialState((i % 2) as Seat, undefined, 113047 * i);
-      const move = chooseMove(state, state.turn, level, rng, 340);
+      const move = chooseMove(state, state.turn, level, rng);
       expect(Math.hypot(move.dx, move.dy)).toBeLessThanOrEqual(470);
       expect(play(state, move).score).toEqual([0, 0]);
     }
   });
-  it('returns a legal live shot within a loose CI budget', () => {
+  it('considers exactly five targets per cap and clamps each before simulation', () => {
     const state = initialState(1, undefined, 1234);
-    const rng = seeded(247);
-    const start = Date.now();
-    const live = chooseMove(state, 1, 'hard', rng);
-    expect(Date.now() - start).toBeLessThan(HARD_BUDGET_MS + 250);
-    expect(play(state, live).shots).toBe(1);
+    const moves = [...candidates(state, 1)];
+    expect(moves).toHaveLength(25);
+    for (let i = 0; i < TEAM; i++) expect(moves.filter((m) => m.cap === i)).toHaveLength(5);
+    for (const move of moves) expect(Math.hypot(move.dx, move.dy)).toBeLessThanOrEqual(470);
   });
 });

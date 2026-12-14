@@ -14,11 +14,20 @@ function play(state: State, move: Move) {
   return result.state;
 }
 
-function position(seed: number) {
-  const rng = seeded(12013 + seed);
-  let state = caps.initialState((seed % 2) as Seat, undefined, seed + 12013);
+// Match the validation sample. Use an independent random stream for each
+// player, resetting both when swapping seats on the same board.
+function stream(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+function position(rng: () => number, i: number, midgame: boolean) {
+  let state = caps.initialState((i % 2) as Seat, undefined, 1 + Math.floor(rng() * 2147483646));
+  if (!midgame) return state;
   // Start with several legal, roughly aimed shots, excluding resets after goals.
-  for (let i = 0; i < 4 + (seed % 9); i++) {
+  for (let j = 0; j < 4 + (i % 9); j++) {
     const cap = Math.floor(rng() * TEAM);
     const origin = state.caps[state.turn * TEAM + cap]!;
     const a = Math.atan2(state.ball.y - origin.y, state.ball.x - origin.x) + 0.3 * (rng() - 0.5);
@@ -33,25 +42,32 @@ function position(seed: number) {
   return state;
 }
 
-const trials = 340;
-function series(upper: BotLevel, lower: BotLevel, positions: State[]) {
+function series(
+  upper: BotLevel,
+  lower: BotLevel,
+  rng: () => number,
+  midgame: boolean,
+  pairs: number,
+) {
   const totals = { wins: 0, draws: 0, losses: 0, points: 0 };
   const stats = () => ({ shots: 0, contacts: 0, ownGoals: 0, kickoffs: 0, kickoffGoals: 0 });
   const players = { [upper]: stats(), [lower]: stats() };
-  for (const [i, start] of positions.entries()) {
+  for (let i = 0; i < pairs; i++) {
+    const start = position(rng, i, midgame);
+    const seeds = [rng() * 4294967296, rng() * 4294967296] as const;
     for (const seat of [0, 1] as const) {
       let state = start;
-      const random = seeded(93107 + i);
+      const random = { [upper]: stream(seeds[0]), [lower]: stream(seeds[1]) };
       while (!caps.outcome(state)) {
         const turn = state.turn;
         const level = turn === seat ? upper : lower;
         const counts = players[level]!;
-        const next = play(state, caps.chooseMove(state, turn, level, random, trials));
+        const next = play(state, caps.chooseMove(state, turn, level, random[level]!));
         const goal = next.score[turn] > state.score[turn];
         const own = next.score[1 - turn]! > state.score[1 - turn]!;
         counts.shots++;
         if (state.isKickoff) counts.kickoffs++;
-        if (state.isKickoff && goal) counts.kickoffGoals++;
+        if (state.isKickoff && (goal || own)) counts.kickoffGoals++;
         if (own) counts.ownGoals++;
         if (goal || own || state.ball.x !== next.ball.x || state.ball.y !== next.ball.y)
           counts.contacts++;
@@ -64,27 +80,34 @@ function series(upper: BotLevel, lower: BotLevel, positions: State[]) {
     }
   }
   totals.points = totals.wins + totals.draws / 2;
-  console.log(upper, 'vs', lower, totals, players);
-  return totals.points;
+  console.log(upper, 'vs', lower, midgame ? 'mid-game' : 'kick-off', totals, players);
+  for (const counts of Object.values(players)) {
+    expect.soft(counts.kickoffGoals).toBe(0);
+    expect.soft(counts.ownGoals).toBe(0);
+  }
+  return (100 * totals.points) / (2 * pairs);
 }
 
 it.runIf(process.env.CAPS_BALANCE === '1')(
   'separates adjacent Cap Football levels and reports live latency',
   () => {
-    const positions = Array.from({ length: 50 }, (_, i) => position(i));
-    expect(positions.every((p) => p.shots > 0)).toBe(true);
-    expect(new Set(positions.map((p) => JSON.stringify(p.caps))).size).toBe(50);
-    const starts = Array.from({ length: 10 }, (_, i) =>
-      caps.initialState(0, undefined, 52093 + i * 131071),
-    );
-    for (const [upper, lower] of [
-      ['normal', 'easy'],
-      ['hard', 'normal'],
+    for (const [upper, lower, pairs] of [
+      ['normal', 'easy', 300],
+      ['hard', 'normal', 300],
+      ['hard', 'easy', 150],
     ] as const) {
-      expect.soft(series(upper, lower, positions)).toBeGreaterThanOrEqual(60);
-      console.log('From kick-off only');
-      series(upper, lower, starts);
+      const rng = stream(63651711);
+      for (const midgame of [false, true]) {
+        const points = series(upper, lower, rng, midgame, pairs);
+        if (upper === 'hard' && lower === 'easy') expect.soft(points).toBeGreaterThan(80);
+        else {
+          expect.soft(points).toBeGreaterThanOrEqual(65);
+          expect.soft(points).toBeLessThanOrEqual(80);
+        }
+      }
     }
+    const rng = stream(774441);
+    const positions = Array.from({ length: 50 }, (_, i) => position(rng, i, true));
     const elapsed = positions
       .map((state, i) => {
         const start = performance.now();
@@ -100,7 +123,7 @@ it.runIf(process.env.CAPS_BALANCE === '1')(
       max: elapsed[49],
     });
   },
-  180_000,
+  240_000,
 );
 
 // Compare equal opponents separately from the difficulty ladder. Alternate the
@@ -108,7 +131,7 @@ it.runIf(process.env.CAPS_BALANCE === '1')(
 it.runIf(process.env.CAPS_BALANCE === '1')(
   'checks opening goals and reports first-player results across F3 layouts',
   () => {
-    for (const level of ['normal', 'hard'] as const) {
+    for (const level of ['easy', 'normal', 'hard'] as const) {
       const layouts = seeded(12730071);
       const random = seeded(93107);
       const games = level === 'hard' ? 100 : 500;
@@ -124,7 +147,7 @@ it.runIf(process.env.CAPS_BALANCE === '1')(
         // each of up to 4 formations (including the final reset).
         for (let j = 0; j < 16; j++) layouts();
         while (!caps.outcome(state)) {
-          const next = play(state, caps.chooseMove(state, state.turn, level, random, trials));
+          const next = play(state, caps.chooseMove(state, state.turn, level, random));
           if (state.isKickoff) {
             kickoffs++;
             if (next.score[0] !== state.score[0] || next.score[1] !== state.score[1]) goals++;
@@ -142,5 +165,5 @@ it.runIf(process.env.CAPS_BALANCE === '1')(
       expect(wins + draws).toBeLessThan(games);
     }
   },
-  180_000,
+  240_000,
 );
