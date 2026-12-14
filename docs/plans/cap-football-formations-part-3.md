@@ -1,8 +1,9 @@
 # Plan: Cap Football formations, part 3 (the setup screen)
 
-Status: planned (2026-12-14), not started. Parts 1 (the engine) and 2 (public state per save)
-are built on `feature/caps-formations`: see [part 1](cap-football-formations.md) and
-[part 2](cap-football-formations-part-2.md).
+Status: A–E built on `feature/caps-formations` (2026-12-14), after
+[part 1](cap-football-formations.md) and [part 2](cap-football-formations-part-2.md).
+`pnpm check` passes, and setup rounds were played in the browser (see "Results"). The setup is
+still off until part 4.
 
 ## Context
 
@@ -192,10 +193,44 @@ Docs:
 - A rematch button inside the Mini App: rematches stay in the chat, as for every game.
 - Changing the formation after confirming: refused by the engine (ADR 0023, point 3).
 
+## Results
+
+Changes from the plan, as built:
+
+- **Names.** The cap component kept its name, `Token` (`CAP` is the cap radius). The pure rules
+  live in `caps/phase.ts`, not `setup.ts`: on a case-insensitive file system it clashes with
+  `Setup.tsx`.
+- **Remembering.** The last choice is stored when the player's own view shows it confirmed,
+  from whichever device, not when the button is tapped, so a refused choice isn't remembered.
+- **The reveal.** At 375 px "Ben plays Diamond · 47% max power" was cut off and the status
+  wrapped. The player who kicks off reads "vs Diamond · 47% max power", the same length for any
+  opponent; the other player reads "Ben plays Diamond". The status no longer wraps.
+- **Accessibility.** Each radio has an explicit name ("Diamond, 1–1–2–1") and its line as
+  description, in a `radiogroup` named "Choose your formation". The hidden radios sit inside
+  their cards, so focusing one never scrolls the page, and a focused card gets an outline.
+- **Wide screens.** The cards keep to `max-w-md`.
+
+Checks:
+
+- **Step A.** The match pitch's markup in the Lab hashed the same before and after (the pitch
+  without pieces, and a cap), so the drawing is unchanged.
+- **Lab, 375×812.** Every view of the setup screen fits without scrolling; tapping a card and
+  the arrow keys change the selection and the button ("Play Defensive"); confirming starts
+  that formation against the other team's.
+- **Two players.** A local match created in setup: Ada saw the cards with Balanced preselected
+  (empty storage), chose Attacking and got "Waiting for Ben to choose…"; Ben's Diamond, posted
+  from outside, revealed both formations on the pitch with "vs Diamond · 47% max power". Ada's
+  kick-off was predicted at once with a single `POST`. A new round created in setup brought
+  the cards back with Attacking preselected.
+- **Vs bot.** One tap on "Play Attacking" went straight to Ada's kick-off with the bot's
+  formation.
+- **Desktop.** The cards keep a phone's width. No console errors.
+
 ## Done when
 
-- [ ] A–E committed on `feature/caps-formations`, and `pnpm check` passes.
-- [ ] A setup round can be played in the browser, two players and vs bot, with the waiting
+- [x] A–E committed on `feature/caps-formations`, and `pnpm check` passes.
+- [x] A setup round can be played in the browser, two players and vs bot, with the waiting
       line, the reveal and the last choice remembered.
-- [ ] The match pitch renders as before (Lab screenshots before and after step A).
-- [ ] The cards fit the mobile preset and read correctly as a radio group.
+- [x] The match pitch renders as before (checked by hashing its markup before and after
+      step A, since the Lab's kick-off offsets are random).
+- [x] The cards fit the mobile preset and read correctly as a radio group.

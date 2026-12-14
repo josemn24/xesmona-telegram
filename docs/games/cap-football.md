@@ -248,7 +248,7 @@ note above).
 Planned in [ADR 0023](../adr/0023-cap-football-formations.md), with an
 implementation plan in parts: [part 1, the engine](../plans/cap-football-formations.md) and
 [part 2, public state per save](../plans/cap-football-formations-part-2.md), both built, and
-[part 3, the setup screen](../plans/cap-football-formations-part-3.md), planned; until the setup
+[part 3, the setup screen](../plans/cap-football-formations-part-3.md), built; until the setup
 is switched on (part 4) every match uses
 F3 (see [The pitch](#the-pitch)).
 
@@ -262,7 +262,9 @@ F3 (see [The pitch](#the-pitch)).
   starts a new setup, so the formation can change between matches.
 - **The setup screen:** four cards drawn to scale in the player's colour, each with a one-line
   description. The last choice is preselected, so confirming is one tap. Then the screen shows
-  "Waiting for Ben…".
+  "Waiting for Ben to choose…". Until the first shot the footer names the opponent's
+  formation. In the Lab (`?capsLab=1`) each team's formation can be chosen and the setup screen
+  previewed.
 - **Default:** Balanced. It is the weakest formation against the others (44–46 points per 100
   games), but its mirror match, the most common, stays balanced.
 - **Vs bot:** the bot chooses at random, never from the human's choice, in the same save.

@@ -1,7 +1,7 @@
 # ADR 0023: Choosing a formation in Cap Football
 
-- Status: proposed (2026-12-14); parts 1 (engine) and 2 (public state per save) built, setup
-  not switched on
+- Status: proposed (2026-12-14); parts 1 (engine), 2 (public state per save) and 3 (setup
+  screen) built, setup not switched on
 - Builds on: ADR 0005 (play vs bot), ADR 0009 (Mini App sessions and Realtime), ADR 0014
   (simultaneous, hidden moves), ADR 0016 (per-seat views), ADR 0018 (turn notifications),
   ADR 0019 (competitive mode), ADR 0022 (deterministic physics)
@@ -104,6 +104,13 @@ Two properties of the game make the choice harder than in Sink the Fleet:
    - The cards form a radio group with labels, for screen readers.
    - A rematch starts a new round with a new setup, so a player can change formation between
      matches without leaving the Mini App.
+   - Until the round's first shot, the footer names the opponent's formation ("Ben plays
+     Diamond", or "vs Diamond · 47% max power" for the player who kicks off).
+
+   Built in part 3: `caps/Setup.tsx`, with the card texts and the last choice in
+   `caps/formations.ts` (`localStorage`, key `xesmona.caps.formation`). The choice is
+   remembered once the player's own view shows it confirmed, so a refused choice isn't. The
+   Lab picks each team's formation and shows the setup screen without a server.
 
 7. **Vs bot.** The bot chooses at random, with the server's random source and never from the
    human's choice. As in Sink the Fleet, the human's formation and the bot's reply are one

@@ -3,7 +3,7 @@
 Status: A–E built on `feature/caps-formations` (2026-12-14), after
 [part 1](cap-football-formations.md). `pnpm check` passes with the database tests running
 against the local Supabase, and a local match in the browser plays as before. The setup is
-still off. Part 3 is planned in [its own plan](cap-football-formations-part-3.md); part 4 is
+still off. Part 3 is built, in [its own plan](cap-football-formations-part-3.md); part 4 is
 not started.
 
 ## Context
