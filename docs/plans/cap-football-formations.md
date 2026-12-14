@@ -124,18 +124,19 @@ The engine's move becomes `CapsMove = Move | { formation: FormationId }`.
     after setup;
   - never refuses `not_your_turn`, like the fleet;
   - stores the choice. While the other formation is null, `turn` becomes the other seat.
-  - When both are in, places the pieces with `restart(tuning, seed, formations)` and sets
+  - When both are in, places the pieces with `restart(seed, formations)` and sets
     `turn = starting`, `isKickoff = true`, `shots = 0` and `last = null`.
 - `applyMove` with a shot during setup refuses `not_ready`.
-- `MoveError` gains `not_ready` and `already_chosen`. An unknown id never reaches
-  `applyMove`, because `parseMove` refuses it.
-- **Restarts after a goal** use `restart(tuning, formationSeed, formations)`, so each team
+- `MoveError` gains `not_ready` and `already_chosen`. `parseMove` refuses an unknown id or
+  `'f3'`; `applyMove` still answers `invalid_move` if it is called with one directly.
+- **Restarts after a goal** use `restart(formationSeed, formations)`, so each team
   goes back to its own formation. Generator steps are unchanged: only creation and goals
   advance it.
 
 **`caps` engine object** (`index.ts`):
 
-- `initialState: (starting) => initialState(starting)`, without setup, until part 4.
+- `initialState: (starting, tuning?, seed?) => initialState(starting, tuning, seed)`, without
+  setup, until part 4. It keeps the seed argument tests use and has no way to ask for setup.
 - `simultaneous: (move) => 'formation' in move`.
 - `awaiting`: the seats with a null formation during setup, otherwise the default rule.
   Harmless while the setup is off, because both formations are set.
