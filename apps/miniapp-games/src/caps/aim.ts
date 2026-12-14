@@ -39,10 +39,14 @@ export function pick(
   return picked;
 }
 
+/**
+ * `travel` is how far the pointer has moved on screen since it touched down, in CSS pixels. It is
+ * measured on screen because an edge zoom moves the pitch under a still finger.
+ */
 export function aim(
   cap: number,
   centre: Point,
-  start: Point,
+  travel: number,
   p: Point,
   scale: number,
   pull = DEFAULT_PULL,
@@ -51,7 +55,7 @@ export function aim(
   const x = centre.x - p.x,
     y = centre.y - p.y;
   const length = Math.hypot(x, y);
-  if (length <= CAP || Math.hypot(start.x - p.x, start.y - p.y) * scale < 4) return null;
+  if (length <= CAP || travel < 4) return null;
   // Anchor the pull at the piece centre even when grabbed on the outer edge.
   // Reserve the inside of the disc for cancellation.
   const fraction = ((length - CAP) * scale) / Math.max(1, pull - CAP * scale);
@@ -83,4 +87,51 @@ export function firstContact(board: Position, index: number, move: Move) {
   hit(board.ball, BALL);
   POSTS.forEach((p) => hit(p, POST));
   return { x: centre.x + ux * length, y: centre.y + uy * length };
+}
+
+export const EDGE_GUTTER = 6;
+export const MIN_ZOOM = 0.85;
+
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+export interface Zoom {
+  scale: number;
+  /** Transform origin, in CSS pixels from the pitch element's top-left corner. */
+  x: number;
+  y: number;
+}
+
+/**
+ * The zoom-out that leaves room to pull a cap fully. All in CSS pixels: the cap's centre on screen,
+ * the untransformed pitch element and the viewport. On each axis where the cap is closer than
+ * `need` to an edge of the screen, the pitch shrinks towards its opposite side, which moves the cap
+ * away from that edge; on an axis with room the origin is the cap itself, so it doesn't move.
+ * `null` when the cap already has room on every side (the usual case).
+ */
+export function edgeZoom(
+  cap: Point,
+  box: Box,
+  viewport: { width: number; height: number },
+  need: number,
+  minScale = MIN_ZOOM,
+): Zoom | null {
+  function axis(at: number, size: number, start: number, length: number) {
+    const before = at < need,
+      after = size - at < need;
+    // Too small a screen for either side: nothing a zoom can fix on this axis.
+    if (before === after) return { scale: 1, origin: at };
+    // The cap must end at `need` from the near edge: origin + scale * (at - origin) = target.
+    const origin = before ? start + length : start;
+    const target = before ? need : size - need;
+    return { scale: (origin - target) / (origin - at), origin };
+  }
+  const x = axis(cap.x, viewport.width, box.left, box.width);
+  const y = axis(cap.y, viewport.height, box.top, box.height);
+  const scale = Math.max(minScale, Math.min(1, x.scale, y.scale));
+  if (scale > 0.995) return null;
+  return { scale, x: x.origin - box.left, y: y.origin - box.top };
 }

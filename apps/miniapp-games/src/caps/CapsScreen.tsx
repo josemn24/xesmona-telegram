@@ -16,7 +16,8 @@ import { SESSION_EXPIRED } from '../games/errors';
 import { GameShell } from '../games/GameShell';
 import { isMyTurn } from '../games/status';
 import { useGame } from '../games/useGame';
-import { tap } from '../telegram';
+import { enterFullscreen, exitFullscreen, tap } from '../telegram';
+import type { Zoom } from './aim';
 import { Pitch, colours } from './Pitch';
 import {
   animate,
@@ -88,6 +89,7 @@ export function MatchPitch({
   tuning = DEFAULTS,
   pull,
   touch,
+  onZoom,
 }: {
   view: Playback;
   dispatch: Dispatch<Action>;
@@ -96,6 +98,7 @@ export function MatchPitch({
   tuning?: Tuning;
   pull?: number;
   touch?: number;
+  onZoom?: (zoom: Zoom | null) => void;
 }) {
   const active = view.queue[0];
   const state = view.shown.state;
@@ -116,6 +119,7 @@ export function MatchPitch({
       {...(play && { onShoot: play })}
       {...(pull && { pull })}
       {...(touch && { touch })}
+      {...(onZoom && { onZoom })}
     />
   );
 }
@@ -131,6 +135,11 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
     feedback,
     { shown, onUpdate: dispatch },
   );
+  // The pitch takes the whole phone screen while the match is open.
+  useEffect(() => {
+    enterFullscreen();
+    return exitFullscreen;
+  }, []);
   const ready = !recovering && !sending && !queue.length && isMyTurn(shown, outcome);
   const status = recovering
     ? 'Syncing the match…'
@@ -139,6 +148,16 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
         ? 'Bot’s shot…'
         : 'Shot in play…'
       : undefined;
+  // How to shoot, until each player has taken a shot; the kick-off cap on power whenever it applies.
+  const hint = outcome
+    ? null
+    : !ready
+      ? 'First to 2 goals'
+      : maxShot(shown.state) === KICKOFF_MAX_SHOT
+        ? kickoffHint
+        : shown.state.shots < 2
+          ? 'Pull back a cap and release'
+          : null;
   function shoot(move: Move) {
     tap();
     void play(move);
@@ -152,6 +171,36 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
       channel={channel}
       notice={recovering || notice === SESSION_EXPIRED ? notice : undefined}
       seatColor={(seat) => colours[seat]}
+      immersive
+      footer={(line) =>
+        recovering ? (
+          <div className="flex flex-col items-center gap-2">
+            <span className="font-semibold" aria-live="polite">
+              {line}
+            </span>
+            <button
+              type="button"
+              className="rounded-xl bg-tg-button px-4 py-2 text-tg-button-text"
+              onClick={() => void refresh()}
+            >
+              Refresh match
+            </button>
+          </div>
+        ) : (
+          // One row: the status, a hint while it helps, and the shots left.
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="font-semibold" aria-live="polite">
+              {line}
+            </span>
+            {hint && <span className="text-tg-hint min-w-0 truncate text-xs">{hint}</span>}
+            {!outcome && (
+              <span className="text-tg-hint shrink-0 text-xs tabular-nums">
+                {SHOT_LIMIT - shown.state.shots} shots left
+              </span>
+            )}
+          </div>
+        )
+      }
       seatDetail={(seat) => (
         <strong className="tabular-nums" aria-label={`${shown.state.score[seat]} goals`}>
           {shown.state.score[seat]}
@@ -164,26 +213,6 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
         flipped={shown.you === 1}
         play={ready ? shoot : undefined}
       />
-      {recovering ? (
-        <button
-          type="button"
-          className="mx-auto mt-3 block rounded-xl bg-tg-button px-4 py-2 text-tg-button-text"
-          onClick={() => void refresh()}
-        >
-          Refresh match
-        </button>
-      ) : outcome ? null : (
-        <div className="text-tg-hint mt-2 flex items-center justify-between gap-2 text-xs">
-          <span>
-            {ready && maxShot(shown.state) === KICKOFF_MAX_SHOT
-              ? kickoffHint
-              : ready
-                ? 'Pull back a cap and release'
-                : 'First to 2 goals'}
-          </span>
-          <span className="tabular-nums">{SHOT_LIMIT - shown.state.shots} shots left</span>
-        </div>
-      )}
     </GameShell>
   );
 }

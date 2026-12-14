@@ -1,28 +1,29 @@
+/* Fills the cell its parent gives it (a flex item) and spans the screen's width: the lawn's apron
+   reaches the edges. Room to pull a cap on the wall comes from the edge zoom (Pitch.tsx). */
 .caps-stadium {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
+  flex: 1 1 0;
+  min-height: 0;
+  container-type: size;
   isolation: isolate;
-  border-radius: 20px;
-  padding-block: 8px;
+  padding-block: 6px 14px;
   background: radial-gradient(ellipse at 50% 40%, #22624a, #0c312b 78%, #081f20);
-  box-shadow:
-    inset 0 0 0 1px #bde8d322,
-    inset 0 2px 6px #001c2044;
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
 .caps-field {
   display: block;
-  width: min(
-    calc(100% - 48px),
-    max(144px, calc((100dvh - 205px - env(safe-area-inset-top)) * 0.5454545))
-  );
-  aspect-ratio: 6/11;
+  /* WebViews without container units: the old estimate of the height left. */
+  width: min(100%, max(144px, calc((100dvh - 205px - env(safe-area-inset-top)) * 0.5745)));
+  width: min(100cqw, 100cqh * 632 / 1100);
+  aspect-ratio: 632/1100;
   overflow: visible;
   pointer-events: none;
+  transition: transform 160ms ease-out;
 }
 .caps-ready {
   animation: caps-breathe 2.4s ease-in-out infinite;
@@ -80,5 +81,8 @@
   .caps-ready,
   .caps-goal span {
     animation: none;
+  }
+  .caps-field {
+    transition: none;
   }
 }

@@ -163,6 +163,10 @@ confirmations share a single replay. A reconnect or a gap skips to the saved sta
    and the result, and a rematch button. The bot's level appears alongside its name.
    Rematches keep that level. Start a new game to change it.
 3. In the Mini App, a vertical pitch fills the screen, with the score and both players above.
+   On phones (`ios`, `android`) the screen asks Telegram for fullscreen (`requestFullscreen`,
+   Bot API 8.0) and leaves it on exit; desktop and older clients keep the expanded window. The
+   page clears the device and Telegram button safe areas (`--tg-viewport-*` variables), and the
+   pitch spans the screen's width: the lawn's apron touches the edges.
    To shoot, the player touches one of their caps and drags **away from** where they want it to
    go, like a slingshot: an arrow shows the direction and strength, and a dotted line its path
    until the first hit. Letting go shoots; dragging back onto the cap cancels. Vertical swipes
@@ -171,12 +175,15 @@ confirmations share a single replay. A reconnect or a gap skips to the saved sta
    **Dragging near the edge.** The hint reads **Kick-off · 47% max power** when the
    player can take a kick-off. Arrow length and colour use the available range.
    Full power is 48 CSS pixels from the cap's centre, even when
-   the player picks its rim. The pitch leaves at least 40 px on each side. At 390 px wide
-   with enough height, that gives a 310 px pitch and a 33 px cap. A cap on the wall has
-   about 56 px from its centre to the screen edge.
+   the player picks its rim. A cap on the wall of an edge-to-edge pitch is only about 33 px from
+   the screen edge (430 px wide), too close to pull it fully outwards. **Edge zoom:** when the
+   picked cap's centre is less than the full pull plus 6 px from an edge of the screen, the
+   pitch shrinks towards the opposite side (160 ms, no animation with reduced motion) just enough
+   to make that room, at most to 0.85 (about 0.95 for a cap on the wall), and comes back on
+   release or cancel, before the shot plays. Only the player's own drags zoom.
    - Pick the nearest own cap within a radius of at least 24 px.
    - Capture the pointer with `setPointerCapture` so the pull can leave the pitch.
-   - Cancel on a tap, movement under 4 px, release inside the cap, pointer cancellation or
+   - Cancel on a tap, movement under 4 px on screen (not on the pitch, which a zoom moves), release inside the cap, pointer cancellation or
      lost capture. Power increases from the edge of the cap to the full pull.
 
 4. Pieces are drawn in SVG and moved with transforms. The Mini App runs the whole simulation
@@ -224,8 +231,10 @@ the ball goes in on screen.
 
 ## Look and feel
 
-The pitch has a look of its own inside the usual `GameShell`, with the shared type, players,
-status line and controls. The SVG shows a dark green pitch with
+The pitch has a look of its own inside the usual `GameShell`, with the shared type, players and
+controls. `GameShell`'s immersive layout gives it the height left and the full width, with no page
+scroll; under the pitch one row holds the status, a hint while it helps (how to shoot until each
+player has shot, the kick-off limit) and the shots left. The SVG shows a dark green pitch with
 white lines and faint stripes; round caps with a rim and a contact shadow, one team blue and the
 other orange, with different marks so colour isn't the only cue; a white ball with dark detail; a
 glow on the picked cap; an arrow that changes colour with the strength; a dashed path that marks

@@ -8,17 +8,29 @@ import {
   POST,
   POSTS,
   TEAM,
-  WIDTH,
   mirror,
   type Move,
   type Point,
   type Position,
 } from '@xesmona/games/caps';
 import type { Seat } from '@xesmona/games';
-import { aim, DEFAULT_PULL, DEFAULT_TOUCH, firstContact, pick } from './aim';
+import {
+  aim,
+  DEFAULT_PULL,
+  DEFAULT_TOUCH,
+  EDGE_GUTTER,
+  edgeZoom,
+  firstContact,
+  pick,
+  type Zoom,
+} from './aim';
 import './pitch.css';
 
 export const colours = ['#3099ff', '#ff8a36'] as const;
+
+// The drawing: the pitch (0–600 × 0–1000), the lawn's 16-unit apron on the sides, which reaches the
+// screen edges, and the goals' depth above and below.
+const VIEW = { x: -16, y: -50, width: 632, height: 1100 };
 
 const Field = memo(function Field() {
   return (
@@ -199,7 +211,8 @@ function Guide({
 interface Drag {
   id: number;
   cap: number;
-  start: Point;
+  /** Where the pointer touched down, in CSS pixels on screen. */
+  screen: Point;
   seat: Seat;
   board: Position;
   move: Move | null;
@@ -214,6 +227,8 @@ interface Props {
   limit?: number;
   pull?: number;
   touch?: number;
+  /** Told the edge zoom of each drag (the Lab shows it). */
+  onZoom?: (zoom: Zoom | null) => void;
 }
 
 export function Pitch({
@@ -226,18 +241,38 @@ export function Pitch({
   limit = MAX_SHOT,
   pull = DEFAULT_PULL,
   touch = DEFAULT_TOUCH,
+  onZoom,
 }: Props) {
   const pitch = useRef<SVGSVGElement>(null);
   const active = useRef<Drag | null>(null);
   const [preview, setPreview] = useState<Drag | null>(null);
+  const [zoom, setZoom] = useState<Zoom | null>(null);
   const drag = preview?.board === board && preview.seat === player ? preview : null;
   const index = drag ? drag.cap + drag.seat * TEAM : -1;
 
+  // Rereads the rectangle each time: during an edge zoom it is the transformed one.
   function at(e: PointerEvent) {
     const rect = pitch.current!.getBoundingClientRect();
-    const scale = rect.width / WIDTH;
-    const point = { x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale - 50 };
+    const scale = rect.width / VIEW.width;
+    const point = {
+      x: (e.clientX - rect.left) / scale + VIEW.x,
+      y: (e.clientY - rect.top) / scale + VIEW.y,
+    };
     return { p: flipped ? mirror(point) : point, scale };
+  }
+  function zoomFor(cap: Point, scale: number) {
+    const rect = pitch.current!.getBoundingClientRect();
+    const shown = flipped ? mirror(cap) : cap;
+    const centre = {
+      x: rect.left + (shown.x - VIEW.x) * scale,
+      y: rect.top + (shown.y - VIEW.y) * scale,
+    };
+    const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight };
+    return edgeZoom(centre, rect, viewport, pull + EDGE_GUTTER);
+  }
+  function setZoomTo(next: Zoom | null) {
+    setZoom(next);
+    onZoom?.(next);
   }
   function down(e: PointerEvent<HTMLDivElement>) {
     if (!onShoot || player === null || active.current || e.button !== 0 || !e.isPrimary) return;
@@ -246,13 +281,16 @@ export function Pitch({
     if (cap === null) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    active.current = { id: e.pointerId, cap, start: p, seat: player, board, move: null };
+    const screen = { x: e.clientX, y: e.clientY };
+    active.current = { id: e.pointerId, cap, screen, seat: player, board, move: null };
     setPreview(active.current);
+    setZoomTo(zoomFor(board.caps[cap + TEAM * player]!, scale));
   }
   function cancel(e: PointerEvent) {
     if (active.current?.id !== e.pointerId) return;
     active.current = null;
     setPreview(null);
+    setZoomTo(null);
   }
   function update(e: PointerEvent, release = false) {
     const current = active.current;
@@ -262,7 +300,7 @@ export function Pitch({
     const move = aim(
       current.cap,
       board.caps[current.cap + TEAM * player]!,
-      current.start,
+      Math.hypot(e.clientX - current.screen.x, e.clientY - current.screen.y),
       p,
       scale,
       pull,
@@ -287,8 +325,13 @@ export function Pitch({
     >
       <svg
         ref={pitch}
-        viewBox="0 -50 600 1100"
+        viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}
         className="caps-field"
+        style={
+          drag && zoom
+            ? { transform: `scale(${zoom.scale})`, transformOrigin: `${zoom.x}px ${zoom.y}px` }
+            : undefined
+        }
         role="img"
         aria-label={
           highlight === undefined

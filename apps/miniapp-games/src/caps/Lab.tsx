@@ -10,7 +10,7 @@ import {
 } from '@xesmona/games/caps';
 import { checkReferences } from '@xesmona/games/caps/reference';
 import { open, playback, type Snapshot } from './playback';
-import { DEFAULT_PULL, DEFAULT_TOUCH } from './aim';
+import { DEFAULT_PULL, DEFAULT_TOUCH, type Zoom } from './aim';
 import { MatchPitch, kickoffHint } from './CapsScreen';
 import { colours } from './Pitch';
 import { tap } from '../telegram';
@@ -47,6 +47,7 @@ export default function Lab() {
   const [view, dispatch] = useReducer(playback, defaults, (settings) => open(start(settings)));
   const [tuning, setTuning] = useState(defaults);
   const [flipped, setFlipped] = useState(false);
+  const [zoom, setZoom] = useState<Zoom | null>(null);
   const [checks, setChecks] = useState<ReturnType<typeof checkReferences>>([]);
   const report = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -95,18 +96,25 @@ export default function Lab() {
           <i className="size-3 rounded-full" style={{ background: colours[1] }} />
         </span>
       </header>
-      <MatchPitch
-        view={view}
-        dispatch={dispatch}
-        flipped={flipped}
-        play={busy || result ? undefined : shoot}
-        tuning={tuning}
-        pull={tuning.pull}
-        touch={tuning.touch}
-      />
+      {/* Edge to edge and about as tall as in the match screen, so the edge zoom behaves alike. */}
+      <div className="-mx-4 flex h-[74dvh] flex-col">
+        <MatchPitch
+          view={view}
+          dispatch={dispatch}
+          flipped={flipped}
+          play={busy || result ? undefined : shoot}
+          tuning={tuning}
+          pull={tuning.pull}
+          touch={tuning.touch}
+          onZoom={setZoom}
+        />
+      </div>
       <div className="flex justify-between gap-2 text-sm">
         <strong aria-live="polite">{status}</strong>
-        <span className="text-tg-hint tabular-nums">{shots} / 60 shots</span>
+        <span className="text-tg-hint tabular-nums">
+          {zoom && `zoom ${zoom.scale.toFixed(2)} · `}
+          {shots} / 60 shots
+        </span>
       </div>
       <p className="text-tg-hint text-xs">
         Pull back a cap and release. Return to the cap to cancel.
