@@ -21,7 +21,7 @@ Per-game rules, bots and ideas live in [games/](games/README.md); this is the su
 | Rock, paper, scissors | Chat: inline keyboard     | First game with simultaneous, hidden moves (ADR 0014).                                                                                |
 | Dots and boxes        | Mini App                  | First game with extra turns (ADR 0015).                                                                                               |
 | Sink the Fleet        | Mini App                  | First game with hidden information in the Mini App: clients get per-seat views (ADR 0016).                                            |
-| Cap Football          | Mini App (designed)       | First game with physics and continuous moves; deterministic simulation (ADR 0022).                                                    |
+| Cap Football          | Mini App                  | Physics and continuous moves. Casual games against a friend or the bot (ADR 0022).                                                    |
 | Dice                  | Mini App                  | Dice game with its own name and design (not "Barricade", a registered trademark).                                                     |
 
 **Walls** (own name and design; don't use "Quoridor", a registered trademark): 9×9 board; each
@@ -31,8 +31,8 @@ search on every placement). 2 players first; 4 players later.
 
 ## Play vs bot
 
-Every game can be played against the bot, so nobody needs a second person to play, in any chat
-(including Saved Messages through inline mode). Decision in
+All implemented games support a bot opponent in any chat, including
+Saved Messages through inline mode. See
 [ADR 0005](adr/0005-play-vs-bot.md).
 
 - **Levels:** Easy (random moves), Normal (wins when it can, blocks your win, otherwise
@@ -176,11 +176,12 @@ file edited by hand, with nothing in the bot (designed 2026-12-10; site built wi
 merged to `main`, served by the server at `/apps/tournament/`; real players, draw and launch
 still to do,
 [ADR 0021](adr/0021-friends-tournament-site.md), plan in
-[plans/friends-tournament.md](plans/friends-tournament.md)). Cap Football: table football with flat caps,
-one flick per turn, in the Mini App, the first game with physics and continuous moves; the
-simulation is our own and gives the same result on the server and on every client. The first
-version is casual two-player games only; the bot and competitive mode come later (designed
-2026-12-13, not started, [games/cap-football.md](games/cap-football.md),
-[ADR 0022](adr/0022-deterministic-physics.md)).
+[plans/friends-tournament.md](plans/friends-tournament.md)).
+
+[Cap Football](games/cap-football.md) supports casual matches against a person or the bot at
+three levels. It uses
+the same physics on the server and in the Mini App ([ADR 0022](adr/0022-deterministic-physics.md)).
+[Validation](spikes/cap-football-results.md) includes balance checks and tracks testing on
+iPhone and Mac. Competitive mode is deferred.
 
 **Backlog:** chess.

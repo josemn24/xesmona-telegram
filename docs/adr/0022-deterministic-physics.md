@@ -1,6 +1,7 @@
 # ADR 0022: Deterministic physics for Cap Football
 
-- Status: accepted (2026-12-13), not built yet; revised the same day after two reviews (goals,
+- Status: accepted and implemented (2026-12-13), with [device validation](../spikes/cap-football-results.md)
+  pending. Revised the same day after two reviews (goals,
   allowed operations, engines to check, replay after a goal, the ball on the line, coordinates,
   overlaps, glancing hits)
 - Builds on: ADR 0009 (Mini App sessions and Realtime), ADR 0012 (`GameEngine` v2), ADR 0015
@@ -82,13 +83,24 @@ the position after the shot. On its own that's not enough to animate the opponen
    game. Vs bot, `last` is the bot's shot, played from where the human's
    shot left the pieces; the human's own shot was already animated by the optimistic update
    (ADR 0015).
+
+   **F3 restarts (2026-12-14).** The server draws a seed when creating a round and
+   saves the resulting positions and `formationSeed` in the existing JSON state.
+   Each formation takes four Park–Miller steps (multiply by 16807 modulo 2147483647)
+   for the forward and defender offsets, in x, y order. Products are exact safe integers.
+   Mirroring provides the other six outfield positions. Only a goal advances the
+   generator during play. A local prediction and a bot reply therefore share the same
+   restart even when both moves arrive in one update. No random draws occur in
+   `simulate` or `applyMove`. The `isKickoff` flag determines the 470 limit. Open
+   play keeps the 1,000 limit and the same velocity scale throughout.
+
 8. **The server's result wins.** When an animation ends, the Mini App shows the state it received,
    so if a simulation ever differs, the pieces jump to the server's positions instead of the game
    disagreeing. With points 2–5 that shouldn't happen; the tests below check it.
 9. **No change to `GameEngine`.** `parseMove` checks that a shot names one of the mover's caps and
    that `dx` and `dy` are integers; `applyMove` refuses a shot that is too weak or too strong and
    runs the simulation. `legalMoves` returns a fixed sample of shots (every cap × 16 directions ×
-   3 strengths), which the easier bots draw from.
+   3 strengths). The bot can also aim at any point between these directions.
 10. **Tested for determinism.** Golden files keep recorded shots, the exact positions they end
     in, the number of steps they take and the step of the goal, if any: two runs can end in the
     same kick-off formation after different shots, so positions alone aren't enough. The tests
@@ -126,7 +138,8 @@ the position after the shot. On its own that's not enough to animate the opponen
   in the server's only Node process, so it works to a time budget rather than a count of shots
   ([games/cap-football.md](../games/cap-football.md#bot)).
 - Showing a shot takes seconds, so the screen shows a state that lags the one it has; the shared
-  `useGame` gains one optional hook point (a shown snapshot for the haptics), described in
+  `useGame` takes an optional shown snapshot and a callback for predictions, confirmations,
+  refreshes and rejections, described in
   [games/cap-football.md](../games/cap-football.md#showing-a-shot). Other games don't change.
 - A replay can last up to the step cap, and the server knows its exact length from the number of
   steps: competitive mode adds it to the next player's clock.

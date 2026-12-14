@@ -1,16 +1,15 @@
 # Cap Football
 
-- **Status:** designed (2026-12-13), not built. Outside the roadmap phases.
-- **First version:** casual two-player games only. The bot and competitive mode come in a
-  later version, once the physics and its tuning have been tried in real games (see
-  [Bot](#bot) and [Competitive mode](#competitive-mode)).
+- **Status** — Casual matches against another player (2026-12-13) or the [bot](#bot)
+  (2026-12-14). See [validation](../spikes/cap-football-results.md).
+  [Competitive mode](#competitive-mode) is deferred.
 - **Where:** invited to in the chat, played in the Mini App (a vertical pitch, animated).
 - **Name:** "Cap Football" is a working name. Check it before release and keep it generic. Don't
   use "Soccer Stars", "Finger Soccer", "Futchapas" or "Soccer Caps", or copy their art, or the
   flags and team kits they use: the caps, pitch and colours are our own.
-- **Type and command (planned):** game type `caps`, command `/caps`, callback prefix `cf`.
+- **Telegram** — Game type `caps`, command `/caps`, callback prefix `cf`.
 - **Decisions:** [ADR 0022](../adr/0022-deterministic-physics.md) (deterministic physics, shot
-  replay), [ADR 0005](../adr/0005-play-vs-bot.md) (vs bot, later version),
+  replay), [ADR 0005](../adr/0005-play-vs-bot.md) (vs bot),
   [ADR 0007](../adr/0007-opening-mini-apps-from-chats.md) and
   [ADR 0009](../adr/0009-mini-app-sessions-and-realtime.md) (Mini App),
   [ADR 0019](../adr/0019-competitive-mode.md) (competitive mode, later version)
@@ -39,12 +38,13 @@ player's turn.
   the result is decided.
 - **Only caps are flicked.** The ball moves only when something hits it.
 - **One shot per turn,** whatever happens: no extra turn for touching the ball or scoring.
-- **Who starts:** as in every game, two players take turns starting each round, and vs bot (later
-  version) the human starts (ADR 0005). The starting player kicks off.
+- **Kick-off.** Two people alternate the first shot each round. Against the bot, the human
+  starts every round (ADR 0005). After a goal, the turn passes as usual.
+  The first shot of each round and each restart after a goal have **47% maximum power**.
+  Even a miss restores full power for the next turn. Goals still count under the usual rules.
 
-Short on purpose: a game of 2 goals lasts a few minutes, which suits groups and the clocks of
-competitive mode. "First to 3" and "several touches per turn" are possible variants, not part of
-the first version.
+The target is a match of a few minutes. Measure this with two people before adjusting the
+rules. "First to 3" and "several touches per turn" are possible variants for later versions.
 
 ## The pitch
 
@@ -77,41 +77,53 @@ line, so it can still touch that ball (32 + 18 = 50, the sum of the radii, is th
 reaches). When the engine rounds the positions at rest, it never moves the ball to or past the
 goal threshold (ADR 0022).
 
-**Kick-off formation** (1–2–2, mirrored for seat 1): a keeper in front of the goal, two
-defenders, two forwards near the halfway line, the ball on the centre spot. The exact positions
-are constants in the engine, tuned in play tests.
+**Kick-off formation F3 (1–2–2).** Seat 0 starts from the following base coordinates.
+
+| Pieces    | Base centres           | Variation    |
+| --------- | ---------------------- | ------------ |
+| Ball      | (300, 500)             | Fixed        |
+| Keeper    | (300, 928)             | Fixed        |
+| Defenders | (205, 790), (395, 790) | ±12 per axis |
+| Forwards  | (120, 645), (480, 645) | ±12 per axis |
+
+At each restart the engine draws four integer offsets from −12 through +12 for the left
+forward and left defender. It reflects each partner across the centre line at x = 300,
+then rotates the whole team 180° for seat 1. The narrower defence and wider forwards
+reduce immediate counterattacks. Varying the positions makes a memorised opening less
+reliable. See the [kick-off measurements](../spikes/cap-football-results.md#f3-kick-offs).
 
 Masses, friction, bounciness and the strongest shot are **tuning values**: the first numbers are
 guesses, and play tests on phones decide them (as the competitive presets were tuned).
 
 ## State and moves
 
-| Field   | Meaning                                                                 |
-| ------- | ----------------------------------------------------------------------- |
-| `caps`  | 10 positions `{ x, y }`, integers: seat 0's caps 0–4, seat 1's caps 5–9 |
-| `ball`  | The ball's position `{ x, y }`, integers                                |
-| `score` | `[seat 0's goals, seat 1's goals]`                                      |
-| `shots` | Shots played so far, for the 60-shot limit                              |
-| `turn`  | The seat to shoot                                                       |
-| `last`  | The last shot and the positions before it, for the replay (see below)   |
+| Field           | Meaning                                                                 |
+| --------------- | ----------------------------------------------------------------------- |
+| `caps`          | 10 positions `{ x, y }`, integers: seat 0's caps 0–4, seat 1's caps 5–9 |
+| `ball`          | The ball's position `{ x, y }`, integers                                |
+| `score`         | `[seat 0's goals, seat 1's goals]`                                      |
+| `shots`         | Shots played so far, for the 60-shot limit                              |
+| `turn`          | The seat to shoot                                                       |
+| `isKickoff`     | Whether the next shot uses the reduced power limit                      |
+| `formationSeed` | Saved generator state for the next formation                            |
+| `last`          | The last shot and the positions before it, for the replay (see below)   |
 
 Everything is at rest between turns, so the state has positions and no velocities.
 
 A move is a shot, stored as `{ cap: 0..4, dx, dy }`: one of the mover's own caps (numbered from
 the mover's side: `cap` is piece `cap` for seat 0 and piece `5 + cap` for seat 1) and the flick
 as a vector in pitch coordinates (see [The pitch](#the-pitch)), integers. Its length is the strength:
-at least `MIN_SHOT`, at most `MAX_SHOT`, checked in integers as `dx² + dy²` against
-`MIN_SHOT²` and `MAX_SHOT²`, with no square root. The Mini App clamps the pull to `MAX_SHOT`; the
-server refuses anything longer. `applyMove` refuses `not_your_turn`, `finished`, `invalid_cap`,
+32 through 470 at kick-off and 32 through 1,000 in open play. The engine compares
+`dx² + dy²` to the squared bounds for the current state. The Mini App scales the full
+gesture to that range. The server rejects longer vectors without spending the turn. `applyMove` refuses `not_your_turn`, `finished`, `invalid_cap`,
 `too_weak` and `too_strong`.
 
 `applyMove` runs the simulation until everything stops or the ball crosses a goal line
 (ADR 0022), puts the pieces back for a kick-off after a goal, counts the shot and passes the
 turn.
 
-**`legalMoves`** can't list a continuous space. It returns a fixed sample: every cap × 16
-directions × 3 strengths (240 shots). The Easy and Normal bots (later version) draw from it;
-nothing else needs the full list.
+**`legalMoves`** samples every cap × 16 directions × 3 strengths (240 shots).
+The bot can aim freely between these directions, just like a human player.
 
 ### The replay
 
@@ -130,37 +142,42 @@ The player's own shot is animated as soon as the finger lifts (the optimistic up
 same simulation; the update that arrives then is shown once the animation ends. How the screen
 does this with the shared `useGame` is in [Showing a shot](#showing-a-shot).
 
-Vs bot (later version), the human's shot and the bot's reply are saved together (ADR 0015), and
-the update that arrives has the bot's shot in `last`, replayed from the position the human's
-shot left.
+Against the bot, the server saves both shots in one transaction (ADR 0005). The client
+receives one update two versions ahead. Its `last.before` is the position after the
+human's predicted shot. If the game ended on the human's shot, the server saves only
+that shot and advances one version.
+
+The client waits for the confirmed reply and the end of the local animation, including
+any celebration and reset. It then highlights only the chosen cap for **500 ms**, keeping
+the direction hidden. The delay runs on the same timeline as the shot. HTTP and Realtime
+confirmations share a single replay. A reconnect or a gap skips to the saved state.
 
 ## How it is played in Telegram
 
-1. `/caps` in a group or `@bot` in any chat (inline mode) posts an invitation and a second
-   player joins. In the first version the engine has no `chooseMove`, so the invitation doesn't
-   offer "Play vs bot" (ADR 0012); with the bot, the creator can play it at Easy, Normal or Hard.
-   **`/caps` in a private chat with the bot** would post an invitation nobody can join, since
-   only the creator is there. While the game has no bot, the bot answers it instead with a short
-   text (invite a friend with `@bot` in any chat, or use `/caps` in a group) and a button that
-   opens inline mode in another chat (`switch_inline_query`). Cap Football is the first game
-   without a bot, so this is new in `invitations.ts`; any later game without one gets it too.
+1. `/caps` in private or in a group and inline invitations use the shared **Join** and
+   **Play vs bot** menu. Only the creator can select Easy, Normal or Hard. Tapping Join
+   on your own invitation explains how to play against the bot. A second person can
+   join a shared invitation until a game starts.
 2. The message shows the players and a button that opens the game in the Mini App (a `url`
    button with the direct link, ADR 0007). It is edited only when the game ends, with the score
-   and the result, and a rematch button.
+   and the result, and a rematch button. The bot's level appears alongside its name.
+   Rematches keep that level. Start a new game to change it.
 3. In the Mini App, a vertical pitch fills the screen, with the score and both players above.
    To shoot, the player touches one of their caps and drags **away from** where they want it to
    go, like a slingshot: an arrow shows the direction and strength, and a dotted line its path
    until the first hit. Letting go shoots; dragging back onto the cap cancels. Vertical swipes
    are already disabled in games (`telegram.ts`), so the drag doesn't close the Mini App.
 
-   **Dragging near the edge.** Shooting upwards means dragging downwards, and the keeper sits
-   near the bottom of the screen, where there is little room. So:
-   - The strongest shot takes a short drag, a fixed distance in screen pixels (a first guess of
-     about 120 px), not a length in pitch units that grows with the screen.
-   - The drag captures the pointer (`setPointerCapture`), so it keeps working outside the pitch
-     and over the score bar.
-   - A cap can be picked a little outside its drawn edge (a touch radius larger than the cap).
-   - The drag distance and the touch radius are tuning values, decided in the prototype.
+   **Dragging near the edge.** The hint reads **Kick-off · 47% max power** when the
+   player can take a kick-off. Arrow length and colour use the available range.
+   Full power is 48 CSS pixels from the cap's centre, even when
+   the player picks its rim. The pitch leaves at least 40 px on each side. At 390 px wide
+   with enough height, that gives a 310 px pitch and a 33 px cap. A cap on the wall has
+   about 56 px from its centre to the screen edge.
+   - Pick the nearest own cap within a radius of at least 24 px.
+   - Capture the pointer with `setPointerCapture` so the pull can leave the pitch.
+   - Cancel on a tap, movement under 4 px, release inside the cap, pointer cancellation or
+     lost capture. Power increases from the edge of the cap to the full pull.
 
 4. Pieces are drawn in SVG and moved with transforms. The Mini App runs the whole simulation
    first and keeps the positions of every step, then plays them back at a fixed number of steps
@@ -179,10 +196,9 @@ line from that state. For the other games that is right; here a shot takes secon
 so the player would see "You win!" and feel the win before the ball reaches the goal. The screen
 therefore separates the state it has (confirmed or optimistic) from the state it shows:
 
-- **In shared code, one hook point.** `useGame` accepts an optional shown snapshot: the haptics
-  are computed from it instead of from the latest state. `GameShell` already takes the snapshot
-  it draws as a prop, so the screen passes it the shown one. Other games pass nothing and work
-  as today.
+- **Shared code.** Cap Football opts into `useGame`'s presentation option. Its shown snapshot
+  drives `GameShell`, the outcome and haptics. A reducer receives predictions, confirmations,
+  refreshes and rejections in order. Other games retain their existing behaviour.
 - **In the Cap Football screen, a playback queue.** It keeps the shown state and a queue of
   states to reach. Each new state whose `last` follows from the shown one is played (the shot,
   then the goal celebration and the walk back to the kick-off formation after a goal); when an
@@ -198,13 +214,18 @@ therefore separates the state it has (confirmed or optimistic) from the state it
 | Updates were missed (the new `last.before` isn't shown) | Jump to the latest state, no replay                           |
 | A rematch starts                                        | Drop the queue and any animation, show the new game           |
 
+On rejection, the client restores the confirmed board immediately and locks input until a
+fresh snapshot arrives. If the refresh fails, **Refresh match** retries the read. A lost
+HTTP response cannot undo a newer Realtime confirmation. The client never resends a shot
+automatically. Older versions and callbacks from discarded animations have no effect.
+
 The score, the turn and the result shown are always those of the shown state, so they change when
 the ball goes in on screen.
 
 ## Look and feel
 
 The pitch has a look of its own inside the usual `GameShell`, with the shared type, players,
-status line and controls. Starting points, to be settled in the prototype: a dark green pitch with
+status line and controls. The SVG shows a dark green pitch with
 white lines and faint stripes; round caps with a rim and a contact shadow, one team blue and the
 other orange, with different marks so colour isn't the only cue; a white ball with dark detail; a
 glow on the picked cap; an arrow that changes colour with the strength; a dashed path that marks
@@ -227,28 +248,26 @@ tuned in play tests, like the others.
 
 ## Bot
 
-Not in the first version (no `chooseMove`, so no "Play vs bot"). When it comes:
+[The server's shot selector](../../packages/games/src/caps/ai.ts) returns an integer vector
+for one of the bot's five caps. The same rules validate every human and bot shot.
 
-Every level uses the same simulation, which is cheap and pure, so the bot can try many shots and
-keep the best. A long shot can run hundreds of steps with substeps, though, and the bot runs in
-the server's only Node process, next to the bots and the API: it must not hold the event loop
-for long.
+- **Easy** picks one of the two closest caps, aims at the ball and varies both angle and
+  power enough to miss or fall short.
+- **Normal** checks the path to the contact point and the ball's path towards goal. It
+  favours a good angle and a short approach, with small errors. If the goal is blocked,
+  it looks for an open lane upfield, then compares straight clearances.
+- **Hard** simulates one shot ahead. It tries direct and bank shots, sweeps the contact
+  angles at different strengths and samples indirect shots with any time left. A goal
+  takes priority. Otherwise it avoids own goals and rewards attacking position and cover
+  near its own goal. It draws among tied best shots and plays the chosen vector exactly.
 
-- **Easy:** a random shot from `legalMoves` with a cap near the ball, half the time aimed at the
-  ball with a big error.
-- **Normal:** aims the cap with the clearest line to the ball so the ball heads to the goal, with
-  a small random error in direction and strength. With no clear line, it clears the ball away
-  from its own goal.
-- **Hard:** tries as many shots as fit in a **time budget** (about 50 ms per move, measured
-  and tuned), not a fixed count: aimed shots at the ball first, then each cap with many
-  directions and strengths. It simulates each and scores the result: a goal, the ball near the opponent's goal,
-  the ball far from its own goal, its own goal covered. It keeps the best, with a very small
-  error so it doesn't play perfect geometry. It looks one shot ahead only: searching the
-  opponent's reply too costs too much for the request.
+At kick-off all three levels respect the same 470 limit. Normal and Hard shorten
+overpowered candidates before simulating them so they evaluate the shot they actually play.
 
-The error and the number of shots tried are what separate the levels; `rng` is injected, as in
-every engine, for deterministic tests. A time budget makes Hard's move depend on the machine's
-speed, so its tests fix the number of shots instead of the time.
+Hard checks its 50 ms budget between simulations and can stop after finding eight goals.
+Tests inject a random source and use a fixed sample count. The [balance run](../spikes/cap-football-results.md#bot-validation)
+requires at least 60 points per 100 games against the next easier level. Matches against
+the bot never affect rankings.
 
 ## Spectators and visibility
 
@@ -261,42 +280,20 @@ Nothing is hidden: no `viewFor`, and `caps` goes in `game_state_is_public`
 - **The 60-shot limit and the 2-goal target** are first guesses, to be checked against real game
   lengths.
 
-## Building it
+## Implementation and validation
 
-In the order of "Adding a game" in the [README](README.md).
-
-**First version (casual):**
-
-1. **The simulation** in `packages/games/src/caps/physics.ts`, with determinism tests: recorded
-   shots whose exact final positions, number of steps and goal step (if any) are checked in
-   (golden files), plus property tests (pieces stay inside the pitch, no cap enters a goal,
-   nothing overlaps at rest, rounding never makes a goal, every simulation stops within the step
-   cap). The golden shots cover the weakest, strongest and diagonal shots, head-on, glancing and
-   chained hits, walls and corners, a post, both posts, a goal and a ball stopped on the line. A
-   test reads the file and fails on any `Math.*` call outside the allowed list and on the `**`
-   operator (ADR 0022). A measure of the worst case (most pieces moving, longest shot) on the
-   server comes with it, for the bot later.
-2. **A playable prototype** before the full game: a hidden screen in the Mini App's dev build
-   where one person moves both teams on the real pitch, with the tuning values editable. It is
-   where the feel is judged (friction, bounces, strongest shot, drag distance, formation) and the
-   same screen later checks the golden files on phones (ADR 0022).
-3. **The engine** (`engine.ts`) on top of the simulation, with tests for the rules: own goal,
-   the winning goal, a goal on the 60th shot, a draw. No `chooseMove` yet. Exported as
-   `@xesmona/games/caps` in `packages/games/package.json`.
-4. **The Mini App screen**: pitch, aiming, the playback queue and the hook point in `useGame`
-   ([Showing a shot](#showing-a-shot)), the goal celebration, haptics; entry in `SCREENS` and
-   `GAME_COMMANDS`. Tests for the queue's cases.
-5. **The bot app**: `apps/bot-games/src/caps/game.ts`, its entry in `CHAT_GAMES`, and the answer
-   to `/caps` in a private chat.
-6. **The database**: `caps` in the `game_type` check and in `game_state_is_public`, then the
-   migration. Also `caps: 'Cap Football'` in the admin panel's `GAME_NAMES`
-   (`apps/miniapp-admin/src/format.ts`). The migration is pushed before the deploy that ships the
-   command; the Mini App and the commands menu ship together with the server.
-7. **Play tests** on iOS, Android, macOS and Windows: the same recorded shots must end in the same
-   place on each (ADR 0022), and the tuning values get their final numbers.
-
-**Later version:**
-
-8. **The bot** (`ai.ts`): Easy, Normal and Hard as above, with tests.
-9. **Competitive mode**: the preset in `TIME_CONTROLS` and the replay time added to the next
-   player's clock.
+- [Physics and rules](../../packages/games/src/caps/) are exported as `@xesmona/games/caps`.
+  The engine uses 120 steps per second, at most 1,200 steps per shot and a vector length of
+  32–470 at kick-off or 32–1,000 otherwise. Each step is split using the total kinetic energy and the lightest disc's mass.
+  The simulation accepts only the operations in [ADR 0022](../adr/0022-deterministic-physics.md).
+- [The Mini App](../../apps/miniapp-games/src/caps/) shares the pitch and playback between
+  both match modes and the development lab. Open `/apps/games/?capsLab=1` locally or
+  `?startapp=caps_lab` on the test Mini App's Telegram link. **Check reference shots** always
+  compares the engine defaults with [Node's recordings](../../packages/games/src/caps/golden.json).
+- [The bot](../../apps/bot-games/src/caps/) uses the shared invitation and Mini App API.
+  The [database migration](../../supabase/migrations/20261213204857_cap_football.sql)
+  enables `caps` and includes the state in broadcasts to the players. The admin panel
+  displays the same game name.
+- [Test results and remaining device checks](../spikes/cap-football-results.md) track
+  validation. Apply the migration before a future release of the command and Mini App.
+  Cloud migration and deployment are outside this test run.

@@ -306,7 +306,7 @@ export function matchesInlineQuery(
 
 /**
  * The game's entry in the bot's inline results; none when it can't be played here. One per game:
- * the message it posts also offers "Play vs bot". `chatType` is where the query comes from
+ * the message offers "Play vs bot" when available. `chatType` is where the query comes from
  * (`inline_query.chat_type`): asked from a group, a Mini App game's challenge carries a tip to
  * use the command instead, since inline games get no turn reminders (ADR 0018).
  */
@@ -394,6 +394,13 @@ export function registerInvitations<State extends TurnState>(
     const from = ctx.from;
     if (!from) return;
     if (!view) return void (await ctx.reply(noMiniAppText(game)));
+    if (ctx.chat.type === 'private' && !hasBot(game)) {
+      await ctx.reply(
+        `Invite a friend to play ${game.name} with @${ctx.me.username} in any chat, or send /${game.command} in a group.`,
+        { reply_markup: new InlineKeyboard().switchInline('Invite a friend', game.command) },
+      );
+      return;
+    }
     await postInvitation(
       ctx,
       db,

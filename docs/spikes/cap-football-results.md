@@ -1,0 +1,188 @@
+# Cap Football validation
+
+## F3 kick-offs
+
+**2026-12-14.** The current [rules](../games/cap-football.md#the-pitch) replace the
+fixed formation used in the original validation below. The earlier three-goal script
+is now an illegal opening. The signed API tests cover rejection without a version
+change, a legal kick-off, open play and a fresh rematch. Tests set up an open lane
+in regular play to exercise a winning shot independently of the starting layout.
+
+The exploratory comparison covered eight formations. Full power allowed direct
+goals on seven of them. At 35% several formations exposed the ball to a scoring
+reply. At 47% a fixed F3 still produced repeated winning sequences in Hard self-play.
+With mirrored ±12 variation, the opener won 98 of 200 Hard games and 1,109 of 2,400
+Normal games in the prototype. Those runs included two ways of handling duplicate
+candidates. The shipped selector keeps duplicates.
+
+### Reproducing F3 results
+
+Run `CAPS_BALANCE=1 pnpm --filter @xesmona/bot-games exec vitest run src/caps/balance.test.ts --reporter=verbose`.
+The equal-level series alternates seats, separates the formation and move generators
+and reserves enough draws for all restarts. Hard tries up to 340 candidates per turn.
+The test counts every opening, including those after goals, and checks for direct goals
+and own goals. It reports first-player wins rather than requiring an exact win rate.
+
+| Match            | Games | Opener wins | Draws | Kick-offs | Direct goals | Mean shots |
+| ---------------- | ----: | ----------: | ----: | --------: | -----------: | ---------: |
+| Normal vs Normal |   500 | 244 (48.8%) |     0 |     1,206 |            0 |      17.29 |
+| Hard vs Hard     |   100 |    55 (55%) |     0 |       252 |            0 |      13.21 |
+
+In the separate difficulty comparison, Normal beat Easy and Hard beat Normal in
+all 100 mid-game trials and all 20 full games per pairing. Across those 240 matches
+there were no goals on 299 kick-offs. The large gap between levels remains open.
+These checks measure the seeded bots. They cannot establish human win rates or
+prove that every possible kick-off is goalless.
+
+The F3 physics source has SHA-256 prefix `0a23a2a46dce`. The 13 original collision
+inputs stay fixed in `fixtures.ts` so their recorded outputs remain comparable
+(`golden.json` prefix `8fe8ca0d58a7`). All matched on Node. Recheck on physical devices.
+
+## Bot validation before F3
+
+**2026-12-14 · Automated checks passed.** The [bot](../games/cap-football.md#bot) uses the
+v1 physics and database schema. The three levels are available in private, group and inline
+invitations. Physical Telegram checks are tracked separately below.
+
+### Balance and timing
+
+Run `CAPS_BALANCE=1 pnpm --filter @xesmona/bot-games exec vitest run src/caps/balance.test.ts --reporter=verbose`
+separately from the fast tests. The [suite](../../apps/bot-games/src/caps/balance.test.ts)
+creates 50 different mid-game positions using legal shots independent of the bot strategies.
+Each position is played twice with the same seed and swapped levels. Hard gets up to
+340 attempts per shot for reproducibility. Each win scores one point and each draw scores
+half a point. Both pairings must reach 60 points separately.
+
+| Higher level vs lower level | Wins | Draws | Losses | Points out of 100 |
+| --------------------------- | ---: | ----: | -----: | ----------------: |
+| Normal vs Easy              |   99 |     1 |      0 |              99.5 |
+| Hard vs Normal              |   99 |     0 |      1 |                99 |
+
+| Pairing        | Level  | Shots | Ball moved or goal | Own goals | Goals from kick-off |
+| -------------- | ------ | ----: | -----------------: | --------: | ------------------: |
+| Normal vs Easy | Normal |   842 |                740 |         0 |               10/25 |
+| Normal vs Easy | Easy   |   809 |                533 |        31 |                1/83 |
+| Hard vs Normal | Hard   |   315 |                314 |         0 |               30/30 |
+| Hard vs Normal | Normal |   266 |                253 |         1 |               21/99 |
+
+In another 20 games per pairing starting at kick-off, the higher level won all 20 in
+each pairing. Hard scored on 15 of 15 kick-offs in those games. A human who scores on
+every kick-off can still win 2–1 in three shots. These results measure the bots against
+each other. How the difficulty feels to a person remains a device check.
+
+With the live time budget on Node 24.19.0, 50 complete Hard decisions took 49.82 ms at
+the median and 49.99 ms at the 95th percentile. The slowest took 70.51 ms. The budget
+is checked between shots, so elapsed time can exceed 50 ms under load.
+
+### Automated integration
+
+- `pnpm format:check` and `pnpm check` passed. All 20 tasks succeeded, including 705
+  tests. The balance test ran separately. The bot workspace passed 268 tests with a
+  fresh isolated Supabase instance and polling stopped.
+- Real handlers with a simulated Telegram transport covered private, group and inline
+  invitations, level selection by the creator, duplicate taps and a race with Join.
+  Signed local requests checked 401, 403 and concurrent 200/409 responses. The database
+  recorded both moves in order and only the human shot on a winning turn. The rematch
+  retained Hard and the human's first turn. Two-player rematches still alternate.
+- Playwright Chromium and WebKit with iPhone 15 emulation each matched 13/13 reference
+  shots. Using a synthetic local identity, both browsers exercised all three levels
+  through the Mini App, signed API and private Realtime channel. The ring appeared once
+  on the correct cap, locked input and lasted 511–514 ms on screen for a 500 ms timeline.
+  Delaying the HTTP reply by 1.3 seconds let Realtime arrive first. Chromium also
+  completed a 2–1 game against Hard with no extra reply.
+- A second Chromium run against the compiled test app forced a 409 and a failed refresh.
+  Input stayed locked until **Refresh match** succeeded. A lost HTTP response after the
+  save still produced one highlight through Realtime. Resuming during the highlight
+  cleared it and showed the saved 1–1 score without a replay.
+- Delaying the first refresh by 750 ms reproduced a cancelled pull during channel
+  setup. Repeating the interaction after the fix kept the power meter visible and
+  the shot scored. A corrected position still replaces the board.
+- The Telegram Bot API identified the test bot, confirmed inline mode and listed
+  `/caps` in the private and group command menus. The test server started in polling mode.
+
+### Telegram device checks
+
+Use one account and the test Mini App over HTTPS. Record OS and Telegram versions,
+scores, number of shots and any differences in ease of play. A browser emulator
+cannot verify the Telegram gestures, haptics or device connection.
+
+| Device | Easy    | Normal  | Hard    | Same-level rematch | Background and resume |
+| ------ | ------- | ------- | ------- | ------------------ | --------------------- |
+| iPhone | Pending | Pending | Pending | Pending            | Pending               |
+| Mac    | Pending | Pending | Pending | Pending            | Pending               |
+
+- In private, send `/caps`, choose **Play vs bot**, choose the level and open the game.
+  Check one highlight per reply, the order after a goal, input after the reply and the
+  final message. Try touch on iPhone and a mouse or trackpad on Mac.
+- Check that the human starts the rematch and a new invitation permits a different level.
+  Split a test group invitation and an inline invitation between devices.
+- Confirm authenticated updates and the current position when resuming a game.
+
+## Original two-player validation
+
+**2026-12-13 · Device checks pending.** Local working tree on `codex/cap-football-v1`
+based on `f2a0080`. The [game page](../games/cap-football.md) describes the rules.
+The SHA-256 prefix of `physics.ts` is `7c803d2cba9d` and that of `golden.json` is
+`8fe8ca0d58a7`. Repeat the reference checks if either changes.
+
+### Local results
+
+| Check           | Result                                                                                                                                                                                                                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repository      | `pnpm format:check` and `pnpm check` passed. All 20 tasks passed, including 686 tests across the workspaces.                                                                                                                                                                                                                                                  |
+| Database        | Applied all migrations to a separate disposable local Supabase project. Regenerating database types produced no changes. All 12 database suites ran.                                                                                                                                                                                                          |
+| Bot             | `pnpm --filter @xesmona/bot-games test` passed all 262 tests. Run this with the polling server stopped. Its clock worker can flag a deliberately expired test game before the test calls `flagGame`.                                                                                                                                                          |
+| Telegram API    | The test bot was running in polling mode with inline mode enabled. Command menus for private and group chats included `/caps`.                                                                                                                                                                                                                                |
+| Invitations     | Stubbed Telegram transport with real handlers, signed API requests and local Supabase. Both group and inline challenges led to a 2–1 score, a final message and a rematch with the other starter. The private command returned a button with `switch_inline_query` set to `caps`.                                                                             |
+| Concurrency     | Two submissions at one version returned 200 and 409. Only one move was stored. A spectator could read the state but received 403 on a move and permission denied on the private channel.                                                                                                                                                                      |
+| Realtime        | Two simulated players received matching boards rotated 180°. A move through the local preview proxy returned exactly the state received on the private WebSocket.                                                                                                                                                                                             |
+| Playback        | A goal submitted at kick-off left the displayed score at 0–0 until the ball crossed. Confirmations did not replay the shot. Queue tests cover gaps, late replies, rematches and authoritative corrections.                                                                                                                                                    |
+| Recovery        | In Chromium, forced 409 plus failed refresh with and without Realtime restored the confirmed board. **Refresh match** recovered without reopening. Dropping the HTTP answer after saving preserved a broadcast confirmation or recovered by reading the game. A simulated return to the foreground caught up with a missed winning goal without replaying it. |
+| Development lab | All 13 reference shots matched Node exactly in Playwright Chromium at desktop size and WebKit with iPhone 15 emulation. Compared all coordinates, step counts, goal steps and scorers, including the two-post bounce. The production bundle excludes the lab and mock launch data.                                                                            |
+
+Two automated browser rounds used the same three kick-off shots, one goal per shot.
+Blue won the first 2–1 and Orange won the rematch 2–1. Neither reached the limit.
+The database recorded 25.6 s and 284.5 s respectively between the first and last shot.
+Those intervals include pauses for fault injection and inspection. Keep two goals and 60 shots
+until we have human match data. In particular, check how readily people can repeat a scoring
+shot from the starting formation.
+
+### Performance on Node 24.19.0
+
+Extended the seeded sequence in `physics.test.ts` from 500 to 5,000 near-full-power shots,
+resetting the formation after each goal. For the two cases below, timed 500 runs of
+`simulate` without animation frames or network traffic. These numbers measure the sampled
+positions on this development machine. They give no upper bound for other hardware or inputs.
+
+| Sample                | Steps at 120 Hz | Pieces with changed positions |   Median | 95th percentile |
+| --------------------- | --------------: | ----------------------------: | -------: | --------------: |
+| Most pieces displaced |             141 |                            10 | 0.113 ms |        0.142 ms |
+| Longest shot          |             197 |                             2 | 0.155 ms |        0.192 ms |
+
+### Two-player device run with the test bot
+
+The temporary HTTPS endpoint served the app and JavaScript. Unauthenticated session and
+WebSocket requests returned 401 and 403 respectively. The signed API and private channel
+were exercised through the local proxy. Authenticated access over the tunnel remains open.
+
+Use two accounts and a private test group. Follow the [local Telegram setup](../../README.md#testing-the-mini-app-inside-telegram)
+with the **test** bot, a development build and local Supabase. For an existing Mini App,
+edit its HTTPS URL in BotFather under `/myapps`. Keep the `/apps/games/` suffix. The same
+origin must proxy `/api` and `/realtime/v1`. A health check alone cannot verify an
+authenticated WebSocket through the tunnel.
+
+| Device | Model   | OS version | Telegram version | Reference shots | Gestures and haptics |
+| ------ | ------- | ---------- | ---------------- | --------------- | -------------------- |
+| iPhone | Pending | Pending    | Pending          | Pending         | Pending              |
+| Mac    | Pending | Pending    | Pending          | Pending         | Pending              |
+
+- [ ] Open the test Mini App with `?startapp=caps_lab`. Tap **Check reference shots** on both devices. Expect **13 / 13 match Node**. Record any differing shot and step.
+- [ ] Check the 47% hint at the start and after goals, then full power on the next turn. Try soft, medium and full power from each side, both corners and the keeper. Check 48 px full pull, 40 px side margins and 24 px pick radius. Try a tap, returning to the cap and interrupting the gesture. Check that the view stays open and the turn is preserved.
+- [ ] Try both `/caps` in the group and an inline challenge. **Join** and **Play vs bot** should be available on the invitation.
+- [ ] Accept with the second account. Verify own goal at the bottom, alternate turns, matching positions after rotation and a single replay. Check the score, feedback where supported and the next kick-off after each goal.
+- [ ] Leave the second device in the background for a shot, check the group turn reminder and return. Confirm the latest board. Check that both players receive fresh moves through the tunnel.
+- [ ] Finish the match, inspect the edited message, tap **Rematch** and verify the other player starts. Record elapsed time, number of shots, score and whether the 60-shot limit was reached for each match.
+
+Android and Windows reference checks, the final name, cloud migration and deployment
+belong to release preparation. Recovery in Four in a row, Walls, Wall Race and Dots and
+boxes remains a separate follow-up.

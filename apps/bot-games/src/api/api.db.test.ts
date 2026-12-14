@@ -20,6 +20,7 @@ import {
   type State as FleetState,
 } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
+import { caps, type State as CapsState } from '@xesmona/games/caps';
 import { ticTacToe } from '@xesmona/games/tic-tac-toe';
 import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
 import { signInitData } from '@xesmona/telegram-auth/testing';
@@ -143,6 +144,50 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
       expect(await (await post(auth(ADA, twoDaysAgo))).json()).toEqual({ code: 'expired' });
     });
+  });
+
+  it('saves one Cap Football shot per version and returns its replay to the rival', async () => {
+    const game = await createGame<CapsState>(db, {
+      botId: 'games',
+      gameType: caps.type,
+      createdBy: ADA.id,
+      status: 'playing',
+      mode: 'pvp',
+      state: caps.initialState(0),
+      players: [
+        { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+        { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
+      ],
+    });
+    if (!game) throw Error('no game');
+    created.push(game.id);
+    const url = `/caps/${game.id}`;
+    const send = (user: typeof ADA, cap = 3, dx = 300) =>
+      app.request(url + '/moves', {
+        method: 'POST',
+        headers: { ...auth(user), 'content-type': 'application/json' },
+        body: JSON.stringify({ version: game.version, move: { cap, dx, dy: -350 } }),
+      });
+    expect((await send(CY)).status).toBe(403);
+    expect((await send(ADA, 5)).status).toBe(422);
+    expect((await send(ADA, 3, 400)).status).toBe(422);
+    const attempts = await Promise.all([send(ADA), send(ADA)]);
+    expect(attempts.map((r) => r.status).sort()).toEqual([200, 409]);
+    const get = async (user: typeof ADA) =>
+      (await app.request(url, { headers: auth(user) })).json() as Promise<GameSnapshot<CapsState>>;
+    const rival = await get(BEN);
+    expect(rival).toMatchObject({
+      you: 1,
+      version: game.version + 1,
+      state: {
+        turn: 1,
+        shots: 1,
+        last: { seat: 0, cap: 3, before: { caps: game.state.caps, ball: game.state.ball } },
+      },
+    });
+    expect(await get(CY)).toMatchObject({ you: null, state: rival.state });
+    const { data } = await db.from('game_moves').select('move').eq('game_id', game.id);
+    expect(data).toEqual([{ move: { cap: 3, dx: 300, dy: -350 } }]);
   });
 
   describe('moves', () => {

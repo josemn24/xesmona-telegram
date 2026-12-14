@@ -94,6 +94,8 @@ describe('/start and /help', () => {
     const text = String(sent()[0]?.text);
     expect(text).toContain('/three, /four');
     expect(text).toContain('@test_bot');
+    expect(text).toContain('/caps');
+    expect(text).not.toContain('Cap Football needs two players.');
     expect(text).toContain('Play vs bot');
     expect(text).toContain('Competitive');
   });
@@ -193,15 +195,16 @@ describe('inline results', () => {
   }
 
   it('offers every game for an empty query', async () => {
-    expect(await titles('')).toHaveLength(7);
+    expect(await titles('')).toHaveLength(8);
   });
 
   it('offers only the games the text asks for', async () => {
     expect(await titles('wall')).toEqual(['Walls', 'Wall Race']);
     expect(await titles('three')).toEqual(['Tic-tac-toe']);
+    expect(await titles('caps')).toEqual(['Cap Football']);
   });
 
   it('offers every game when the text matches none', async () => {
-    expect(await titles('chess')).toHaveLength(7);
+    expect(await titles('chess')).toHaveLength(8);
   });
 });

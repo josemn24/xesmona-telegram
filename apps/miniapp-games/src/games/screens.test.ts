@@ -1,4 +1,5 @@
 import { dotsAndBoxes } from '@xesmona/games/dots-and-boxes';
+import { caps } from '@xesmona/games/caps';
 import { fleet } from '@xesmona/games/fleet';
 import { fourInARow } from '@xesmona/games/four-in-a-row';
 import { wallRace, walls } from '@xesmona/games/walls';
@@ -13,6 +14,7 @@ describe('screens', () => {
       wallRace.type,
       dotsAndBoxes.type,
       fleet.type,
+      caps.type,
     ]);
   });
 

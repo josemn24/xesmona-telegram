@@ -1,0 +1,84 @@
+.caps-stadium {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  isolation: isolate;
+  border-radius: 20px;
+  padding-block: 8px;
+  background: radial-gradient(ellipse at 50% 40%, #22624a, #0c312b 78%, #081f20);
+  box-shadow:
+    inset 0 0 0 1px #bde8d322,
+    inset 0 2px 6px #001c2044;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.caps-field {
+  display: block;
+  width: min(
+    calc(100% - 48px),
+    max(144px, calc((100dvh - 205px - env(safe-area-inset-top)) * 0.5454545))
+  );
+  aspect-ratio: 6/11;
+  overflow: visible;
+  pointer-events: none;
+}
+.caps-ready {
+  animation: caps-breathe 2.4s ease-in-out infinite;
+  opacity: 0.5;
+}
+.caps-power {
+  position: absolute;
+  width: 44%;
+  bottom: 4px;
+  height: 5px;
+  border-radius: 4px;
+  background: #102428;
+  overflow: hidden;
+}
+.caps-power div {
+  height: 100%;
+  background: linear-gradient(90deg, #acffce, #ffed69, #ffad4b);
+}
+.caps-goal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: #031e2022;
+  border-radius: inherit;
+}
+.caps-goal span {
+  border-block: 4px solid;
+  padding: 0.24em 1em;
+  color: white;
+  background: #07232cde;
+  text-shadow: 0 2px 2px #062024;
+  font-size: clamp(1.7rem, 8vw, 2.4rem);
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  transform: skew(-9deg);
+  animation: caps-pop 0.35s ease-out both;
+}
+@keyframes caps-breathe {
+  50% {
+    opacity: 0.14;
+  }
+}
+@keyframes caps-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6) skew(-9deg);
+  }
+  65% {
+    transform: scale(1.1) skew(-9deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caps-ready,
+  .caps-goal span {
+    animation: none;
+  }
+}

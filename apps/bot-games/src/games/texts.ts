@@ -139,6 +139,11 @@ export const helpText = (games: readonly Helped[], username: string) => {
     `In a group: add me, send a game's command (${commands}) and someone taps ✋ Join.`,
     `In any chat, even without me: type @${username} and pick a game.`,
   ];
+  for (const game of games.filter((game) => !withBot(game))) {
+    sections.push(
+      `${game.name} needs two players. Send /${game.command} in private to invite a friend.`,
+    );
+  }
   if (games.some(withBot)) {
     sections.push('Against me: tap 🤖 Play vs bot on your invitation and pick a level.');
   }
