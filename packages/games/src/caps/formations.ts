@@ -5,11 +5,6 @@ import { mirror, WIDTH, type Point, type Position } from './physics';
 /** The formations a player may choose, in display order. */
 export const FORMATION_IDS = ['balanced', 'attacking', 'defensive', 'diamond'] as const;
 export type FormationId = (typeof FORMATION_IDS)[number];
-/**
- * F3 is never offered or accepted from a client. Rounds start with it until the setup phase is
- * switched on, and matches already under way keep it (ADR 0023).
- */
-export type Layout = FormationId | 'f3';
 export const DEFAULT_FORMATION: FormationId = 'balanced';
 
 /**
@@ -28,8 +23,7 @@ interface Formation {
 export const KEEPER: Point = { x: 300, y: 928 };
 const centre = WIDTH / 2;
 
-const FORMATIONS: Record<Layout, Formation> = {
-  f3: { kind: 'pairs', outer: { x: 120, y: 645 }, inner: { x: 205, y: 790 } },
+const FORMATIONS: Record<FormationId, Formation> = {
   balanced: { kind: 'pairs', outer: { x: 175, y: 660 }, inner: { x: 220, y: 880 } },
   attacking: {
     kind: 'central',
@@ -57,9 +51,9 @@ const pair = (p: Point): Point[] => [p, { x: WIDTH - p.x, y: p.y }];
  * One team at the bottom of the pitch. The offsets are drawn in the engine's order: the outer
  * piece's x and y, then the defender's x and y (`pairs`) or the central back's and forward's y
  * (`central`). Piece order keeps `last.cap` meaningful: keeper, defenders, forwards for `pairs`
- * (F3's order); keeper, central back, outer pair, central forward for `central`.
+ * (Balanced's order); keeper, central back, outer pair, central forward for `central`.
  */
-export function team(id: Layout, [i, j, k, l]: readonly number[]): Point[] {
+export function team(id: FormationId, [i, j, k, l]: readonly number[]): Point[] {
   const { kind, outer, inner, forward } = FORMATIONS[id];
   const wings = pair({ x: outer.x + i!, y: outer.y + j! });
   if (kind === 'pairs') return [KEEPER, ...pair({ x: inner.x + k!, y: inner.y + l! }), ...wings];
@@ -67,15 +61,13 @@ export function team(id: Layout, [i, j, k, l]: readonly number[]): Point[] {
 }
 
 /** Both teams and the ball. One set of four offsets is shared by both teams. */
-export function layout(formations: readonly [Layout, Layout], offset = () => 0): Position {
+export function layout(
+  formations: readonly [FormationId, FormationId],
+  offset = () => 0,
+): Position {
   const d = [offset(), offset(), offset(), offset()];
   return {
     caps: [...team(formations[0], d), ...team(formations[1], d).map(mirror)],
     ball: { x: centre, y: 500 },
   };
-}
-
-/** F3 for both teams: today's kick-off. */
-export function kickoff(offset = () => 0): Position {
-  return layout(['f3', 'f3'], offset);
 }

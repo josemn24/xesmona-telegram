@@ -2,17 +2,16 @@
 // anything: a seat never learns the opponent's formation before both have chosen. Once the
 // pieces are on the pitch the view is the state itself.
 import type { Seat } from '../engine';
-import { isSetup, normalise, type State } from './engine';
+import { isSetup, type State } from './engine';
 
 /** During setup, `ready` says who has chosen; afterwards the view is exactly the state. */
 export type CapsView = State & { ready?: [boolean, boolean] };
 
 export function viewFor(state: State, seat: Seat | null): CapsView {
-  const s = normalise(state);
-  if (!isSetup(s)) return s;
-  const [a, b] = s.formations;
+  if (!isSetup(state)) return state;
+  const [a, b] = state.formations;
   return {
-    ...s,
+    ...state,
     formations: [seat === 0 ? a : null, seat === 1 ? b : null],
     ready: [a !== null, b !== null],
   };

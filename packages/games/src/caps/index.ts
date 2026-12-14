@@ -29,7 +29,7 @@ const moveSchema = z.union([
     dx: z.int(),
     dy: z.int(),
   }),
-  // F3 is internal: only the four offered formations are accepted (ADR 0023).
+  // Only the four offered formations (ADR 0023).
   z.strictObject({ formation: z.enum(FORMATION_IDS) }),
 ]);
 export const caps = {

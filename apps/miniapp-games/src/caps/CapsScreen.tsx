@@ -4,10 +4,8 @@ import {
   SHOT_LIMIT,
   maxShot,
   DEFAULTS,
-  FORMATION_IDS,
   isSetup,
   type CapsView,
-  type FormationId,
   type Tuning,
   type Move,
 } from '@xesmona/games/caps';
@@ -39,9 +37,6 @@ const feedback: GameFeedback<CapsView> = {
   // Choosing a formation is no one's turn: no buzz until the kick-off (ADR 0023).
   inSetup: isSetup,
 };
-
-const offered = (id: unknown): id is FormationId =>
-  (FORMATION_IDS as readonly unknown[]).includes(id);
 
 interface RunningProps {
   clip: Clip;
@@ -153,9 +148,9 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
   const me = shown.you;
   // The viewer's own formation is in their view once confirmed: remember it for the next round,
   // whichever device confirmed it.
-  const mine = me === null ? null : shown.state.formations?.[me];
+  const mine = me === null ? null : shown.state.formations[me];
   useEffect(() => {
-    if (offered(mine)) rememberFormation(deviceStorage(), mine);
+    if (mine) rememberFormation(deviceStorage(), mine);
   }, [mine]);
   const ready = !phase && !recovering && !sending && !queue.length && isMyTurn(shown, outcome);
   const status = recovering
@@ -231,7 +226,7 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
           key={shown.round}
           phase={phase}
           seat={me}
-          chosen={offered(mine) ? mine : null}
+          chosen={mine}
           initial={lastFormation(deviceStorage())}
           sending={sending}
           onConfirm={(formation) => {

@@ -24,7 +24,7 @@ function stream(seed: number) {
 }
 
 function position(rng: () => number, i: number, midgame: boolean) {
-  // The difficulty series measures the F3 kick-off it was tuned on, without the setup.
+  // The difficulty series plays the Balanced mirror, without the setup.
   let state = initialState((i % 2) as Seat, undefined, 1 + Math.floor(rng() * 2147483646));
   if (!midgame) return state;
   // Start with several legal, roughly aimed shots, excluding resets after goals.

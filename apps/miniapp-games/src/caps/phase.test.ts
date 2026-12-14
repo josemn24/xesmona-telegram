@@ -72,10 +72,13 @@ describe('footerHint', () => {
     expect(footerHint(seen(shot, 0), null, false)).toBe('First to 2 goals');
   });
 
-  it('keeps the earlier hints for F3 matches and spectators', () => {
-    const f3 = initialState(0);
-    expect(footerHint(seen(f3, 0), null, true)).toBe(kickoffHint);
-    expect(footerHint(seen(f3, 1), null, false)).toBe('First to 2 goals');
+  it('shows the power limit at a kick-off after a goal, with no reveal', () => {
+    const afterGoal = { ...initialState(0), shots: 3 };
+    expect(footerHint(seen(afterGoal, 0), null, true)).toBe(kickoffHint);
+    expect(footerHint(seen(afterGoal, 1), null, false)).toBe('First to 2 goals');
+  });
+
+  it('reveals nothing to spectators', () => {
     expect(footerHint(seen(kickoff, null), null, false)).toBe('First to 2 goals');
     expect(footerHint(seen(kickoff, 0), { winner: 0 }, true)).toBeNull();
   });

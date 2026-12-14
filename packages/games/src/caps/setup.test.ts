@@ -14,7 +14,6 @@ import {
   maxShot,
   type CapsMove,
   type FormationId,
-  type Layout,
   type State,
 } from './index';
 import { BOT_LEVELS, type Seat } from '../engine';
@@ -35,7 +34,7 @@ function chosen(a: FormationId, b: FormationId, starting: Seat = 0, first: Seat 
   return play(s, second, { formation: order[1]! });
 }
 // The kick-off layout the engine draws from a seed, as in restart().
-function expected(a: Layout, b: Layout, seed = SEED) {
+function expected(a: FormationId, b: FormationId, seed = SEED) {
   return layout([a, b], () => {
     seed = (seed * 16807) % 2147483647;
     return Math.floor((seed / 2147483647) * (2 * KICKOFF_VARIATION + 1)) - KICKOFF_VARIATION;
@@ -80,7 +79,8 @@ describe('Cap Football setup (ADR 0023)', () => {
     });
   });
 
-  it('refuses F3 and unknown formations even when called directly', () => {
+  // 'f3' was the single kick-off before formations: now an unknown id like any other.
+  it('refuses unknown formations even when called directly', () => {
     const s = setupState();
     for (const formation of ['f3', 'wall']) {
       expect(applyMove(s, 0, { formation } as unknown as CapsMove)).toEqual({
@@ -133,19 +133,6 @@ describe('Cap Football setup (ADR 0023)', () => {
     expect(after.caps).toEqual(expected('attacking', 'diamond', seed).caps);
     expect(after.isKickoff).toBe(true);
     expect(after.turn).toBe(1);
-  });
-
-  it('plays a state saved before formations as F3 for both teams', () => {
-    const legacy = initialState(1, undefined, SEED) as Partial<State>;
-    delete legacy.formations;
-    delete legacy.starting;
-    const old = legacy as State;
-    expect(isSetup(old)).toBe(false);
-    expect(awaiting(old)).toEqual([1]);
-    expect(legalMoves(old)).toHaveLength(240);
-    const next = play(old, 1, { cap: 0, dx: 0, dy: 400 });
-    expect(next.formations).toEqual(['f3', 'f3']);
-    expect(next.starting).toBe(1);
   });
 
   it('offers the four formations to the seat in turn during setup', () => {

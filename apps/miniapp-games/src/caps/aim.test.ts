@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { CAP, KICKOFF_MAX_SHOT, MAX_SHOT, MIN_SHOT, kickoff, mirror } from '@xesmona/games/caps';
+import { CAP, KICKOFF_MAX_SHOT, MAX_SHOT, MIN_SHOT, layout, mirror } from '@xesmona/games/caps';
+
+const kickoff = () => layout(['balanced', 'balanced']);
 import { aim, pick, firstContact, edgeZoom, EDGE_GUTTER, MIN_ZOOM } from './aim';
 
 // A drag that has left its touch-down point (CSS pixels).

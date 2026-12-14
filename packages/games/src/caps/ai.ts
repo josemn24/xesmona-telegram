@@ -4,7 +4,6 @@ import {
   applyMove,
   isSetup,
   maxShot,
-  normalise,
   roundedShot,
   outcome,
   type CapsMove,
@@ -205,9 +204,8 @@ function tap(state: State, seat: Seat, cap: number): Move {
  * (ADR 0023); then a shot. `rng` is the server's random source.
  */
 export function chooseMove(state: State, seat: Seat, level: BotLevel, rng = Math.random): CapsMove {
-  const s = normalise(state);
-  if (isSetup(s)) return { formation: pick(FORMATION_IDS, rng) };
-  return chooseShot(s, seat, level, rng);
+  if (isSetup(state)) return { formation: pick(FORMATION_IDS, rng) };
+  return chooseShot(state, seat, level, rng);
 }
 
 /** The bot's shot once the pieces are on the pitch. */

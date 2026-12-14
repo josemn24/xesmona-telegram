@@ -5,7 +5,7 @@ import {
   TEAM,
   applyMove,
   initialState,
-  kickoff,
+  layout,
   mirror,
   maxShot,
   KICKOFF_MAX_SHOT,
@@ -18,14 +18,14 @@ import { examples } from './fixtures';
 const move = { cap: 1, dx: 137, dy: 101 };
 
 describe('Cap Football', () => {
-  it('uses a seeded symmetric F3 within 12 units of each line', () => {
-    const base = kickoff();
+  it('places a seeded symmetric Balanced within 12 units of each line without setup', () => {
+    const base = layout(['balanced', 'balanced']);
     expect(base.caps.slice(0, 5)).toEqual([
       { x: 300, y: 928 },
-      { x: 205, y: 790 },
-      { x: 395, y: 790 },
-      { x: 120, y: 645 },
-      { x: 480, y: 645 },
+      { x: 220, y: 880 },
+      { x: 380, y: 880 },
+      { x: 175, y: 660 },
+      { x: 425, y: 660 },
     ]);
     const positions = new Set<string>();
     for (let i = 1; i <= 100; i++) {

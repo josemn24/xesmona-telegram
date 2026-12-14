@@ -15,8 +15,23 @@ function play(state: State, move: Move) {
   return result.state;
 }
 
+// The scenes below were built on this board: one 1–2–2 kick-off, kept fixed so that pieces
+// the scenes don't place stay where the scenes expect them.
+const BOARD: Point[] = [
+  { x: 300, y: 928 },
+  { x: 203, y: 802 },
+  { x: 397, y: 802 },
+  { x: 108, y: 640 },
+  { x: 492, y: 640 },
+];
+
 function pitch(turn: Seat, ball: Point, own: Point[], rivals: Point[]) {
-  const state = { ...initialState(turn, undefined, 1234), shots: 2, isKickoff: false };
+  const state = {
+    ...initialState(turn, undefined, 1234),
+    caps: [...BOARD, ...BOARD.map(mirror)],
+    shots: 2,
+    isKickoff: false,
+  };
   const orient = (p: Point) => (turn === 0 ? p : mirror(p));
   state.ball = orient(ball);
   for (const [i, p] of own.entries()) state.caps[turn * TEAM + i] = orient(p);

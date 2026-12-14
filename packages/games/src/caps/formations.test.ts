@@ -8,11 +8,10 @@ import {
   FORMATION_IDS,
   DEFAULT_FORMATION,
   initialState,
-  kickoff,
   layout,
   mirror,
   team,
-  type Layout,
+  type FormationId,
   type Point,
   type State,
   type CapsMove,
@@ -26,14 +25,7 @@ import { chooseMove } from './ai';
 import type { Seat } from '../engine';
 
 // ADR 0023, seat 0: keeper, then pieces 1–4 in engine order.
-const BASE: Record<Layout, Point[]> = {
-  f3: [
-    { x: 300, y: 928 },
-    { x: 205, y: 790 },
-    { x: 395, y: 790 },
-    { x: 120, y: 645 },
-    { x: 480, y: 645 },
-  ],
+const BASE: Record<FormationId, Point[]> = {
   balanced: [
     { x: 300, y: 928 },
     { x: 220, y: 880 },
@@ -63,14 +55,13 @@ const BASE: Record<Layout, Point[]> = {
     { x: 300, y: 650 },
   ],
 };
-const ALL: Layout[] = ['f3', ...FORMATION_IDS];
+const ALL = FORMATION_IDS;
 const zero = [0, 0, 0, 0];
 
 describe('Cap Football formations (ADR 0023)', () => {
-  it('offers four formations with Balanced as the default, and F3 only internally', () => {
+  it('offers four formations with Balanced as the default', () => {
     expect(FORMATION_IDS).toEqual(['balanced', 'attacking', 'defensive', 'diamond']);
     expect(DEFAULT_FORMATION).toBe('balanced');
-    expect(FORMATION_IDS).not.toContain('f3');
   });
 
   it.each(ALL)('places %s at its base coordinates for both seats', (id) => {
@@ -83,25 +74,25 @@ describe('Cap Football formations (ADR 0023)', () => {
     }
   });
 
-  it('keeps today’s F3 kick-off for new rounds', () => {
-    expect(kickoff()).toEqual(layout(['f3', 'f3']));
+  it('places the default formation for both teams in a round without setup', () => {
     const s = initialState(0, undefined, 192713);
+    expect(s.formations).toEqual(['balanced', 'balanced']);
     expect(s.caps.slice(TEAM)).toEqual(s.caps.slice(0, TEAM).map(mirror));
-    expect(s.caps[0]).toEqual(BASE.f3[0]);
+    expect(s.caps[0]).toEqual(BASE.balanced[0]);
   });
 
   it('moves the outer pair by the first two offsets and mirrors its partner', () => {
     for (const id of ALL) {
       const moved = team(id, [7, -5, 0, 0]);
       const base = team(id, zero);
-      const [left, right] = id === 'f3' || id === 'balanced' ? [3, 4] : [2, 3];
+      const [left, right] = id === 'balanced' ? [3, 4] : [2, 3];
       expect(moved[left]).toEqual({ x: base[left]!.x + 7, y: base[left]!.y - 5 });
       expect(moved[right]).toEqual({ x: base[right]!.x - 7, y: base[right]!.y - 5 });
     }
   });
 
   it('moves pair defenders in x and y, central pieces in y only', () => {
-    for (const id of ['f3', 'balanced'] as const) {
+    for (const id of ['balanced'] as const) {
       const t = team(id, [0, 0, 6, -9]);
       expect(t[1]).toEqual({ x: BASE[id][1]!.x + 6, y: BASE[id][1]!.y - 9 });
       expect(t[2]).toEqual({ x: BASE[id][2]!.x - 6, y: BASE[id][2]!.y - 9 });

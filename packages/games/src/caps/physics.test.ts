@@ -13,7 +13,9 @@ import {
   type Point,
   type Position,
 } from './physics';
-import { kickoff } from './formations';
+import { layout } from './formations';
+
+const kickoff = () => layout(['balanced', 'balanced']);
 import { checkReferences } from './reference';
 import { examples } from './fixtures';
 import golden from './golden.json';

@@ -9,7 +9,7 @@ import {
   type Position,
   type Shot,
 } from './physics';
-import { FORMATION_IDS, layout, type FormationId, type Layout } from './formations';
+import { DEFAULT_FORMATION, FORMATION_IDS, layout, type FormationId } from './formations';
 
 export const WIN = 2;
 export const SHOT_LIMIT = 60;
@@ -20,7 +20,7 @@ export interface State extends Position {
    * Each seat's formation, null until it has chosen (ADR 0023). While one is null the round is
    * in its setup: `caps` is empty and `turn` names a seat still to choose.
    */
-  formations: [Layout | null, Layout | null];
+  formations: [FormationId | null, FormationId | null];
   /** The seat that takes the round's first kick-off. */
   starting: Seat;
   isKickoff: boolean;
@@ -49,7 +49,7 @@ export type MoveError =
 // Park–Miller advances four times per formation. Only creation needs entropy:
 // a prediction and the server must agree even when a bot replies in the same save.
 const modulus = 2147483647;
-function restart(seed: number, formations: readonly [Layout, Layout]) {
+function restart(seed: number, formations: readonly [FormationId, FormationId]) {
   const position = layout(formations, () => {
     seed = (seed * 16807) % modulus;
     return Math.floor((seed / modulus) * (2 * KICKOFF_VARIATION + 1)) - KICKOFF_VARIATION;
@@ -57,18 +57,9 @@ function restart(seed: number, formations: readonly [Layout, Layout]) {
   return { ...position, formationSeed: seed, isKickoff: true };
 }
 
-/**
- * States saved before formations have neither `formations` nor `starting`: they play on with F3
- * for both teams. Every entry point reads the state through this.
- */
-export function normalise(state: State): State {
-  if (state.formations) return state;
-  return { ...state, formations: ['f3', 'f3'], starting: state.turn };
-}
-
 /** The round is waiting for at least one formation. */
 export function isSetup(state: State) {
-  const [a, b] = normalise(state).formations;
+  const [a, b] = state.formations;
   return a === null || b === null;
 }
 
@@ -88,9 +79,10 @@ export function roundedShot(cap: number, x: number, y: number, limit: number): M
 }
 
 /**
- * A new round. The seed is drawn here, the only entropy a round needs. Without `setup` both teams
- * start in F3 at once, as before formations. With it both formations are unchosen and the pieces
- * are placed from the seed when the second one arrives (ADR 0023). The kick-off layout no longer
+ * A new round. The seed is drawn here, the only entropy a round needs. With `setup`, as every
+ * match starts, both formations are unchosen and the pieces are placed from the seed when the
+ * second one arrives (ADR 0023). Without it both teams start in the default formation at once:
+ * for tests, the Lab and the bots' difficulty series. The kick-off layout no longer
  * depends on tuning; the parameter keeps callers' positions.
  */
 export function initialState(
@@ -100,16 +92,18 @@ export function initialState(
   setup = false,
 ): State {
   const round = { score: [0, 0] as [number, number], shots: 0, turn, starting: turn, last: null };
-  if (!setup) return { ...restart(seed, ['f3', 'f3']), formations: ['f3', 'f3'], ...round };
+  if (!setup) {
+    const formations: [FormationId, FormationId] = [DEFAULT_FORMATION, DEFAULT_FORMATION];
+    return { ...restart(seed, formations), formations, ...round };
+  }
   const empty = { caps: [], ball: { x: 300, y: 500 }, isKickoff: true, formationSeed: seed };
   return { ...empty, formations: [null, null], ...round };
 }
 
 /** The seats still to choose during setup, then the seat to shoot until the match ends. */
 export function awaiting(state: State): Seat[] {
-  const s = normalise(state);
-  if (isSetup(s)) return ([0, 1] as const).filter((seat) => s.formations[seat] === null);
-  return outcome(s) ? [] : [s.turn];
+  if (isSetup(state)) return ([0, 1] as const).filter((seat) => state.formations[seat] === null);
+  return outcome(state) ? [] : [state.turn];
 }
 
 function choose(state: State, seat: Seat, formation: FormationId): MoveResult<State, MoveError> {
@@ -142,12 +136,11 @@ export function outcome(state: State): Outcome {
 }
 
 export function applyMove(
-  previous: State,
+  state: State,
   seat: Seat,
   move: CapsMove,
   tuning = DEFAULTS,
 ): MoveResult<State, MoveError> {
-  const state = normalise(previous);
   if ('formation' in move) return choose(state, seat, move.formation);
   if (outcome(state)) return { ok: false, reason: 'finished' };
   if (isSetup(state)) return { ok: false, reason: 'not_ready' };
@@ -168,14 +161,12 @@ export function applyMove(
   const score: [number, number] = [...state.score];
   if (goal !== null) score[goal]++;
   // After a goal each team goes back to its own formation.
-  const formations = state.formations as [Layout, Layout];
+  const formations = state.formations as [FormationId, FormationId];
   return {
     ok: true,
     state: {
       ...state,
-      ...(goal === null
-        ? { ...end, isKickoff: false, formationSeed: state.formationSeed ?? 1 }
-        : restart(state.formationSeed ?? 1, formations)),
+      ...(goal === null ? { ...end, isKickoff: false } : restart(state.formationSeed, formations)),
       turn: other(seat),
       shots: state.shots + 1,
       score,
@@ -191,8 +182,7 @@ const directions = [
   [707, 707],
   [383, 924],
 ] as const;
-export function legalMoves(previous: State): CapsMove[] {
-  const state = normalise(previous);
+export function legalMoves(state: State): CapsMove[] {
   if (outcome(state)) return [];
   if (isSetup(state))
     return state.formations[state.turn] === null

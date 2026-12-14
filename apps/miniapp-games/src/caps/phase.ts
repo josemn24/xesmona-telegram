@@ -3,15 +3,7 @@
 // DOM.
 import { other, type Outcome } from '@xesmona/games';
 import type { GameSnapshot } from '@xesmona/games/api';
-import {
-  FORMATION_IDS,
-  KICKOFF_MAX_SHOT,
-  MAX_SHOT,
-  isSetup,
-  maxShot,
-  type CapsView,
-  type FormationId,
-} from '@xesmona/games/caps';
+import { KICKOFF_MAX_SHOT, MAX_SHOT, isSetup, maxShot, type CapsView } from '@xesmona/games/caps';
 import { playerName } from '../games/status';
 import { FORMATION_TEXT } from './formations';
 
@@ -30,13 +22,9 @@ export function setupPhase(snapshot: CapsSnapshot): 'choose' | 'waiting' | 'watc
 
 export const kickoffHint = `Kick-off · ${(100 * KICKOFF_MAX_SHOT) / MAX_SHOT}% max power`;
 
-const offered = (id: unknown): id is FormationId =>
-  (FORMATION_IDS as readonly unknown[]).includes(id);
-
 /**
  * The footer's hint, or null. `ready` is the viewer's turn with nothing in play. Until the round's
- * first shot it names the opponent's formation, revealed at the kick-off; matches started before
- * formations (F3) have nothing to reveal.
+ * first shot it names the opponent's formation, revealed at the kick-off.
  */
 export function footerHint(
   snapshot: CapsSnapshot,
@@ -48,8 +36,8 @@ export function footerHint(
   const kickoff = maxShot(state) === KICKOFF_MAX_SHOT;
   if (state.shots === 0 && snapshot.you !== null) {
     const rival = other(snapshot.you);
-    const formation = state.formations?.[rival];
-    if (offered(formation)) {
+    const formation = state.formations[rival];
+    if (formation) {
       const name = playerName(snapshot, rival);
       const shape = FORMATION_TEXT[formation].name;
       // Without the name beside the power limit: the same length for any opponent, so it fits
