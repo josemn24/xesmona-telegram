@@ -138,34 +138,60 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       expect(calls.get('answerCallbackQuery')?.text).toBe(MESSAGES.onlyCreator);
       return data;
     }
-    return { app, bot, calls, tap, join, open, choose };
-  }
-
-  it.each(['group', 'inline'])('plays from a %s invitation to a rematch', async (source) => {
-    const { app, bot, calls, tap, join, open } = await invitation(source);
-    await tap(join);
-    const id = open();
-    const start = await findGame<State>(db, 'caps', id);
-    expect(start).toMatchObject({
-      status: 'playing',
-      mode: 'pvp',
-      clock: null,
-      state: { turn: 0, shots: 0, isKickoff: true, formationSeed: expect.any(Number) },
-    });
-    expect(await statePublic(id)).toBe(true);
-    let version = start!.version;
-    let state = start!.state;
-    for (const [i, user] of [ada, ben, ada].entries()) {
-      const move =
-        i === 2 ? await winningChance(id, state) : { cap: 3, dx: i === 0 ? 470 : -800, dy: 0 };
-      const response = await app.request(`/caps/${id}/moves`, {
+    const post = (id: string, version: number, move: object, user = ada, token = config.TOKEN) =>
+      app.request(`/caps/${id}/moves`, {
         method: 'POST',
         headers: {
-          authorization: 'tma ' + signInitData({ user }, config.TOKEN),
+          authorization: 'tma ' + signInitData({ user }, token),
           'content-type': 'application/json',
         },
         body: JSON.stringify({ version, move }),
       });
+    return { app, bot, calls, tap, join, open, choose, post };
+  }
+
+  /** A round opens in the formation setup: private, nothing placed, both seats to choose. */
+  const setupRound = (turn: 0 | 1) => ({
+    status: 'playing',
+    state: {
+      turn,
+      shots: 0,
+      formations: [null, null],
+      caps: [],
+      formationSeed: expect.any(Number),
+    },
+  });
+
+  it.each(['group', 'inline'])('plays from a %s invitation to a rematch', async (source) => {
+    const { app, bot, calls, tap, join, open, post } = await invitation(source);
+    await tap(join);
+    const id = open();
+    const start = await findGame<State>(db, 'caps', id);
+    expect(start).toMatchObject({ ...setupRound(0), mode: 'pvp', clock: null });
+    expect(await statePublic(id)).toBe(false);
+    let version = start!.version;
+    // No shot before both formations are in, and only the four offered formations.
+    expect((await post(id, version, { cap: 3, dx: 300, dy: -350 })).status).toBe(422);
+    expect((await post(id, version, { formation: 'f3' })).status).toBe(422);
+    // Ben chooses first: the row stays private and Ada's view doesn't show his choice.
+    expect((await post(id, version, { formation: 'diamond' }, ben)).status).toBe(200);
+    version++;
+    expect(await statePublic(id)).toBe(false);
+    const adaView = await app.request(`/caps/${id}`, {
+      headers: { authorization: 'tma ' + signInitData({ user: ada }, config.TOKEN) },
+    });
+    expect(((await adaView.json()) as GameSnapshot<State>).state.formations).toEqual([null, null]);
+    const placed = await post(id, version, { formation: 'balanced' });
+    expect(placed.status).toBe(200);
+    version++;
+    let state = ((await placed.json()) as GameSnapshot<State>).state;
+    expect(state).toMatchObject({ formations: ['balanced', 'diamond'], turn: 0, isKickoff: true });
+    expect(state.caps).toHaveLength(10);
+    expect(await statePublic(id)).toBe(true);
+    for (const [i, user] of [ada, ben, ada].entries()) {
+      const move =
+        i === 2 ? await winningChance(id, state) : { cap: 3, dx: i === 0 ? 470 : -800, dy: 0 };
+      const response = await post(id, version, move, user);
       expect(response.status).toBe(200);
       const saved = (await response.json()) as GameSnapshot<State>;
       expect(saved.version).toBe(++version);
@@ -188,13 +214,13 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
     const final = calls.get('editMessageText')!;
     expect(final.text).toContain('🔵 2 – 1 🟠\nAda wins!');
     await tap(final.reply_markup.inline_keyboard[0]![0]!.callback_data);
+    // The rematch opens a new setup, so either player can change formation.
     expect(await findGame<State>(db, 'caps', id)).toMatchObject({
+      ...setupRound(1),
       round: 1,
-      status: 'playing',
       version: version + 1,
-      state: { turn: 1, shots: 0, isKickoff: true, formationSeed: expect.any(Number) },
     });
-    expect(await statePublic(id)).toBe(true);
+    expect(await statePublic(id)).toBe(false);
   });
 
   it.each([
@@ -202,44 +228,49 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
     ['group', 'easy'],
     ['inline', 'normal'],
   ] as const)('starts %s vs %s once and stores both moves together', async (source, level) => {
-    const { app, bot, calls, tap, open, choose } = await invitation(source);
+    const { bot, calls, tap, open, choose, post } = await invitation(source);
     const data = await choose(level);
     await Promise.all([tap(data, ada), tap(data, ada)]);
     const id = open();
     const start = await findGame<State>(db, 'caps', id);
     if (!start) throw Error('missing game');
     expect(start).toMatchObject({
+      ...setupRound(0),
       mode: 'vs_bot',
       botLevel: level,
       clock: null,
-      status: 'playing',
-      state: { turn: 0, shots: 0, isKickoff: true, formationSeed: expect.any(Number) },
       players: [
         { seat: 0, kind: 'human' },
         { seat: 1, kind: 'bot', telegramUserId: null },
       ],
     });
     expect(calls.get('editMessageText')?.text).toContain(`🤖 Bot (${BOT_LEVEL_NAMES[level]})`);
+    expect(await statePublic(id)).toBe(false);
+    // The human's formation and the bot's reply are one save; then the human kicks off.
+    const formation = { formation: 'attacking' };
+    expect((await post(id, start.version, formation, ada, '123:wrong')).status).toBe(401);
+    expect((await post(id, start.version, formation, ben)).status).toBe(403);
+    const chosen = await Promise.all([
+      post(id, start.version, formation),
+      post(id, start.version, formation),
+    ]);
+    // A formation is a simultaneous move (ADR 0014): the lost race is retried on the saved game,
+    // where Ada has already chosen, so it is refused and nothing is saved twice.
+    expect(chosen.map((r) => r.status).sort()).toEqual([200, 422]);
+    const kickoff = (await chosen.find((r) => r.ok)!.json()) as GameSnapshot<State>;
+    expect(kickoff).toMatchObject({
+      version: start.version + 2,
+      state: { turn: 0, shots: 0, isKickoff: true, formations: ['attacking', expect.any(String)] },
+    });
+    expect(kickoff.state.caps).toHaveLength(10);
     expect(await statePublic(id)).toBe(true);
     let move = { cap: 3, dx: 300, dy: -350 };
-    const human = applyMove(start.state, 0, move);
+    const human = applyMove(kickoff.state, 0, move);
     if (!human.ok) throw Error(human.reason);
-    const shoot = (version: number, user = ada, token = config.TOKEN) =>
-      app.request(`/caps/${id}/moves`, {
-        method: 'POST',
-        headers: {
-          authorization: 'tma ' + signInitData({ user }, token),
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({ version, move }),
-      });
-    expect((await shoot(start.version, ada, '123:wrong')).status).toBe(401);
-    expect((await shoot(start.version, ben)).status).toBe(403);
-    const attempts = await Promise.all([shoot(start.version), shoot(start.version)]);
-    expect(attempts.map((r) => r.status).sort()).toEqual([200, 409]);
-    const saved = (await attempts.find((r) => r.ok)!.json()) as GameSnapshot<State>;
+    const shoot = (version: number) => post(id, version, move);
+    const saved = (await (await shoot(kickoff.version)).json()) as GameSnapshot<State>;
     expect(saved).toMatchObject({
-      version: start.version + 2,
+      version: kickoff.version + 2,
       botLevel: level,
       state: {
         turn: 0,
@@ -254,8 +285,10 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       .order('version');
     const { cap, dx, dy } = saved.state.last!;
     expect(history).toEqual([
-      { version: start.version + 1, seat: 0, move },
-      { version: start.version + 2, seat: 1, move: { cap, dx, dy } },
+      { version: start.version + 1, seat: 0, move: formation },
+      { version: start.version + 2, seat: 1, move: { formation: kickoff.state.formations[1] } },
+      { version: kickoff.version + 1, seat: 0, move },
+      { version: kickoff.version + 2, seat: 1, move: { cap, dx, dy } },
     ]);
     expect(await statePublic(id)).toBe(true);
     if (level !== 'hard') return;
@@ -275,10 +308,10 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       ada,
     );
     expect(await findGame<State>(db, 'caps', id)).toMatchObject({
+      ...setupRound(0),
       round: 1,
       botLevel: level,
       mode: 'vs_bot',
-      state: { turn: 0, shots: 0, isKickoff: true, formationSeed: expect.any(Number) },
       version: saved.version + 2,
     });
   });

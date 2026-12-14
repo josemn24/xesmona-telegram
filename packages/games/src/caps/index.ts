@@ -34,9 +34,10 @@ const moveSchema = z.union([
 ]);
 export const caps = {
   type: 'caps',
-  // Rounds start without the formation setup until the Mini App can show it (ADR 0023, part 4).
+  // Every round opens in the formation setup: both players choose, then the pieces are placed
+  // (ADR 0023).
   initialState: (starting: Seat, tuning?: Tuning, seed?: number) =>
-    initialState(starting, tuning, seed),
+    initialState(starting, tuning, seed, true),
   parseMove: (value) => moveSchema.safeParse(value).data,
   encodeMove: (move) =>
     'formation' in move

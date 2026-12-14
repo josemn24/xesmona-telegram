@@ -8,6 +8,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
 import type { TurnState } from '@xesmona/games';
 import { timeControlFor } from '@xesmona/games/clock';
+import { caps } from '@xesmona/games/caps';
 import { fleet } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { GrammyError, type Api } from 'grammy';
@@ -530,6 +531,19 @@ describe.skipIf(!url || !key)('turn notice job (local database)', () => {
     expect(text).toBe(
       `<a href="tg://user?id=${JOB_ADA.id}">Ada</a>, @${JOB_BRUNO.username}, ` +
         'place your fleets in Sink the Fleet.',
+    );
+    expect(await row(game.id)).toMatchObject({ live_seats: [0, 1] });
+  });
+
+  it('asks both players to choose their formations in Cap Football', async () => {
+    const game = await started(caps);
+    await age(game.id);
+    const { api, sendMessage } = fakeApi();
+    await run(api);
+    const text = sendMessage.mock.calls.find(([chatId]) => chatId === JOB_GROUP_ID)?.[1];
+    expect(text).toBe(
+      `<a href="tg://user?id=${JOB_ADA.id}">Ada</a>, @${JOB_BRUNO.username}, ` +
+        'choose your formations in Cap Football.',
     );
     expect(await row(game.id)).toMatchObject({ live_seats: [0, 1] });
   });

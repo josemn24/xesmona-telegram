@@ -61,7 +61,7 @@ describe('Cap Football views (ADR 0023)', () => {
     }
     expect(isPublic(ready)).toBe(true);
     for (const viewer of viewers) expect(isPublic(viewFor(ready, viewer))).toBe(true);
-    expect(isPublic(caps.initialState(0))).toBe(true);
+    expect(isPublic(caps.initialState(0))).toBe(false);
   });
 
   it('gives the bot the same view and choice whatever the human chose', () => {
@@ -77,10 +77,9 @@ describe('Cap Football views (ADR 0023)', () => {
     }
   });
 
-  it('is wired into the engine object, and every round starts public until the switch', () => {
+  it('is wired into the engine object, and every round starts private in the setup', () => {
     expect(caps.viewFor).toBe(viewFor);
     expect(caps.isPublic).toBe(isPublic);
-    // Rounds start without the setup until part 4 switches it on (ADR 0023).
-    expect(caps.isPublic(caps.initialState(0))).toBe(true);
+    expect(caps.isPublic(caps.initialState(0))).toBe(false);
   });
 });

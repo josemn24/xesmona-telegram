@@ -174,11 +174,14 @@ describe('Cap Football setup (ADR 0023)', () => {
     expect(caps.encodeMove({ cap: 1, dx: 2, dy: 3 })).toEqual({ cap: 1, dx: 2, dy: 3 });
   });
 
-  it('keeps starting rounds in F3 without setup until the switch', () => {
-    const s = caps.initialState(0, undefined, SEED);
-    expect(s.formations).toEqual(['f3', 'f3']);
-    expect(isSetup(s)).toBe(false);
-    expect(s.caps).toEqual(expected('f3', 'f3').caps);
+  it('opens every round in the setup, with nothing placed yet', () => {
+    for (const starting of [0, 1] as const) {
+      const s = caps.initialState(starting, undefined, SEED);
+      expect(s.formations).toEqual([null, null]);
+      expect(isSetup(s)).toBe(true);
+      expect(s.caps).toEqual([]);
+      expect(caps.awaiting(s)).toEqual([0, 1]);
+    }
   });
 });
 

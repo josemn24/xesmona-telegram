@@ -20,7 +20,7 @@ import {
   type State as FleetState,
 } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
-import { caps, type State as CapsState } from '@xesmona/games/caps';
+import { caps, initialState as capsRound, type State as CapsState } from '@xesmona/games/caps';
 import { ticTacToe } from '@xesmona/games/tic-tac-toe';
 import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
 import { signInitData } from '@xesmona/telegram-auth/testing';
@@ -155,7 +155,8 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       createdBy: ADA.id,
       status: 'playing',
       mode: 'pvp',
-      state: caps.initialState(0),
+      // A placed round: the setup is covered in caps/handlers.db.test.ts.
+      state: capsRound(0),
       players: [
         { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
         { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
