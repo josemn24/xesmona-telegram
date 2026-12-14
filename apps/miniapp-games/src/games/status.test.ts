@@ -2,7 +2,7 @@
 import type { GameSnapshot } from '@xesmona/games/api';
 import { ticTacToe, type State } from '@xesmona/games/tic-tac-toe';
 import { describe, expect, it } from 'vitest';
-import { applyBroadcast, isMyTurn, playerName, savedOutcome, statusText } from './status';
+import { applyBroadcast, isHidden, isMyTurn, playerName, savedOutcome, statusText } from './status';
 
 const ADA = { seat: 0, kind: 'human', displayName: 'Ada' } as const;
 const BOB = { seat: 1, kind: 'human', displayName: 'Bob' } as const;
@@ -193,5 +193,23 @@ describe('competitive games (ADR 0019)', () => {
       clock: running,
     });
     expect(next.clock).toEqual(running);
+  });
+});
+
+describe('isHidden', () => {
+  const view = ticTacToe.initialState(0);
+
+  it('is false for an engine without viewFor', () => {
+    expect(isHidden(ticTacToe, view)).toBe(false);
+  });
+
+  it('is true throughout for an engine with viewFor and no isPublic (Sink the Fleet)', () => {
+    expect(isHidden({ type: 'fleet', viewFor: () => view }, view)).toBe(true);
+  });
+
+  it("follows the engine's isPublic on the view otherwise (ADR 0023)", () => {
+    const engine = { type: 'caps', viewFor: () => view, isPublic: (s: State) => s.turn === 0 };
+    expect(isHidden(engine, view)).toBe(false);
+    expect(isHidden(engine, { ...view, turn: 1 })).toBe(true);
   });
 });

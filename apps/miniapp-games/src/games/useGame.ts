@@ -1,7 +1,9 @@
 // State of one game in the Mini App, for any engine: the snapshot from the lookup, live updates
 // from Realtime, and optimistic moves with the shared engine. The server's answer always wins.
-// A game with hidden information (`viewFor`, ADR 0016) holds the player's view, not the state:
-// its moves wait for the server, and its broadcasts carry no state, so they trigger a fetch.
+// A game with hidden information (`viewFor`, ADR 0016) holds the player's view, not the state.
+// While that view hides something (`isHidden`: no `isPublic`, or `isPublic` false, ADR 0023) its
+// moves wait for the server, and its broadcasts carry no state, so they trigger a fetch. Once
+// `isPublic` says the view is the whole state, moves are predicted again as in any public game.
 // Every change the player sees also gets its haptic (games/feedback.ts).
 import type { GameEngine, TurnState } from '@xesmona/games';
 import type { FlaggedResponse, GameSnapshot, MoveRequest } from '@xesmona/games/api';
@@ -13,7 +15,7 @@ import { feel, rejected } from '../telegram';
 import { ApiError, GENERIC_ERROR, messageFor } from './errors';
 import { feedbackFor, type GameFeedback, type Seen } from './feedback';
 import { startPresence } from './presence';
-import { applyBroadcast, savedOutcome } from './status';
+import { applyBroadcast, isHidden, savedOutcome } from './status';
 
 /** A game with no haptics of its own; one object, so the feedback effect runs only on changes. */
 const NO_FEEDBACK = {};
@@ -55,7 +57,7 @@ export function useGame<
   presentation?: Presentation<View>,
 ) {
   const onUpdate = presentation?.onUpdate;
-  const hidden = engine.viewFor !== undefined;
+  // Decided per snapshot: Cap Football hides only its formation setup (ADR 0023).
   const [snapshot, setSnapshot] = useState(initial);
   const [notice, setNotice] = useState<string>();
   const [channel, setChannel] = useState<ChannelStatus>('connecting');
@@ -181,11 +183,11 @@ export function useGame<
     async (move: Move) => {
       if (snapshot.you === null || sending) return;
       setNotice(undefined);
-      if (hidden) {
+      if (isHidden(engine, snapshot.state)) {
         // The view can't run the engine, and only the server knows what the move does.
         setPending(move);
       } else {
-        // Without `viewFor` the snapshot holds the engine's state (View = State).
+        // A snapshot that hides nothing holds the engine's state (View = State).
         const optimistic = engine.applyMove(snapshot.state as unknown as State, snapshot.you, move);
         if (!optimistic.ok) {
           const message = moveErrors?.[optimistic.reason];
@@ -232,7 +234,7 @@ export function useGame<
         setPending(undefined);
       }
     },
-    [accept, engine, hidden, moveErrors, onUpdate, path, refresh, sending, snapshot],
+    [accept, engine, moveErrors, onUpdate, path, refresh, sending, snapshot],
   );
 
   // "Ready" in a competitive game's ready lobby (ADR 0019); the answer or the broadcast shows it.
@@ -275,10 +277,10 @@ export function useGame<
   const shown = presentation?.shown ?? snapshot;
   const outcome = useMemo(
     () =>
-      hidden
+      isHidden(engine, shown.state)
         ? savedOutcome(shown)
         : (engine.outcome(shown.state as unknown as State) ?? savedOutcome(shown)),
-    [engine, hidden, shown],
+    [engine, shown],
   );
 
   // The last snapshot the player felt, starting with the one they opened: nothing buzzes on load,
