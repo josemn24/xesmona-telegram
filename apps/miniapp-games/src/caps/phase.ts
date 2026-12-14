@@ -50,8 +50,13 @@ export function footerHint(
     const rival = other(snapshot.you);
     const formation = state.formations?.[rival];
     if (offered(formation)) {
-      const reveal = `${playerName(snapshot, rival)} plays ${FORMATION_TEXT[formation].name}`;
-      return ready ? `${reveal} · ${(100 * KICKOFF_MAX_SHOT) / MAX_SHOT}% max power` : reveal;
+      const name = playerName(snapshot, rival);
+      const shape = FORMATION_TEXT[formation].name;
+      // Without the name beside the power limit: the same length for any opponent, so it fits
+      // beside the status on a phone.
+      return ready
+        ? `vs ${shape} · ${(100 * KICKOFF_MAX_SHOT) / MAX_SHOT}% max power`
+        : `${name} plays ${shape}`;
     }
   }
   if (!ready) return 'First to 2 goals';

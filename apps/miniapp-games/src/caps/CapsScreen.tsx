@@ -207,7 +207,7 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
         ) : (
           // One row: the status, a hint while it helps, and the shots left.
           <div className="flex items-baseline justify-between gap-3">
-            <span className="font-semibold" aria-live="polite">
+            <span className="shrink-0 font-semibold whitespace-nowrap" aria-live="polite">
               {line}
             </span>
             {hint && <span className="text-tg-hint min-w-0 truncate text-xs">{hint}</span>}
