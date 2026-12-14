@@ -248,7 +248,7 @@ note above).
 Planned in [ADR 0023](../adr/0023-cap-football-formations.md); until it is built every match uses
 F3 (see [The pitch](#the-pitch)).
 
-- **Four formations:** Balanced 1–2–2 (narrower than F3, which goes), Attacking 1–1–3,
+- **Four formations:** Balanced 1–2–2 (deeper than F3, which goes), Attacking 1–1–3,
   Defensive 1–3–1 and Diamond 1–1–2–1. The keeper is fixed and the ±12 variation stays.
   Coordinates are in the ADR.
 - **Chosen in a lobby before each round:** a setup phase in the engine, as the fleet in Sink the
@@ -259,8 +259,8 @@ F3 (see [The pitch](#the-pitch)).
 - **The setup screen:** four cards drawn to scale in the player's colour, each with a one-line
   description. The last choice is preselected, so confirming is one tap. Then the screen shows
   "Waiting for Ben…".
-- **Default:** Diamond, unless the retuned Balanced meets the release criteria for a default
-  (ADR 0023, point 8).
+- **Default:** Balanced. It is the weakest formation against the others (44–46 points per 100
+  games), but its mirror match, the most common, stays balanced.
 - **Vs bot:** the bot chooses at random, never from the human's choice, in the same save.
 - **Kick-off limit:** stays at 47%. At 49% direct goals come back
   ([measurements](../spikes/cap-football-results.md#formations)).
@@ -327,8 +327,9 @@ Nothing is hidden: no `viewFor`, and `caps` goes in `game_state_is_public`
 - **Name.** "Cap Football" is a working name; check it before release.
 - **The 60-shot limit and the 2-goal target** are first guesses, to be checked against real game
   lengths.
-- **Balanced's coordinates** are provisional: its mirror match concedes too many goals on the
-  reply to a kick-off (ADR 0023).
+- **Balanced's strength:** it scores 44–46 points against each other formation, under 40 in
+  Normal against Attacking and Defensive. Play tests decide whether it needs another nudge
+  (ADR 0023).
 
 ## Implementation and validation
 

@@ -123,7 +123,7 @@ sample of 1,200 games the side that kicks off scored 45.0 points, and 40.6 in Ha
 These are bot results with up to 360 games per cell, about ±2.6 points of standard error. They
 can't show that a kick-off goal is impossible.
 
-### Retuning Balanced (in progress)
+### Retuning Balanced
 
 **2026-12-14.** This run used a local bench: the repo's engine and bot, with only the
 kick-off layout made configurable. With F3 on both sides, the bench gave exactly the repo
@@ -157,9 +157,45 @@ y 760–880. Every layout kept 66 units between caps for every offset.
 | 95, 720 · 235, 850                |         49.6 / 1.6% |           45.1 / 3.2% |         47.2 / 6.2% |
 | 95, 720 · 205, 880                |         45.8 / 2.8% |           45.0 / 4.4% |        41.9 / 10.4% |
 
-None of these games had a direct goal from kick-off. Their matchups against Attacking,
-Defensive and Diamond, and the stress scan, are still to run. The leader, 175, 660 ·
-220, 880, also needs 1,200 mirror games.
+None of these games had a direct goal from kick-off.
+
+**Validation of the two best.** Both layouts keep at least 76 units between cap centres for
+every integer offset from −12 to +12. Each one played every other formation with 400 games per
+level, both kick-off orders, and its mirror match with 600 games per level. The table gives
+Balanced's points averaged over both kick-off orders.
+
+| Layout              | Opponent  | Easy | Normal | Hard | All levels |
+| ------------------- | --------- | ---: | -----: | ---: | ---------: |
+| 175, 660 · 220, 880 | Attacking | 45.6 |   38.9 | 54.0 |       46.1 |
+| 175, 660 · 220, 880 | Defensive | 45.0 |   39.7 | 48.4 |       44.3 |
+| 175, 660 · 220, 880 | Diamond   | 45.2 |   43.0 | 46.8 |       45.0 |
+| 195, 690 · 250, 850 | Attacking | 47.5 |   44.4 | 47.4 |       46.4 |
+| 195, 690 · 250, 850 | Defensive | 47.2 |   44.2 | 38.4 |       43.2 |
+| 195, 690 · 250, 850 | Diamond   | 45.9 |   39.9 | 37.5 |       41.1 |
+
+| Mirror match, 1,800 games | Easy points / reply | Normal points / reply | Hard points / reply |
+| ------------------------- | ------------------: | --------------------: | ------------------: |
+| 175, 660 · 220, 880       |         50.1 / 1.2% |           49.6 / 3.4% |         50.3 / 5.0% |
+| 195, 690 · 250, 850       |         47.0 / 5.1% |           48.6 / 6.0% |         52.3 / 2.8% |
+
+**Stress scan at 470,** 295,000 kick-offs per pair, with each layout kicking off against and
+defending against the four formations:
+
+- No direct goals for either layout.
+- In the straight central sweep, 106,875 shots per attacker, the ball stops 2–3 units in front
+  of 175, 660 · 220, 880's line, and 21–31 in front of the other's.
+- At 490 the sweep finds 22 Diamond goals against 175, 660 · 220, 880. The 47% limit still
+  holds, with a margin similar to the ADR's Balanced.
+
+**Result.** 175, 660 · 220, 880 meets ADR 0023's criteria:
+
+- 0 direct goals.
+- Every matchup is between 42 and 58 points over all levels.
+- Its mirror match concedes at most 5% on the reply, and the side that kicks off scores 50.
+
+It is still the weakest formation, at 44–46 points against each of the others. In Normal alone
+it falls to 38.9 against Attacking and 39.7 against Defensive. 195, 690 · 250, 850 fails: it
+scores 41.1 against Diamond. ADR 0023 adopts 175, 660 · 220, 880 as Balanced and the default.
 
 ## Bot validation before F3
 

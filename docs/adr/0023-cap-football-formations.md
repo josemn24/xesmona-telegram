@@ -17,7 +17,9 @@ compared 58 candidate layouts and found four formations that balance against eac
 also showed that F3 itself is weak against formations with a centre forward: 59 direct goals
 from kick-off in 3,971 kick-offs, against none for a narrower 1–2–2. The same data shows that
 the narrower 1–2–2 concedes more goals on the reply to a kick-off when it meets itself: 21–25%,
-against 15% for F3. See [the measurements](../spikes/cap-football-results.md#formations).
+against 15% for F3. A local search the same day retuned that 1–2–2 with deeper defenders and
+wings, which brought its mirror match down to 1–5% with still no direct goals. See
+[the measurements](../spikes/cap-football-results.md#formations).
 
 Two properties of the game make the choice harder than in Sink the Fleet:
 
@@ -36,13 +38,14 @@ Two properties of the game make the choice harder than in Sink the Fleet:
 
    | Id          | Name      | Shape   | Keeper     | Pieces 1–4                                     |
    | ----------- | --------- | ------- | ---------- | ---------------------------------------------- |
-   | `balanced`  | Balanced  | 1–2–2   | (300, 928) | (252, 775), (348, 775), (115, 625), (485, 625) |
+   | `balanced`  | Balanced  | 1–2–2   | (300, 928) | (220, 880), (380, 880), (175, 660), (425, 660) |
    | `attacking` | Attacking | 1–1–3   | (300, 928) | (300, 815), (195, 665), (405, 665), (300, 665) |
    | `defensive` | Defensive | 1–3–1   | (300, 928) | (300, 795), (150, 795), (450, 795), (300, 700) |
    | `diamond`   | Diamond   | 1–1–2–1 | (300, 928) | (300, 820), (135, 720), (465, 720), (300, 650) |
 
-   Balanced replaces F3, which goes. Its coordinates are provisional: it must pass the criteria
-   in point 8 before release, and is tuned again if it doesn't.
+   Balanced replaces F3, which goes. Its two defenders sit beside the keeper and its two
+   forwards in front of them. It meets the criteria in point 8 and is the default, though it is
+   the weakest of the four: 44–46 points per 100 games against each of the others.
 
 2. **The variation stays ±12 and is drawn as today.** Four offsets per restart from the saved
    Park–Miller generator (ADR 0022), shared by both teams. The first two move the left piece of
@@ -103,23 +106,23 @@ Two properties of the game make the choice harder than in Sink the Fleet:
      - The stress scan of kick-offs at the 470 limit finds no direct goal. The scan covers
        every cap and many directions, plus a dense sweep of straight central shots. It also
        reports the deepest rest position of the ball and flags any change. Against Balanced the
-       ball already stops 3–5 units past the line, 13 short of a goal.
+       ball already stops 2–3 units in front of the line.
      - Each matchup, averaged over both kick-off orders, scores 42–58 points per 100 games,
        with at least 360 games per matchup.
    - **The default formation,** whose mirror match is the most common: in that match, at most
-     15% of kick-offs conceded on the reply (F3's figure in Normal) and 45–55 points for the
-     side that kicks off, over at least 1,200 games.
-   - **Default:** Diamond, unless the retuned Balanced meets the default criteria. Diamond's
-     mirror match concedes on 6% of replies; its kick-off side scored 44.2 points in 360 games,
-     to be measured again over 1,200.
+     15% of kick-offs conceded on the reply at each level (F3's figure in Normal) and 45–55
+     points for the side that kicks off, over at least 1,200 games.
+   - **Default: Balanced.** Over 1,800 mirror games it concedes on 1–5% of replies, and the side
+     that kicks off scores 50 points at every level. Its matchups score 44.3–46.1 points over
+     all levels, with 0 direct goals. Diamond was the fallback had it failed.
    - **Tests:** the stress scan and the balance series become tests behind `CAPS_BALANCE=1`, as
      `balance.test.ts` is today. CI runs a small fixed sample of each.
    - **People:** a few matches per formation on phones before release, since bots don't play
      like friends.
 
 9. **Kick-off power stays at 47%.** At 49% the stress scan finds direct goals again (2 in
-   1,200,000 shots, 62 in a targeted sweep against Balanced). At 45% replies to the kick-off
-   score more often.
+   1,200,000 shots). The targeted sweep of straight central shots finds 22 Diamond goals
+   against Balanced. At 45% replies to the kick-off score more often.
 
 ## Alternatives considered
 
