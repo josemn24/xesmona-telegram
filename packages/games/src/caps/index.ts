@@ -13,12 +13,11 @@ import {
 } from './engine';
 import { FORMATION_IDS } from './formations';
 import { TEAM, type Tuning } from './physics';
+import { isPublic, viewFor } from './view';
 
 export * from './physics';
 export * from './engine';
 export * from './formations';
-// viewFor and isPublic join the engine object with the server's per-state broadcasts
-// (ADR 0023, part 2). Wired earlier, clients would stop predicting shots.
 export * from './view';
 
 const moveSchema = z.union([
@@ -49,4 +48,8 @@ export const caps = {
   chooseMove,
   simultaneous: (move) => 'formation' in move,
   awaiting,
+  // Only the formation setup is hidden. Afterwards every view is the state: saves store
+  // `state_public`, broadcasts carry the state again and clients predict shots (ADR 0023).
+  viewFor,
+  isPublic,
 } satisfies GameEngine<State, CapsMove, MoveError>;

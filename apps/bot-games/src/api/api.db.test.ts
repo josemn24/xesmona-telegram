@@ -149,7 +149,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
   it('saves one Cap Football shot per version and returns its replay to the rival', async () => {
     const game = await createGame<CapsState>(db, {
-      statePublic: false,
+      statePublic: true,
       botId: 'games',
       gameType: caps.type,
       createdBy: ADA.id,

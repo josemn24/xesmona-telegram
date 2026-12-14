@@ -77,8 +77,10 @@ describe('Cap Football views (ADR 0023)', () => {
     }
   });
 
-  it('is not wired into the engine object yet', () => {
-    expect('viewFor' in caps).toBe(false);
-    expect('isPublic' in caps).toBe(false);
+  it('is wired into the engine object, and every round starts public until the switch', () => {
+    expect(caps.viewFor).toBe(viewFor);
+    expect(caps.isPublic).toBe(isPublic);
+    // Rounds start without the setup until part 4 switches it on (ADR 0023).
+    expect(caps.isPublic(caps.initialState(0))).toBe(true);
   });
 });

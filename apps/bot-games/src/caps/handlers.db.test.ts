@@ -42,6 +42,12 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
     await db.from('telegram_users').delete().in('id', [ada.id, ben.id]);
   });
 
+  /** `games.state_public`: Cap Football's states are public outside the setup (ADR 0023). */
+  async function statePublic(id: string) {
+    const { data } = await db.from('games').select('state_public').eq('id', id).single();
+    return data?.state_public;
+  }
+
   // Arrange an open lane in regular play, independent of the random start.
   async function winningChance(id: string, state: State) {
     const board = structuredClone(state);
@@ -146,6 +152,7 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       clock: null,
       state: { turn: 0, shots: 0, isKickoff: true, formationSeed: expect.any(Number) },
     });
+    expect(await statePublic(id)).toBe(true);
     let version = start!.version;
     let state = start!.state;
     for (const [i, user] of [ada, ben, ada].entries()) {
@@ -165,6 +172,15 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       state = saved.state;
       expect(state.isKickoff).toBe(i === 2);
     }
+    // Public state: both players' snapshots are the stored state itself.
+    const stored = await findGame<State>(db, 'caps', id);
+    for (const user of [ada, ben]) {
+      const response = await app.request(`/caps/${id}`, {
+        headers: { authorization: 'tma ' + signInitData({ user }, config.TOKEN) },
+      });
+      expect(((await response.json()) as GameSnapshot<State>).state).toEqual(stored?.state);
+    }
+    expect(await statePublic(id)).toBe(true);
     const end = await findGame<State>(db, 'caps', id);
     const view = chatView(capsGame, config.MINIAPP_URL);
     if (!end || !view) throw Error('missing final game');
@@ -178,6 +194,7 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       version: version + 1,
       state: { turn: 1, shots: 0, isKickoff: true, formationSeed: expect.any(Number) },
     });
+    expect(await statePublic(id)).toBe(true);
   });
 
   it.each([
@@ -203,6 +220,7 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       ],
     });
     expect(calls.get('editMessageText')?.text).toContain(`🤖 Bot (${BOT_LEVEL_NAMES[level]})`);
+    expect(await statePublic(id)).toBe(true);
     let move = { cap: 3, dx: 300, dy: -350 };
     const human = applyMove(start.state, 0, move);
     if (!human.ok) throw Error(human.reason);
@@ -239,6 +257,7 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       { version: start.version + 1, seat: 0, move },
       { version: start.version + 2, seat: 1, move: { cap, dx, dy } },
     ]);
+    expect(await statePublic(id)).toBe(true);
     if (level !== 'hard') return;
     move = await winningChance(id, saved.state);
     const last = await shoot(saved.version);

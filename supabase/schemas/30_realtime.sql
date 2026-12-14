@@ -21,7 +21,8 @@ $$;
 
 -- The game types whose whole state every player may see: their engines have no `viewFor`
 -- (ADR 0016). These are always broadcast with `state`. A game with `viewFor` is broadcast with it
--- only while its row's `state_public` is true (`isPublic`, ADR 0023). Any other type, a new one
+-- only while its row's `state_public` is true (`isPublic`, ADR 0023): Cap Football, whose
+-- formation setup is hidden. Any other type, a new one
 -- included, is broadcast without it, so forgetting a game here costs an extra fetch, never a leak.
 -- apps/bot-games/src/realtime.db.test.ts checks this list against the engines.
 create function public.game_state_is_public(p_game_type text)
@@ -30,7 +31,7 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select p_game_type in ('tic-tac-toe', 'four-in-a-row', 'walls', 'wall-race', 'dots-and-boxes', 'caps');
+  select p_game_type in ('tic-tac-toe', 'four-in-a-row', 'walls', 'wall-race', 'dots-and-boxes');
 $$;
 
 -- Broadcasts the game snapshot after every accepted change. Done in the database, inside the

@@ -8,8 +8,12 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xesmona/contracts';
+import { statePublic } from '@xesmona/games';
+import { caps, initialState as capsState, type State as CapsState } from '@xesmona/games/caps';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHAT_GAMES } from './catalog';
+import { createGame } from './games/store';
+import { playTurn } from './games/turns';
 
 const envFile = fileURLToPath(new URL('../../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -379,6 +383,77 @@ describe.skipIf(!url || !key)('game realtime (local database)', () => {
           expect.objectContaining({ version: 1, state: { test: 1 } }),
           expect.objectContaining({ version: 2, state: null }),
         ]);
+      } finally {
+        await client.removeAllChannels();
+        await db.from('games').delete().eq('id', game.id);
+      }
+    },
+    20_000,
+  );
+
+  // Runs after the first broadcast test, so Realtime is already delivering database broadcasts.
+  // Through the server's own save path: the engine's isPublic decides `state_public`. The engine
+  // object starts rounds without the setup until part 4, so the round is made with the module's
+  // `initialState(…, setup = true)`.
+  it.skipIf(!isLocal)(
+    'broadcasts Cap Football without its state only during the formation setup (ADR 0023)',
+    async () => {
+      const state = capsState(0, undefined, 777, true);
+      const game = await createGame<CapsState>(db, {
+        botId: 'games',
+        gameType: caps.type,
+        createdBy: ADA,
+        status: 'playing',
+        mode: 'pvp',
+        state,
+        statePublic: statePublic(caps, state),
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA, displayName: 'Ada' },
+          { seat: 1, kind: 'human', telegramUserId: OUTSIDER, displayName: 'Ben' },
+        ],
+      });
+      if (!game) throw new Error('no game');
+
+      const client = createClient(url ?? '', publishableKey, { auth: { persistSession: false } });
+      const received: { version: number; state: CapsState | null }[] = [];
+      try {
+        await client.realtime.setAuth(signJwt(ADA));
+        const status = await new Promise<string>((resolve) => {
+          client
+            .channel(`game:${game.id}`, { config: { private: true } })
+            .on('broadcast', { event: 'game' }, ({ payload }) =>
+              received.push(payload as (typeof received)[number]),
+            )
+            .subscribe((next) => {
+              if (next !== 'CLOSED') resolve(next);
+            });
+        });
+        expect(status).toBe('SUBSCRIBED');
+
+        // Ben chooses first, then Ada completes the setup and takes the first kick-off.
+        let current = game;
+        for (const [seat, move] of [
+          [1, { formation: 'diamond' }],
+          [0, { formation: 'balanced' }],
+          [0, { cap: 3, dx: 300, dy: -350 }],
+        ] as const) {
+          const turn = await playTurn(db, caps, current, seat, move);
+          if (!turn.ok) throw new Error(turn.error);
+          current = turn.game;
+        }
+
+        const giveUpAt = Date.now() + 10_000;
+        while (received.length < 3 && Date.now() < giveUpAt) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        expect(received.map((b) => [b.version, b.state === null])).toEqual([
+          [1, true],
+          [2, false],
+          [3, false],
+        ]);
+        // Revealed at the first kick-off: both formations are on the broadcast state.
+        expect(received[1]?.state?.formations).toEqual(['balanced', 'diamond']);
+        expect(received[2]?.state).toEqual(current.state);
       } finally {
         await client.removeAllChannels();
         await db.from('games').delete().eq('id', game.id);
