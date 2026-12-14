@@ -1,8 +1,9 @@
 # Plan: Cap Football formations, part 1 (the engine)
 
 Status: A–E built on `feature/caps-formations` (2026-12-14). `pnpm check` passes, and
-`CAPS_BALANCE=1` meets ADR 0023's criteria. Rounds still start with F3. Parts 2–4 are not
-started.
+`CAPS_BALANCE=1` meets ADR 0023's criteria. Rounds still start with F3. Part 2 is planned in
+[its own plan](cap-football-formations-part-2.md), which also takes over `useGame` per snapshot
+from part 3. Parts 3–4 are not started.
 
 ## Context
 
@@ -18,7 +19,7 @@ The work has four parts. This plan covers the first, the engine (`packages/games
 | ---- | ------------------------------------------------------------------------- | ---------------------------------------- |
 | 1    | Formations, setup phase, bot choice, views, balance tests (**this plan**) | `packages/games`, `apps/bot-games` tests |
 | 2    | `isPublic` in the server, `games.state_public`, Realtime trigger          | `supabase`, `apps/bot-games`             |
-| 3    | `useGame` per snapshot, setup screen, rematch, Lab                        | `apps/miniapp-games`                     |
+| 3    | Setup screen, rematch, Lab                                                | `apps/miniapp-games`                     |
 | 4    | Switch the setup on, play tests on phones, docs, later remove F3          | all                                      |
 
 **Part 1 changes nothing players see.** The engine gains everything the setup needs, but the
