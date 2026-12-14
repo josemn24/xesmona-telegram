@@ -197,6 +197,28 @@ It is still the weakest formation, at 44–46 points against each of the others.
 it falls to 38.9 against Attacking and 39.7 against Defensive. 195, 690 · 250, 850 fails: it
 scores 41.1 against Diamond. ADR 0023 adopts 175, 660 · 220, 880 as Balanced and the default.
 
+**Repo tests (2026-12-14).** `CAPS_BALANCE=1` now runs the series and the scan with the engine
+itself: `formations.balance.test.ts` and `kickoff.scan.test.ts` in `apps/bot-games/src/caps`. They
+take about 4.5 minutes. The series plays 200 games per level and order, and 600 per level for the
+Balanced mirror. Its seeds differ from the bench's, and it agrees with it.
+
+| Matchup, all levels, both orders | Points for the first |
+| -------------------------------- | -------------------: |
+| Balanced vs Attacking            |                 46.5 |
+| Balanced vs Defensive            |                 43.5 |
+| Balanced vs Diamond              |                 45.2 |
+| Attacking vs Defensive           |                 44.2 |
+| Attacking vs Diamond             |                 44.7 |
+| Defensive vs Diamond             |                 48.3 |
+
+- **Balanced mirror:** the side that kicks off scores 50.2, 48.5 and 52.8 points in Easy,
+  Normal and Hard, and concedes 1.8%, 3.2% and 5.0% of kick-offs on the reply.
+- **Scan:** no direct goals in 472,000 kick-offs and 174,408 straight central shots. The
+  closest the ball stops is 7 units in front of Balanced's line.
+- **Attacking against Defensive** scores 44.2 here and 49.6 in the external run. Both are
+  within the criteria; the gap is larger than sampling noise alone explains, so it is worth a
+  look if Attacking feels weak in play tests.
+
 ## Bot validation before F3
 
 **2026-12-14 · Automated checks passed.** The [bot](../games/cap-football.md#bot) uses the

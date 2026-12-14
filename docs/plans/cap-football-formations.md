@@ -1,6 +1,8 @@
 # Plan: Cap Football formations, part 1 (the engine)
 
-Status: planned (2026-12-14). Not started.
+Status: A–E built on `feature/caps-formations` (2026-12-14). `pnpm check` passes, and
+`CAPS_BALANCE=1` meets ADR 0023's criteria. Rounds still start with F3. Parts 2–4 are not
+started.
 
 ## Context
 
@@ -253,9 +255,9 @@ seconds:
 
 ## Done when
 
-- [ ] A–E committed on `feature/caps-formations`, and `pnpm check` passes.
-- [ ] `CAPS_BALANCE=1` runs the full series and scan and meets ADR 0023's criteria.
-- [ ] `caps.initialState` still starts rounds without setup. The existing caps tests in
-      `packages/games`, `apps/bot-games` and `apps/miniapp-games` pass unchanged, apart from
-      `kickoff` call sites.
-- [ ] The cap-football page and ADR 0023 link this plan.
+- [x] A–E committed on `feature/caps-formations`, and `pnpm check` passes.
+- [x] `CAPS_BALANCE=1` runs the full series and scan and meets ADR 0023's criteria.
+- [x] `caps.initialState` still starts rounds without setup. The existing caps tests pass
+      apart from `kickoff` call sites and two type changes: the bot's shot search is now
+      `chooseShot`, and the balance test takes the wider move type.
+- [x] The cap-football page and ADR 0023 link this plan.
