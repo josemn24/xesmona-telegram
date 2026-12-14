@@ -174,7 +174,8 @@ Tests (`engine.test.ts`, alongside the existing ones, which must keep passing un
 - It reads nothing from the opponent's choice. In a vs-bot save the human has already chosen,
   so a test checks that the bot's choice is the same for every human choice with the same
   `rng`.
-- Shot choice is unchanged. The bot's geometry doesn't assume any formation.
+- Shot choice is unchanged, now named `chooseShot`, which `chooseMove` calls after setup. The
+  bot's geometry doesn't assume any formation.
 
 `turns.ts` needs no change: after the human's formation, `turn` is the bot's seat, the loop
 asks the bot, the setup completes and the turn goes to the human, who kicks off (ADR 0005).

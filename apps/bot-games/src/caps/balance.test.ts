@@ -1,14 +1,14 @@
 // Run separately from CI with CAPS_BALANCE=1. The positions depend only on the rules,
 // never on the players being evaluated. Each player gets both sides of each position.
 import { type BotLevel, type Seat } from '@xesmona/games';
-import { caps, TEAM, maxShot, type State, type Move } from '@xesmona/games/caps';
+import { caps, TEAM, maxShot, type State, type CapsMove } from '@xesmona/games/caps';
 import { expect, it } from 'vitest';
 
 function seeded(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-function play(state: State, move: Move) {
+function play(state: State, move: CapsMove) {
   const result = caps.applyMove(state, state.turn, move);
   if (!result.ok) throw Error(result.reason);
   return result.state;

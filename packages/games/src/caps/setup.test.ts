@@ -17,7 +17,8 @@ import {
   type Layout,
   type State,
 } from './index';
-import type { Seat } from '../engine';
+import { BOT_LEVELS, type Seat } from '../engine';
+import { chooseMove } from './ai';
 
 const SEED = 4242;
 const setupState = (starting: Seat = 0) => initialState(starting, undefined, SEED, true);
@@ -178,5 +179,38 @@ describe('Cap Football setup (ADR 0023)', () => {
     expect(s.formations).toEqual(['f3', 'f3']);
     expect(isSetup(s)).toBe(false);
     expect(s.caps).toEqual(expected('f3', 'f3').caps);
+  });
+});
+
+describe('Cap Football bot formation (ADR 0023)', () => {
+  const draws =
+    (...values: number[]) =>
+    () =>
+      values.shift() ?? 0;
+
+  it('picks each formation at random from the server source', () => {
+    for (const [i, formation] of FORMATION_IDS.entries()) {
+      const r = (i + 0.5) / FORMATION_IDS.length;
+      expect(chooseMove(setupState(), 1, 'hard', draws(r))).toEqual({ formation });
+    }
+  });
+
+  it('never depends on the human’s choice', () => {
+    for (const level of BOT_LEVELS) {
+      const picks = FORMATION_IDS.map((human) =>
+        chooseMove(play(setupState(), 0, { formation: human }), 1, level, draws(0.6)),
+      );
+      expect(new Set(picks.map((m) => JSON.stringify(m))).size).toBe(1);
+    }
+  });
+
+  it('completes the setup with its choice and shoots once the pieces are placed', () => {
+    const s = play(setupState(0), 0, { formation: 'balanced' });
+    const choice = chooseMove(s, 1, 'normal', draws(0.99));
+    expect(choice).toEqual({ formation: 'diamond' });
+    const ready = play(s, 1, choice);
+    expect(ready.turn).toBe(0);
+    const shot = chooseMove({ ...ready, turn: 1 }, 1, 'normal', draws(0.5));
+    expect('cap' in shot).toBe(true);
   });
 });

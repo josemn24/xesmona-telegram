@@ -1,4 +1,4 @@
-import { caps } from '@xesmona/games/caps';
+import { caps, initialState } from '@xesmona/games/caps';
 import { it, expect } from 'vitest';
 import { gameOf } from '../games/fixtures';
 import { nextTurn } from '../games/turns';
@@ -54,6 +54,25 @@ it('limits the bot reply after a human goal and replays the predicted formation'
   expect(last.before).toEqual({ caps: prediction.state.caps, ball: prediction.state.ball });
   expect(Math.hypot(last.dx, last.dy)).toBeLessThanOrEqual(470);
   expect(result.save.state.isKickoff).toBe(false);
+});
+it('saves the human formation and the bot’s in one change, then waits for the human kick-off', () => {
+  // The engine object starts without setup until part 4 of the plan; the setup round is built here.
+  const match = gameOf(initialState(0, undefined, 1234, true), {
+    mode: 'vs_bot',
+    botLevel: 'easy',
+  });
+  const result = nextTurn(caps, match, 0, { formation: 'attacking' }, () => 0.99);
+  if (!result.ok) throw Error(result.error);
+  expect(result.save.moves).toEqual([
+    { seat: 0, move: { formation: 'attacking' } },
+    { seat: 1, move: { formation: 'diamond' } },
+  ]);
+  const { state } = result.save;
+  expect(state.formations).toEqual(['attacking', 'diamond']);
+  expect(state.caps).toHaveLength(10);
+  expect(state.turn).toBe(0);
+  expect(state.isKickoff).toBe(true);
+  expect(caps.awaiting(state)).toEqual([0]);
 });
 it('does not reply to a final human shot', () => {
   const match = gameOf(caps.initialState(0), { mode: 'vs_bot', botLevel: 'hard' });
