@@ -1,7 +1,8 @@
 // Runs against the local Supabase (`pnpm db:start`, and the `db` job in CI); skipped when it
 // isn't configured.
 // Checks supabase/schemas/30_realtime.sql: only a game's players receive its broadcasts, and
-// only games without hidden information are broadcast with their state.
+// only games without hidden information, or states their engine says are public, are broadcast
+// with their state.
 import { createHmac } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -310,6 +311,73 @@ describe.skipIf(!url || !key)('game realtime (local database)', () => {
         }
         expect(received).toEqual([
           expect.objectContaining({ version: 1, state: null, status: 'playing' }),
+        ]);
+      } finally {
+        await client.removeAllChannels();
+        await db.from('games').delete().eq('id', game.id);
+      }
+    },
+    20_000,
+  );
+
+  // Runs after the first broadcast test, so Realtime is already delivering database broadcasts.
+  // A synthetic state: no engine with `viewFor` sets `state_public` yet in this test.
+  it.skipIf(!isLocal)(
+    'broadcasts the state of a hidden game type when its save says it is public (ADR 0023)',
+    async () => {
+      const { data: game, error } = await db.rpc('create_game', {
+        p_bot_id: 'games',
+        p_game_type: 'fleet',
+        p_created_by: ADA,
+        p_status: 'playing',
+        p_state: { test: 0 },
+        p_mode: 'pvp',
+        p_players: [
+          { seat: 0, kind: 'human', telegram_user_id: ADA, display_name: 'Ada' },
+          { seat: 1, kind: 'human', telegram_user_id: OUTSIDER, display_name: 'Ben' },
+        ],
+      });
+      if (error) throw error;
+      if (!game) throw new Error('no game');
+
+      const client = createClient(url ?? '', publishableKey, { auth: { persistSession: false } });
+      const received: unknown[] = [];
+      try {
+        await client.realtime.setAuth(signJwt(ADA));
+        const status = await new Promise<string>((resolve) => {
+          client
+            .channel(`game:${game.id}`, { config: { private: true } })
+            .on('broadcast', { event: 'game' }, ({ payload }) => received.push(payload))
+            .subscribe((next) => {
+              if (next !== 'CLOSED') resolve(next);
+            });
+        });
+        expect(status).toBe('SUBSCRIBED');
+
+        // A public save, then a hidden one: the second must go without its state again.
+        for (const [version, statePublic] of [
+          [0, true],
+          [1, false],
+        ] as const) {
+          const save = await db.rpc('save_game', {
+            p_game_id: game.id,
+            p_expected_version: version,
+            p_state: { test: version + 1 },
+            p_status: 'playing',
+            p_round: 0,
+            p_moves: [{ seat: 0, move: { shot: version } }],
+            p_state_public: statePublic,
+          });
+          if (save.error) throw save.error;
+        }
+
+        const giveUpAt = Date.now() + 10_000;
+        while (received.length < 2 && Date.now() < giveUpAt) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        expect(received).toEqual([
+          expect.objectContaining({ version: 1, state: { test: 1 } }),
+          expect.objectContaining({ version: 2, state: null }),
         ]);
       } finally {
         await client.removeAllChannels();

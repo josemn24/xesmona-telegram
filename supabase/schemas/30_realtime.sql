@@ -20,8 +20,9 @@ as $$
 $$;
 
 -- The game types whose whole state every player may see: their engines have no `viewFor`
--- (ADR 0016). Only these are broadcast with `state`; any other type, a new one included, is
--- broadcast without it, so forgetting a game here costs an extra fetch, never a leak.
+-- (ADR 0016). These are always broadcast with `state`. A game with `viewFor` is broadcast with it
+-- only while its row's `state_public` is true (`isPublic`, ADR 0023). Any other type, a new one
+-- included, is broadcast without it, so forgetting a game here costs an extra fetch, never a leak.
 -- apps/bot-games/src/realtime.db.test.ts checks this list against the engines.
 create function public.game_state_is_public(p_game_type text)
 returns boolean
@@ -39,7 +40,8 @@ $$;
 -- may subscribe (policy below). `realtime.send` never raises (it logs a warning), so a
 -- Realtime problem can't make a move fail. Security definer so it doesn't depend on the
 -- caller being allowed to insert into `realtime.messages`. Only public games
--- (`game_state_is_public`) are broadcast with `state`. The rest, such as Sink the Fleet, whose
+-- (`game_state_is_public`) and public states (`state_public`, ADR 0023) are broadcast with
+-- `state`. The rest, such as Sink the Fleet, whose
 -- state holds both fleets, go without it: each player fetches their own view from the server
 -- API instead, so nothing secret goes through Realtime (ADR 0016). The clock of a competitive
 -- game (`game_clock`, 70_competitive.sql; null for casual games) isn't secret and always goes.
@@ -53,7 +55,9 @@ begin
   perform realtime.send(
     jsonb_build_object(
       'version', new.version,
-      'state', case when public.game_state_is_public(new.game_type) then new.state end,
+      'state', case
+        when public.game_state_is_public(new.game_type) or new.state_public then new.state
+      end,
       'status', new.status,
       'result', new.result,
       'winner_seat', new.winner_seat,

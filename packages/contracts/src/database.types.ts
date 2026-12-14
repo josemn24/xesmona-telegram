@@ -248,6 +248,7 @@ export type Database = {
           result: string | null
           round: number
           state: Json
+          state_public: boolean
           status: string
           time_control: Json | null
           updated_at: string
@@ -278,6 +279,7 @@ export type Database = {
           result?: string | null
           round?: number
           state: Json
+          state_public?: boolean
           status?: string
           time_control?: Json | null
           updated_at?: string
@@ -308,6 +310,7 @@ export type Database = {
           result?: string | null
           round?: number
           state?: Json
+          state_public?: boolean
           status?: string
           time_control?: Json | null
           updated_at?: string
@@ -424,6 +427,7 @@ export type Database = {
           result: string | null
           round: number
           state: Json
+          state_public: boolean
           status: string
           time_control: Json | null
           updated_at: string
@@ -499,6 +503,7 @@ export type Database = {
           p_mode?: string
           p_players: Json
           p_state: Json
+          p_state_public?: boolean
           p_status: string
         }
         Returns: {
@@ -525,6 +530,7 @@ export type Database = {
           result: string | null
           round: number
           state: Json
+          state_public: boolean
           status: string
           time_control: Json | null
           updated_at: string
@@ -576,6 +582,7 @@ export type Database = {
           result: string | null
           round: number
           state: Json
+          state_public: boolean
           status: string
           time_control: Json | null
           updated_at: string
@@ -615,6 +622,7 @@ export type Database = {
           result: string | null
           round: number
           state: Json
+          state_public: boolean
           status: string
           time_control: Json | null
           updated_at: string
@@ -643,6 +651,7 @@ export type Database = {
           p_expected_version: number
           p_game_id: string
           p_state: Json
+          p_state_public?: boolean
           p_status?: string
           p_telegram_user_id: number
         }
@@ -670,6 +679,7 @@ export type Database = {
           result: string | null
           round: number
           state: Json
+          state_public: boolean
           status: string
           time_control: Json | null
           updated_at: string
@@ -726,6 +736,7 @@ export type Database = {
           result: string | null
           round: number
           state: Json
+          state_public: boolean
           status: string
           time_control: Json | null
           updated_at: string
@@ -758,6 +769,7 @@ export type Database = {
           p_round: number
           p_running_seat: number
           p_state: Json
+          p_state_public: boolean
           p_status: string
           p_winner_seat: number
         }
@@ -785,6 +797,7 @@ export type Database = {
           result: string | null
           round: number
           state: Json
+          state_public: boolean
           status: string
           time_control: Json | null
           updated_at: string
@@ -808,6 +821,7 @@ export type Database = {
           p_round: number
           p_running_seat?: number
           p_state: Json
+          p_state_public?: boolean
           p_status: string
           p_winner_seat?: number
         }
@@ -835,6 +849,7 @@ export type Database = {
           result: string | null
           round: number
           state: Json
+          state_public: boolean
           status: string
           time_control: Json | null
           updated_at: string
@@ -879,6 +894,7 @@ export type Database = {
           result: string | null
           round: number
           state: Json
+          state_public: boolean
           status: string
           time_control: Json | null
           updated_at: string
@@ -899,6 +915,7 @@ export type Database = {
           p_expected_version: number
           p_game_id: string
           p_state: Json
+          p_state_public?: boolean
         }
         Returns: {
           bot_id: string
@@ -924,6 +941,7 @@ export type Database = {
           result: string | null
           round: number
           state: Json
+          state_public: boolean
           status: string
           time_control: Json | null
           updated_at: string
