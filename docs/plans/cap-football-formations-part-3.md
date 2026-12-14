@@ -3,7 +3,7 @@
 Status: A–E built on `feature/caps-formations` (2026-12-14), after
 [part 1](cap-football-formations.md) and [part 2](cap-football-formations-part-2.md).
 `pnpm check` passes, and setup rounds were played in the browser (see "Results"). The setup is
-still off until part 4.
+still off until [part 4](cap-football-formations-part-4.md).
 
 ## Context
 

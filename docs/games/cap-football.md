@@ -248,8 +248,8 @@ note above).
 Planned in [ADR 0023](../adr/0023-cap-football-formations.md), with an
 implementation plan in parts: [part 1, the engine](../plans/cap-football-formations.md) and
 [part 2, public state per save](../plans/cap-football-formations-part-2.md), both built, and
-[part 3, the setup screen](../plans/cap-football-formations-part-3.md), built; until the setup
-is switched on (part 4) every match uses
+[part 3, the setup screen](../plans/cap-football-formations-part-3.md), built. Until [part 4](../plans/cap-football-formations-part-4.md) switches the setup on,
+every match uses
 F3 (see [The pitch](#the-pitch)).
 
 - **Four formations:** Balanced 1–2–2 (deeper than F3, which goes), Attacking 1–1–3,
