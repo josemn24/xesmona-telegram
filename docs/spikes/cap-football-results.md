@@ -81,6 +81,48 @@ The F3 physics source has SHA-256 prefix `0a23a2a46dce`. The 13 original collisi
 inputs stay fixed in `fixtures.ts` so their recorded outputs remain comparable
 (`golden.json` prefix `8fe8ca0d58a7`). All matched on Node. Recheck on physical devices.
 
+## Formations
+
+**2026-12-14, external run, for [ADR 0023](../adr/0023-cap-football-formations.md).** An
+outside agent copied the physics and the bot from commit `9cf1d7f`. Both are identical to
+the repo's, and the engine was unchanged since. Only the kick-off layout and the kick-off limit
+were made configurable. The scripts and raw CSV files are outside the repo. These figures
+summarise them.
+
+- 58 layouts were proposed and 55 passed the geometric check (64 units between caps for every
+  ±12 offset, all in their own half).
+- Four finalists: Balanced 1–2–2 (narrower than F3), Attacking 1–1–3, Defensive 1–3–1 and
+  Diamond 1–1–2–1. Their coordinates are in the ADR.
+- Bot against bot at the same level, with 120 games per level in each of the 16 ordered
+  matchups (5,760 games), at the 470 kick-off limit:
+  - No direct goals from kick-off.
+  - Averaged over both kick-off orders, every formation scores 48.0–51.8 points per 100 games.
+  - No matchup is above 56.2.
+  - The side that kicks off scores 48.4 overall.
+
+| Kick-off reply                       | Games | Kick-offs conceded on the reply |
+| ------------------------------------ | ----: | ------------------------------: |
+| F3 mirror, Normal                    |   100 |                           15.0% |
+| Balanced mirror, Normal              |   100 |                           21.1% |
+| Balanced mirror, all levels          |   360 |                           25.2% |
+| Balanced mirror, Hard, second sample |   400 |                           35.1% |
+| Diamond mirror, all levels           |   360 |                            6.0% |
+
+F3 against the new formations gave up 59 direct goals in 3,971 kick-offs. The narrower
+Balanced gave up none in 3,918. The Balanced mirror match is the weak point: in a second
+sample of 1,200 games the side that kicks off scored 45.0 points, and 40.6 in Hard.
+
+**Kick-off limit.**
+
+- **47%:** a stress scan of 1,200,000 kick-offs over the 16 matchups found no goals.
+- **49%:** the same scan found 2. A targeted sweep of 213,750 straight central shots
+  against Balanced found 62 at 49% and none at 47%. At 47% the ball still stops 3–5 units past
+  the line, 13 short of a goal.
+- **45%:** replies to the kick-off scored more often (9.9% against 6.6% at 47%).
+
+These are bot results with up to 360 games per cell, about ±2.6 points of standard error. They
+can't show that a kick-off goal is impossible.
+
 ## Bot validation before F3
 
 **2026-12-14 · Automated checks passed.** The [bot](../games/cap-football.md#bot) uses the

@@ -2,7 +2,8 @@
 
 - **Status** — Casual matches against another player (2026-12-13) or the [bot](#bot)
   (2026-12-14). See [validation](../spikes/cap-football-results.md).
-  [Competitive mode](#competitive-mode) is deferred.
+  [Competitive mode](#competitive-mode) is deferred. [Formations](#formations) are designed
+  (ADR 0023, proposed) and not built.
 - **Where:** invited to in the chat, played in the Mini App (a vertical pitch, animated).
 - **Name:** "Cap Football" is a working name. Check it before release and keep it generic. Don't
   use "Soccer Stars", "Finger Soccer", "Futchapas" or "Soccer Caps", or copy their art, or the
@@ -12,7 +13,8 @@
   replay), [ADR 0005](../adr/0005-play-vs-bot.md) (vs bot),
   [ADR 0007](../adr/0007-opening-mini-apps-from-chats.md) and
   [ADR 0009](../adr/0009-mini-app-sessions-and-realtime.md) (Mini App),
-  [ADR 0019](../adr/0019-competitive-mode.md) (competitive mode, later version)
+  [ADR 0019](../adr/0019-competitive-mode.md) (competitive mode, later version),
+  [ADR 0023](../adr/0023-cap-football-formations.md) (formations, proposed)
 
 ## Rules
 
@@ -241,6 +243,31 @@ glow on the picked cap; an arrow that changes colour with the strength; a dashed
 the first hit; a short celebration on the pitch after a goal. The art is our own (see the name
 note above).
 
+## Formations
+
+Planned in [ADR 0023](../adr/0023-cap-football-formations.md); until it is built every match uses
+F3 (see [The pitch](#the-pitch)).
+
+- **Four formations:** Balanced 1–2–2 (narrower than F3, which goes), Attacking 1–1–3,
+  Defensive 1–3–1 and Diamond 1–1–2–1. The keeper is fixed and the ±12 variation stays.
+  Coordinates are in the ADR.
+- **Chosen in a lobby before each round:** a setup phase in the engine, as the fleet in Sink the
+  Fleet. Both players choose at the same time. Neither sees the other's choice until both are
+  in, and both formations appear on the pitch at the first kick-off.
+- **Fixed for the round:** after a goal each team goes back to its own formation. A rematch
+  starts a new setup, so the formation can change between matches.
+- **The setup screen:** four cards drawn to scale in the player's colour, each with a one-line
+  description. The last choice is preselected, so confirming is one tap. Then the screen shows
+  "Waiting for Ben…".
+- **Default:** Diamond, unless the retuned Balanced meets the release criteria for a default
+  (ADR 0023, point 8).
+- **Vs bot:** the bot chooses at random, never from the human's choice, in the same save.
+- **Kick-off limit:** stays at 47%. At 49% direct goals come back
+  ([measurements](../spikes/cap-football-results.md#formations)).
+- **Visibility:** the state is hidden while formations are chosen (`viewFor`) and public again
+  after (`isPublic`). From then on, broadcasts carry the state and the player's own shot is still
+  animated at once.
+
 ## Competitive mode
 
 Not in the first version: `caps` has no entry in `TIME_CONTROLS`, so invitations don't offer
@@ -253,7 +280,8 @@ Mini App is still replaying it, and a replay can last up to the step cap (about 
 ADR 0022). So the server adds the shot's replay time to the next player's clock: it knows it
 exactly, from the number of steps the simulation ran, plus the goal celebration when the shot
 scored. Both are deterministic, so the clock agrees with what the players see. The preset is
-tuned in play tests, like the others.
+tuned in play tests, like the others. With formations (ADR 0023), the formation setup is the
+lobby (ADR 0019, section 7).
 
 ## Bot
 
@@ -291,13 +319,16 @@ and Hard scores over 80 against Easy. Matches against the bot never affect ranki
 ## Spectators and visibility
 
 Nothing is hidden: no `viewFor`, and `caps` goes in `game_state_is_public`
-(`supabase/schemas/30_realtime.sql`) so broadcasts carry the state.
+(`supabase/schemas/30_realtime.sql`) so broadcasts carry the state. With formations
+(ADR 0023), the choices are hidden until both are in; after that the state is public again.
 
 ## Open questions
 
 - **Name.** "Cap Football" is a working name; check it before release.
 - **The 60-shot limit and the 2-goal target** are first guesses, to be checked against real game
   lengths.
+- **Balanced's coordinates** are provisional: its mirror match concedes too many goals on the
+  reply to a kick-off (ADR 0023).
 
 ## Implementation and validation
 
