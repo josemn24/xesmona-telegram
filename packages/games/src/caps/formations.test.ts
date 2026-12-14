@@ -14,7 +14,16 @@ import {
   team,
   type Layout,
   type Point,
+  type State,
+  type CapsMove,
+  KICKOFF_MAX_SHOT,
+  applyMove,
+  outcome,
+  roundedShot,
+  simulate,
 } from './index';
+import { chooseMove } from './ai';
+import type { Seat } from '../engine';
 
 // ADR 0023, seat 0: keeper, then pieces 1–4 in engine order.
 const BASE: Record<Layout, Point[]> = {
@@ -127,5 +136,58 @@ describe('Cap Football formations (ADR 0023)', () => {
           }
     // Two touching caps are 64 apart; every formation keeps at least 71.
     expect(Math.sqrt(closest)).toBeGreaterThanOrEqual(71);
+  });
+
+  // A small sample of the stress scan behind CAPS_BALANCE=1 (apps/bot-games): the straight
+  // central kick-off that scored against F3 must not score against the default formation.
+  it.each(['attacking', 'defensive', 'diamond'] as const)(
+    'gives %s no straight central goal from kick-off against Balanced',
+    (attacker) => {
+      for (const k of [-12, 0, 12])
+        for (const l of [-12, 0, 12]) {
+          const draws = [0, 0, k, l];
+          const board = layout([attacker, 'balanced'], () => draws.shift()!);
+          for (let dx = -85; dx <= 85; dx += 5) {
+            const dy = -Math.sqrt(KICKOFF_MAX_SHOT ** 2 - dx * dx);
+            const move = roundedShot(4, dx, dy, KICKOFF_MAX_SHOT);
+            expect(simulate(board, { seat: 0, ...move }).goal).not.toBe(0);
+          }
+        }
+    },
+  );
+
+  // A checksum of one seeded Normal game per formation pair: any change to formations, the bot
+  // or physics changes the snapshot, so it shows up in review.
+  it('plays the same seeded game for every formation pair', () => {
+    const lcg = (seed: number) => () =>
+      (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const results: string[] = [];
+    for (const a of FORMATION_IDS)
+      for (const b of FORMATION_IDS) {
+        const rngs = [lcg(11), lcg(29)];
+        const play = (state: State, seat: Seat, move: CapsMove) => {
+          const result = applyMove(state, seat, move);
+          if (!result.ok) throw Error(result.reason);
+          return result.state;
+        };
+        let state = initialState(0, undefined, 4242, true);
+        state = play(play(state, 0, { formation: a }), 1, { formation: b });
+        while (!outcome(state))
+          state = play(
+            state,
+            state.turn,
+            chooseMove(state, state.turn, 'normal', rngs[state.turn]!),
+          );
+        const last = state.last!;
+        // The final shot and a sum of the positions it was taken from.
+        const before = [...last.before.caps, last.before.ball].reduce(
+          (sum, p, n) => sum + (n + 1) * (p.x * 1009 + p.y),
+          0,
+        );
+        results.push(
+          `${a}/${b} ${state.score.join('-')} in ${state.shots}; last ${last.seat}:${last.cap} ${last.dx},${last.dy} from ${before}`,
+        );
+      }
+    expect(results).toMatchSnapshot();
   });
 });

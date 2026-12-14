@@ -1,0 +1,22 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Cap Football formations (ADR 0023) > plays the same seeded game for every formation pair 1`] = `
+[
+  "balanced/balanced 0-2 in 28; last 1:2 35,823 from 22501364",
+  "balanced/attacking 0-2 in 28; last 1:2 -501,654 from 19918613",
+  "balanced/defensive 2-1 in 37; last 0:0 202,-954 from 19094205",
+  "balanced/diamond 1-2 in 60; last 1:2 -270,740 from 19904429",
+  "attacking/balanced 2-0 in 37; last 0:4 472,-802 from 25516932",
+  "attacking/attacking 0-2 in 16; last 1:1 -694,310 from 16917860",
+  "attacking/defensive 0-2 in 16; last 1:0 916,167 from 18746895",
+  "attacking/diamond 2-1 in 27; last 0:1 562,-734 from 15828710",
+  "defensive/balanced 2-0 in 7; last 0:2 592,-500 from 18411317",
+  "defensive/attacking 2-1 in 15; last 0:3 -62,-842 from 19142617",
+  "defensive/defensive 2-0 in 17; last 0:4 308,-857 from 20056638",
+  "defensive/diamond 1-2 in 12; last 1:2 840,497 from 17614646",
+  "diamond/balanced 2-0 in 29; last 0:1 484,-801 from 17124497",
+  "diamond/attacking 0-2 in 6; last 1:1 322,733 from 16718686",
+  "diamond/defensive 2-0 in 15; last 0:2 99,-905 from 17984001",
+  "diamond/diamond 0-2 in 10; last 1:1 852,482 from 23577874",
+]
+`;
