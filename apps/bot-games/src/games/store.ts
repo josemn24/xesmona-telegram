@@ -208,6 +208,8 @@ export interface CreateGameInput<State> {
   createdBy: number;
   status: 'waiting' | 'playing';
   state: State;
+  /** `statePublic(engine, state)` (ADR 0023). Required, so no caller can forget it. */
+  statePublic: boolean;
   players: NewPlayer[];
   mode?: Mode;
   botLevel?: BotLevel;
@@ -238,6 +240,7 @@ export async function createGame<State>(
     ...(input.botLevel && { p_bot_level: input.botLevel }),
     ...(input.inlineMessageId && { p_inline_message_id: input.inlineMessageId }),
     ...(input.chatInstance && { p_chat_instance: input.chatInstance }),
+    p_state_public: input.statePublic,
   });
   if (error) fail('createGame', error);
   return data?.id ? findGame<State>(db, input.gameType, data.id) : undefined;
@@ -263,12 +266,14 @@ export async function attachMessage(
  * Returns undefined when the version no longer matches (someone else changed the game). A casual
  * game starts at once. A competitive one (ADR 0019) goes to `status`: 'lobby' when both players
  * tap "Ready", or 'playing' for a game whose first phase is its lobby (`lobbyKind`).
+ * `statePublic` is `statePublic(engine, state)` (ADR 0023).
  */
 export async function joinGame<State>(
   db: Db,
   game: Game<State>,
   user: Pick<User, 'id' | 'first_name' | 'username'>,
   state: State,
+  statePublic: boolean,
   status: 'lobby' | 'playing' = 'playing',
 ): Promise<Game<State> | undefined> {
   const { data, error } = await db.rpc('join_game', {
@@ -278,16 +283,19 @@ export async function joinGame<State>(
     p_display_name: displayName(user),
     p_state: asJson(state),
     p_status: status,
+    p_state_public: statePublic,
   });
   if (error) fail('joinGame', error);
   return data?.id ? findGame<State>(db, game.gameType, data.id) : undefined;
 }
 
+/** `statePublic` is `statePublic(engine, state)` (ADR 0023). */
 export async function startVsBot<State>(
   db: Db,
   game: Game<State>,
   level: BotLevel,
   state: State,
+  statePublic: boolean,
 ): Promise<Game<State> | undefined> {
   const { data, error } = await db.rpc('start_vs_bot', {
     p_game_id: game.id,
@@ -295,6 +303,7 @@ export async function startVsBot<State>(
     p_bot_level: level,
     p_bot_name: BOT_PLAYER_NAME,
     p_state: asJson(state),
+    p_state_public: statePublic,
   });
   if (error) fail('startVsBot', error);
   return data?.id ? findGame<State>(db, game.gameType, data.id) : undefined;
@@ -302,6 +311,8 @@ export async function startVsBot<State>(
 
 export interface SaveInput<State> {
   state: State;
+  /** `statePublic(engine, state)` (ADR 0023). Required, so no caller can forget it. */
+  statePublic: boolean;
   status: 'playing' | 'finished';
   round: number;
   moves: SavedMove[];
@@ -330,6 +341,7 @@ export async function saveGame<State>(
     p_game_id: game.id,
     p_expected_version: game.version,
     p_state: asJson(input.state),
+    p_state_public: input.statePublic,
     p_status: input.status,
     p_round: input.round,
     p_moves: asJson(input.moves),

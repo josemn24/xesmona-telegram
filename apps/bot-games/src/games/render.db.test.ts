@@ -73,6 +73,7 @@ describe.skipIf(!url || !key)('message renders (local database)', () => {
   /** A two-player game with a chat message, waiting or playing. */
   async function newGame(status: 'waiting' | 'playing' = 'playing'): Promise<Game<State>> {
     const game = await createGame<State>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: ticTacToe.type,
       createdBy: ADA.id,
@@ -106,6 +107,7 @@ describe.skipIf(!url || !key)('message renders (local database)', () => {
     const result = ticTacToe.applyMove(game.state, game.state.turn, cell);
     if (!result.ok) throw new Error(result.reason);
     const saved = await saveGame(db, game, {
+      statePublic: false,
       state: result.state,
       status: 'playing',
       round: 0,
@@ -163,6 +165,7 @@ describe.skipIf(!url || !key)('message renders (local database)', () => {
   /** Ends the game in a draw: a status change. */
   async function finish(game: Game<State>) {
     const saved = await saveGame(db, game, {
+      statePublic: false,
       state: game.state,
       status: 'finished',
       round: 0,
@@ -194,6 +197,7 @@ describe.skipIf(!url || !key)('message renders (local database)', () => {
     expect(await pending(game.id)).toHaveLength(0);
 
     const noMessage = await createGame<State>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: ticTacToe.type,
       createdBy: ADA.id,

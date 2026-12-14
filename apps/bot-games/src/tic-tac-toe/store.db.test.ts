@@ -34,6 +34,7 @@ describe.skipIf(!url || !key)('tic-tac-toe store (local database)', () => {
 
   async function newGame(input: Partial<CreateGameInput<State>> = {}): Promise<Game<State>> {
     const game = await createGame<State>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: ticTacToe.type,
       createdBy: ADA.id,
@@ -68,6 +69,7 @@ describe.skipIf(!url || !key)('tic-tac-toe store (local database)', () => {
     });
     const save = (cell: number) =>
       saveGame(db, game, {
+        statePublic: false,
         state: { cells: game.state.cells.map((c, i) => (i === cell ? 0 : c)), turn: 1 },
         status: 'playing',
         round: 0,
@@ -94,8 +96,8 @@ describe.skipIf(!url || !key)('tic-tac-toe store (local database)', () => {
   it('only one of two players can join a waiting game', async () => {
     const game = await newGame();
     const results = await Promise.all([
-      joinGame(db, game, BEN, initialState(0)),
-      joinGame(db, game, CY, initialState(0)),
+      joinGame(db, game, BEN, initialState(0), false),
+      joinGame(db, game, CY, initialState(0), false),
     ]);
     expect(results.filter(Boolean)).toHaveLength(1);
     const joined = await findGame<State>(db, ticTacToe.type, game.id);

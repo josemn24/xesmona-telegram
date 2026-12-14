@@ -84,6 +84,18 @@ export function awaitingSeats<State extends TurnState>(
   return engine.outcome(state) ? [] : [state.turn];
 }
 
+/**
+ * Whether every seat may see `state`, stored with it as `games.state_public` so the Realtime
+ * broadcast may carry it (ADR 0023): the engine's `isPublic`, false without one. Engines without
+ * `viewFor` don't need it: `game_state_is_public` lists them.
+ */
+export function statePublic<State extends TurnState>(
+  engine: Pick<GameEngine<State, unknown, string>, 'isPublic'>,
+  state: State,
+): boolean {
+  return engine.isPublic?.(state) ?? false;
+}
+
 /** Vs bot the human (seat 0) always starts; two players take turns starting each round. */
 export function startingSeat(mode: Mode, round: number): Seat {
   return mode === 'vs_bot' || round % 2 === 0 ? 0 : 1;

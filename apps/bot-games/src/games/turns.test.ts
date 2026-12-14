@@ -39,11 +39,27 @@ describe('nextTurn', () => {
       ok: true,
       save: {
         state: board('....x....', 1),
+        statePublic: false,
         round: 2,
         moves: [{ seat: 0, move: { cell: 4 } }],
         status: 'playing',
       },
     });
+  });
+
+  // ADR 0023: a state's `isPublic` goes with it, computed after the bot's replies, so the bot's
+  // formation that completes Cap Football's setup makes the save public.
+  it("saves the engine's isPublic of the state after the bot's replies", () => {
+    // Public when the board holds an even number of marks: after the human's move it doesn't,
+    // after the bot's reply it does.
+    const even = {
+      ...ticTacToe,
+      isPublic: (s: State) => s.cells.filter((c) => c !== null).length % 2 === 0,
+    };
+    const vsBotTurn = nextTurn(even, gameOf(board('.........', 0), vsBot), 0, { cell: 4 }, first);
+    expect(vsBotTurn).toMatchObject({ ok: true, save: { statePublic: true } });
+    const pvpTurn = nextTurn(even, gameOf(board('.........', 0)), 0, { cell: 4 });
+    expect(pvpTurn).toMatchObject({ ok: true, save: { statePublic: false } });
   });
 
   it('refuses moves in a game that is not being played', () => {
@@ -78,6 +94,7 @@ describe('nextTurn', () => {
       ok: true,
       save: {
         state: board('o...x....', 0),
+        statePublic: false,
         round: 2,
         moves: [
           { seat: 0, move: { cell: 4 } },

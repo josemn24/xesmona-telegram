@@ -109,6 +109,7 @@ describe.skipIf(!url || !key)('rock, paper, scissors handlers (local database)',
   /** A two-player game in progress, shown in a chat message. */
   async function playing(): Promise<{ game: Game; messageId: number }> {
     const game = await createGame(db, {
+      statePublic: false,
       botId: 'games',
       gameType: rockPaperScissors.type,
       createdBy: ADA.id,

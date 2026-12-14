@@ -5,6 +5,7 @@ import type { Db } from '@xesmona/contracts';
 import {
   BOT_LEVELS,
   startingSeat,
+  statePublic,
   type BotLevel,
   type GameEngine,
   type Mode,
@@ -352,7 +353,11 @@ export function registerInvitations<State extends TurnState>(
 ): void {
   const { engine, prefix } = game;
   const view = chatView(game, miniAppUrl);
-  const initial = (mode: Mode, round = 0) => engine.initialState(startingSeat(mode, round));
+  /** A round's first state, and whether every seat may see it (ADR 0023). */
+  const initial = (mode: Mode, round = 0) => {
+    const state = engine.initialState(startingSeat(mode, round));
+    return { state, statePublic: statePublic(engine, state) };
+  };
   const find = (id: string) => findGame<State>(db, engine.type, id);
   const pattern = (action: string, rest: string) => new RegExp(`^${prefix}${action}:${rest}$`);
 
@@ -412,7 +417,7 @@ export function registerInvitations<State extends TurnState>(
           gameType: engine.type,
           createdBy: from.id,
           status: 'waiting',
-          state: initial('pvp'),
+          ...initial('pvp'),
           players: [
             { seat: 0, kind: 'human', telegramUserId: from.id, displayName: displayName(from) },
           ],
@@ -437,7 +442,8 @@ export function registerInvitations<State extends TurnState>(
     await upsertUser(db, ctx.from);
     // Where a competitive game waits for its players (ADR 0019); a casual one starts at once.
     const lobby = lobbyKind(engine) === 'ready' ? 'lobby' : 'playing';
-    const joined = await joinGame(db, invitation, ctx.from, initial('pvp'), lobby);
+    const first = initial('pvp');
+    const joined = await joinGame(db, invitation, ctx.from, first.state, first.statePublic, lobby);
     if (!joined) return toast(ctx, MESSAGES.started);
     await showGame(ctx, joined, show);
   });
@@ -465,7 +471,8 @@ export function registerInvitations<State extends TurnState>(
     level: BotLevel,
     show: (current: Game<State>) => GameView,
   ) {
-    const started = await startVsBot(db, invitation, level, initial('vs_bot'));
+    const first = initial('vs_bot');
+    const started = await startVsBot(db, invitation, level, first.state, first.statePublic);
     if (!started) return toast(ctx, MESSAGES.started);
     await showGame(ctx, started, show);
   }
@@ -534,7 +541,7 @@ export function registerInvitations<State extends TurnState>(
       const created = await createGame<State>(db, {
         ...common,
         mode: 'pvp',
-        state: initial('pvp'),
+        ...initial('pvp'),
         players: [
           creator,
           {
@@ -567,7 +574,7 @@ export function registerInvitations<State extends TurnState>(
       ...common,
       mode: 'vs_bot',
       botLevel: level,
-      state: initial('vs_bot'),
+      ...initial('vs_bot'),
       players: [creator, { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME }],
     });
     if (!created) return toast(ctx, MESSAGES.started);
@@ -587,7 +594,7 @@ export function registerInvitations<State extends TurnState>(
     if (current.clock) return toast(ctx, MESSAGES.noRematch);
     const round = current.round + 1;
     const saved = await saveGame(db, current, {
-      state: initial(current.mode ?? 'pvp', round),
+      ...initial(current.mode ?? 'pvp', round),
       status: 'playing',
       round,
       moves: [],

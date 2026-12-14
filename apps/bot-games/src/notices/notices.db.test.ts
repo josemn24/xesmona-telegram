@@ -70,6 +70,7 @@ describe.skipIf(!url || !key)('turn notices (local database)', () => {
   /** An invitation posted with `/four` in `chatId`, joined by Bruno when `join` is set. */
   async function invitation(chatId = GROUP_ID): Promise<Game<State>> {
     const game = await createGame<State>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: fourInARow.type,
       createdBy: ADA.id,
@@ -87,7 +88,7 @@ describe.skipIf(!url || !key)('turn notices (local database)', () => {
 
   async function started(chatId = GROUP_ID): Promise<Game<State>> {
     const waiting = await invitation(chatId);
-    const joined = await joinGame(db, waiting, BRUNO, fourInARow.initialState(0));
+    const joined = await joinGame(db, waiting, BRUNO, fourInARow.initialState(0), false);
     if (!joined) throw new Error('stale');
     return joined;
   }
@@ -101,6 +102,7 @@ describe.skipIf(!url || !key)('turn notices (local database)', () => {
     const result = fourInARow.applyMove(game.state, game.state.turn, column);
     if (!result.ok) throw new Error(result.reason);
     const saved = await saveGame(db, game, {
+      statePublic: false,
       state: result.state,
       status,
       round: 0,
@@ -155,6 +157,7 @@ describe.skipIf(!url || !key)('turn notices (local database)', () => {
 
   it('schedules nothing vs bot, inline or in a private chat', async () => {
     const vsBot = await createGame<State>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: fourInARow.type,
       createdBy: ADA.id,
@@ -175,6 +178,7 @@ describe.skipIf(!url || !key)('turn notices (local database)', () => {
     await move(vsBotAttached, 3);
 
     const inline = await createGame<State>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: fourInARow.type,
       createdBy: ADA.id,
@@ -348,6 +352,7 @@ describe.skipIf(!url || !key)('turn notice job (local database)', () => {
     competitive?: { lobby: 'lobby' | 'playing' },
   ): Promise<Game<S>> {
     const game = await createGame<S>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: engine.type,
       createdBy: JOB_ADA.id,
@@ -369,6 +374,7 @@ describe.skipIf(!url || !key)('turn notice job (local database)', () => {
       waiting,
       JOB_BRUNO,
       engine.initialState(0),
+      false,
       competitive?.lobby,
     );
     if (!joined) throw new Error('stale');
@@ -383,6 +389,7 @@ describe.skipIf(!url || !key)('turn notice job (local database)', () => {
     const result = fourInARow.applyMove(game.state, game.state.turn, column);
     if (!result.ok) throw new Error(result.reason);
     const saved = await saveGame(db, game, {
+      statePublic: false,
       state: result.state,
       status,
       round: 0,

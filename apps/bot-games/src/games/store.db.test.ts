@@ -37,6 +37,7 @@ describe.skipIf(!url || !key)('game store with four in a row (local database)', 
 
   it('saves one of two moves with the same version, in the engine format', async () => {
     const game = await createGame<State>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: fourInARow.type,
       createdBy: ADA.id,
@@ -57,6 +58,7 @@ describe.skipIf(!url || !key)('game store with four in a row (local database)', 
       const result = fourInARow.applyMove(game.state, 0, column);
       if (!result.ok) throw new Error(result.reason);
       return saveGame(db, game, {
+        statePublic: false,
         state: result.state,
         status: 'playing',
         round: 0,
