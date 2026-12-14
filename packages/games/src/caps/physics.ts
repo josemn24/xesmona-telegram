@@ -45,7 +45,6 @@ export const DEFAULTS = {
   friction: 0.007,
   bounce: 0.8,
   ballMass: 0.6,
-  forwardY: 645,
 };
 export type Tuning = typeof DEFAULTS;
 
@@ -58,21 +57,6 @@ export const POSTS = [
 
 export function mirror({ x, y }: Point): Point {
   return { x: WIDTH - x, y: HEIGHT - y };
-}
-
-export function kickoff(tuning = DEFAULTS, offset = () => 0): Position {
-  const x = 120 + offset(),
-    y = tuning.forwardY + offset();
-  const u = 205 + offset(),
-    v = 790 + offset();
-  const bottom = [
-    { x: 300, y: 928 },
-    { x: u, y: v },
-    { x: WIDTH - u, y: v },
-    { x, y },
-    { x: WIDTH - x, y },
-  ];
-  return { caps: [...bottom, ...bottom.map(mirror)], ball: { x: 300, y: 500 } };
 }
 
 interface Disc extends Point {

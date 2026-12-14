@@ -37,7 +37,6 @@ const settings = [
   ['friction', 'Friction', 0.002, 0.02, 0.001],
   ['bounce', 'Bounce', 0.3, 1, 0.05],
   ['ballMass', 'Ball mass', 0.3, 1, 0.05],
-  ['forwardY', 'Forward line', 550, 680, 5],
   ['pull', 'Full pull (px)', 32, 110, 1],
   ['touch', 'Pick radius (px)', 18, 36, 1],
 ] as const;
@@ -148,7 +147,6 @@ export default function Lab() {
                 onChange={(e) => {
                   const next = { ...tuning, [key]: Number(e.target.value) };
                   setTuning(next);
-                  if (key === 'forwardY') reset(next);
                 }}
               />
             </label>

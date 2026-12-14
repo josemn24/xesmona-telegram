@@ -6,6 +6,7 @@ import { TEAM, type Move } from './physics';
 
 export * from './physics';
 export * from './engine';
+export * from './formations';
 
 const moveSchema = z.strictObject({
   cap: z

@@ -4,12 +4,12 @@ import {
   MAX_SHOT,
   MIN_SHOT,
   TEAM,
-  kickoff,
   simulate,
   type Move,
   type Position,
   type Shot,
 } from './physics';
+import { layout } from './formations';
 
 export const WIN = 2;
 export const SHOT_LIMIT = 60;
@@ -29,8 +29,8 @@ export type MoveError =
 // Park–Miller advances four times per formation. Only creation needs entropy:
 // a prediction and the server must agree even when a bot replies in the same save.
 const modulus = 2147483647;
-function restart(tuning: typeof DEFAULTS, seed: number) {
-  const position = kickoff(tuning, () => {
+function restart(seed: number) {
+  const position = layout(['f3', 'f3'], () => {
     seed = (seed * 16807) % modulus;
     return Math.floor((seed / modulus) * (2 * KICKOFF_VARIATION + 1)) - KICKOFF_VARIATION;
   });
@@ -52,12 +52,13 @@ export function roundedShot(cap: number, x: number, y: number, limit: number): M
   return { cap, dx, dy };
 }
 
+// The kick-off layout no longer depends on tuning; the parameter keeps callers' positions.
 export function initialState(
   turn: Seat,
-  tuning = DEFAULTS,
+  _tuning = DEFAULTS,
   seed = 1 + Math.floor(Math.random() * (modulus - 1)),
 ): State {
-  return { ...restart(tuning, seed), score: [0, 0], shots: 0, turn, last: null };
+  return { ...restart(seed), score: [0, 0], shots: 0, turn, last: null };
 }
 
 export function outcome(state: State): Outcome {
@@ -94,7 +95,7 @@ export function applyMove(
     state: {
       ...(goal === null
         ? { ...end, isKickoff: false, formationSeed: state.formationSeed ?? 1 }
-        : restart(tuning, state.formationSeed ?? 1)),
+        : restart(state.formationSeed ?? 1)),
       turn: other(seat),
       shots: state.shots + 1,
       score,
