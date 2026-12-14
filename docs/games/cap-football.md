@@ -246,9 +246,9 @@ note above).
 ## Formations
 
 Planned in [ADR 0023](../adr/0023-cap-football-formations.md), with an
-implementation plan in parts: [part 1, the engine](../plans/cap-football-formations.md) (built)
-and [part 2, public state per save](../plans/cap-football-formations-part-2.md); until it is
-switched on every match uses
+implementation plan in parts: [part 1, the engine](../plans/cap-football-formations.md) and
+[part 2, public state per save](../plans/cap-football-formations-part-2.md), both built; until
+the setup is switched on (part 4) every match uses
 F3 (see [The pitch](#the-pitch)).
 
 - **Four formations:** Balanced 1–2–2 (deeper than F3, which goes), Attacking 1–1–3,
@@ -321,9 +321,12 @@ and Hard scores over 80 against Easy. Matches against the bot never affect ranki
 
 ## Spectators and visibility
 
-Nothing is hidden: no `viewFor`, and `caps` goes in `game_state_is_public`
-(`supabase/schemas/30_realtime.sql`) so broadcasts carry the state. With formations
-(ADR 0023), the choices are hidden until both are in; after that the state is public again.
+Only the formation setup is hidden (ADR 0023): `viewFor` replaces the opponent's choice with
+null until both are in, and spectators see only who has chosen. Outside the setup the view is
+the state. Every save stores `isPublic(state)` as `games.state_public`, and the Realtime
+trigger (`supabase/schemas/30_realtime.sql`) sends the state when it is true. `caps` is not in
+`game_state_is_public`. The Mini App predicts and animates the player's own shot whenever its
+snapshot is public, which until part 4 is always.
 
 ## Open questions
 

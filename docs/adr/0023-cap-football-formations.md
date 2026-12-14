@@ -1,6 +1,7 @@
 # ADR 0023: Choosing a formation in Cap Football
 
-- Status: proposed (2026-12-14); not built
+- Status: proposed (2026-12-14); parts 1 (engine) and 2 (public state per save) built, setup
+  not switched on
 - Builds on: ADR 0005 (play vs bot), ADR 0009 (Mini App sessions and Realtime), ADR 0014
   (simultaneous, hidden moves), ADR 0016 (per-seat views), ADR 0018 (turn notifications),
   ADR 0019 (competitive mode), ADR 0022 (deterministic physics)
@@ -86,6 +87,11 @@ Two properties of the game make the choice harder than in Sink the Fleet:
      state again and the player's own shot is predicted and animated at once, as today.
 
    Engines without `isPublic` behave as before: Sink the Fleet stays hidden throughout.
+
+   Built in part 2: `statePublic(engine, state)` in `packages/games`, a required field of every
+   save in `games/store.ts`, `p_state_public` on the five functions that write `state`, and
+   `isHidden` in the Mini App's `games/status.ts`. `caps` left the list, and a data migration
+   marked its existing rows public.
 
 6. **In the Mini App.**
    - The setup screen shows four cards, each a to-scale drawing of the formation with the real

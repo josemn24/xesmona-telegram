@@ -1,8 +1,8 @@
 # Plan: Cap Football formations, part 1 (the engine)
 
 Status: A–E built on `feature/caps-formations` (2026-12-14). `pnpm check` passes, and
-`CAPS_BALANCE=1` meets ADR 0023's criteria. Rounds still start with F3. Part 2 is planned in
-[its own plan](cap-football-formations-part-2.md), which also takes over `useGame` per snapshot
+`CAPS_BALANCE=1` meets ADR 0023's criteria. Rounds still start with F3. Part 2 is built too, in
+[its own plan](cap-football-formations-part-2.md), which also took over `useGame` per snapshot
 from part 3. Parts 3–4 are not started.
 
 ## Context

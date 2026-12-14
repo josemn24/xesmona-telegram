@@ -61,3 +61,8 @@ the same time, so a fleet move can lose the version race to the other player's.
   a list instead of growing the `case`.
 - Hidden games cost one more request per move and show no optimistic move; their boards show
   the pending move instead.
+- Later: a game whose secrets last only part of a round can say so with `isPublic(state)`
+  ([ADR 0023](0023-cap-football-formations.md), Cap Football's formation setup). Every save
+  stores it in `games.state_public`, the trigger also sends `state` when it is true, and
+  `useGame` decides per snapshot whether it can predict moves. A game without `isPublic` stays
+  hidden throughout, as described here.

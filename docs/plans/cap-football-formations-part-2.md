@@ -1,7 +1,9 @@
 # Plan: Cap Football formations, part 2 (public state per save)
 
-Status: planned (2026-12-14), not started. Part 1 (the engine) is built on
-`feature/caps-formations`: see [part 1](cap-football-formations.md).
+Status: A–E built on `feature/caps-formations` (2026-12-14), after
+[part 1](cap-football-formations.md). `pnpm check` passes with the database tests running
+against the local Supabase, and a local match in the browser plays as before. The setup is
+still off; parts 3–4 are not started.
 
 ## Context
 
@@ -37,7 +39,7 @@ screen, rematch, the last choice and the Lab.
 | ---- | --------------------------------------------------------------------------- | -------------------------------------------------- |
 | 1    | Formations, setup phase, bot choice, views, balance tests (built)           | `packages/games`, `apps/bot-games` tests           |
 | 2    | `state_public`, Realtime trigger, `useGame` per snapshot, wiring (**this**) | `supabase`, `apps/bot-games`, `apps/miniapp-games` |
-| 3    | Setup screen, rematch, remembering the last choice, Lab                     | `apps/miniapp-games`                               |
+| 3    | Setup screen, `CapsView` in the screen, rematch, last choice, Lab           | `apps/miniapp-games`                               |
 | 4    | Switch the setup on, play tests on phones, docs, later remove F3            | all                                                |
 
 ## How the work is delivered
@@ -186,8 +188,9 @@ No engine has `isPublic` yet, so nothing changes in the Mini App after this step
 
 `apps/miniapp-games/src/caps/CapsScreen.tsx`:
 
-- `useGame`'s `View` becomes `CapsView`. After setup it is the state, so the pitch, playback
-  and prediction keep working with no other change. The setup screen itself is part 3.
+- No change, as built. `useGame`'s `View` stays `State`: outside the setup the view is the
+  state, and the setup is still off. Part 3 switches it to `CapsView` with the setup screen,
+  the first screen that reads `ready` or a null formation.
 
 Tests:
 
@@ -234,12 +237,28 @@ The server serves the Mini App, so both change in one deploy. Apply the migratio
 - Switching `caps.initialState` to `setup = true`, the competitive setup lobby, turn notices
   for the setup, the chat message during setup, play tests and removing F3 (part 4).
 
+## Results
+
+- **Database.** The generated migration dropped the five old signatures before creating the
+  new ones, so no overload is left. A second `db diff` finds no changes. The `game_state_is_public`
+  change is a `create or replace`, which keeps its privileges, so step D needed only a data
+  migration.
+- **Tests.** `store.db.test.ts` checks that the five functions store the argument, false when
+  left out, casual and competitive. `realtime.db.test.ts` checks the trigger with a synthetic
+  state, then a Cap Football round with the setup through `playTurn`: the first formation
+  broadcasts no state, the second and the first kick-off do, with both formations. The Cap
+  Football handler test checks `state_public` after joining, starting vs bot, shots and a
+  rematch, and that both players' snapshots equal the stored state.
+- **Browser.** A local two-player match opened with `?devInitData`. Ada's shot animated at once
+  with a single `POST`. Ben's shot, posted from outside, arrived by broadcast with no `GET`
+  (fetches and visibility changes logged in the page), and the console stayed clean.
+
 ## Done when
 
-- [ ] A–E committed on `feature/caps-formations`, and `pnpm check` passes with the database
+- [x] A–E committed on `feature/caps-formations`, and `pnpm check` passes with the database
       tests running against the local Supabase.
-- [ ] `game_state_is_public` no longer lists `caps`, and a Cap Football save broadcasts its
+- [x] `game_state_is_public` no longer lists `caps`, and a Cap Football save broadcasts its
       state because its `state_public` is true.
-- [ ] A Cap Football save during setup, made in a test, broadcasts no state.
-- [ ] In the Mini App, Cap Football plays as before: own shots predicted and animated, the
+- [x] A Cap Football save during setup, made in a test, broadcasts no state.
+- [x] In the Mini App, Cap Football plays as before: own shots predicted and animated, the
       opponent's shots by broadcast with no extra fetch.
