@@ -6,6 +6,7 @@ import {
   isTMA,
   miniApp,
   mockTelegramEnv,
+  retrieveLaunchParams,
   swipeBehavior,
   themeParams,
   viewport,
@@ -72,10 +73,19 @@ export async function initTelegram() {
   // Viewport size and expanded state (games will size their boards from it). Not awaited:
   // mounting asks Telegram for the size, which never answers in the mocked dev environment;
   // the viewport signals update when it does.
+  // Once mounted, it also exposes the viewport height and the safe areas as CSS variables
+  // (`--tg-viewport-*`), which the fullscreen layout pads with.
   if (viewport.mount.isAvailable()) {
-    void viewport.mount().catch((error: unknown) => {
-      console.warn('[miniapp] viewport mount failed', error);
-    });
+    void viewport
+      .mount()
+      .then(() => {
+        if (viewport.bindCssVars.isAvailable() && !viewport.isCssVarsBound()) {
+          viewport.bindCssVars();
+        }
+      })
+      .catch((error: unknown) => {
+        console.warn('[miniapp] viewport mount failed', error);
+      });
   }
   // In games, prevent a vertical swipe from closing the Mini App by accident.
   if (swipeBehavior.mount.isAvailable()) {
@@ -87,6 +97,32 @@ export async function initTelegram() {
   if (closingBehavior.mount.isAvailable()) closingBehavior.mount();
 
   miniApp.ready();
+}
+
+// Fullscreen hides Telegram's own header so a game can use the whole screen. Only on phones: on
+// desktop it would fill the monitor. Clients without it keep the expanded window.
+
+function onPhone() {
+  try {
+    const platform = retrieveLaunchParams().tgWebAppPlatform;
+    return platform === 'ios' || platform === 'android';
+  } catch {
+    return false;
+  }
+}
+
+export function enterFullscreen() {
+  if (!onPhone() || !viewport.requestFullscreen.isAvailable() || viewport.isFullscreen()) return;
+  void viewport.requestFullscreen().catch((error: unknown) => {
+    console.warn('[miniapp] fullscreen refused', error);
+  });
+}
+
+export function exitFullscreen() {
+  if (!viewport.exitFullscreen.isAvailable() || !viewport.isFullscreen()) return;
+  void viewport.exitFullscreen().catch((error: unknown) => {
+    console.warn('[miniapp] leaving fullscreen failed', error);
+  });
 }
 
 // Haptics: the events of games/feedback.ts. Each call checks that the client has haptics, so on

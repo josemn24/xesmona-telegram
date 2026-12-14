@@ -54,6 +54,13 @@ export interface GameEngine<State extends TurnState, Move, MoveError extends str
    */
   viewFor?(state: State, seat: Seat | null): unknown;
   /**
+   * For a game with `viewFor` whose secrets last only part of a round: true when every seat's
+   * view is the whole state, so broadcasts may carry it and clients may predict moves again.
+   * Clients call it on their view, so it must be false on any view that hides something
+   * (ADR 0023). Without it, a game with `viewFor` is hidden throughout.
+   */
+  isPublic?(state: State): boolean;
+  /**
    * True for a move either seat may make in any order, which can't conflict with the other
    * seat's (ADR 0014). A save of such a move that loses the version race is retried on the
    * fresh game instead of being refused as stale.
@@ -75,6 +82,18 @@ export function awaitingSeats<State extends TurnState>(
 ): Seat[] {
   if (engine.awaiting) return engine.awaiting(state);
   return engine.outcome(state) ? [] : [state.turn];
+}
+
+/**
+ * Whether every seat may see `state`, stored with it as `games.state_public` so the Realtime
+ * broadcast may carry it (ADR 0023): the engine's `isPublic`, false without one. Engines without
+ * `viewFor` don't need it: `game_state_is_public` lists them.
+ */
+export function statePublic<State extends TurnState>(
+  engine: Pick<GameEngine<State, unknown, string>, 'isPublic'>,
+  state: State,
+): boolean {
+  return engine.isPublic?.(state) ?? false;
 }
 
 /** Vs bot the human (seat 0) always starts; two players take turns starting each round. */

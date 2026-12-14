@@ -4,7 +4,7 @@
 // differs (the chat also queues a redraw). In a competitive game the save also runs the clock
 // (ADR 0019): this says who moved and whose clock runs next, the database measures the time.
 import type { Db } from '@xesmona/contracts';
-import { other, type GameEngine, type Seat, type TurnState } from '@xesmona/games';
+import { other, statePublic, type GameEngine, type Seat, type TurnState } from '@xesmona/games';
 import { runningSeatAfter } from '@xesmona/games/clock';
 import type { Game, SavedMove } from './model';
 import { RefusedError, saveGame, type SaveInput } from './store';
@@ -105,7 +105,16 @@ export function nextTurn<State extends TurnState, Move, MoveError extends string
 
   return {
     ok: true,
-    save: { state, round: game.round, moves, ...outcomeFields(engine, state), ...clock },
+    save: {
+      state,
+      // On the state after the bot's replies: vs bot, the bot's formation completes the setup
+      // and makes the state public in the same save (ADR 0023).
+      statePublic: statePublic(engine, state),
+      round: game.round,
+      moves,
+      ...outcomeFields(engine, state),
+      ...clock,
+    },
   };
 }
 

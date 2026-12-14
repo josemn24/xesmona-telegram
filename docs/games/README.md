@@ -16,6 +16,7 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 | Dice game (original)  | Planned     | Mini App          | 6              | To be decided                       | [ideas.md](ideas.md#dice-game)                   |
 | Checkers              | Idea        | Mini App          | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [ideas.md](ideas.md#checkers)                    |
 | Sink the Fleet        | Implemented | Mini App          | Outside phases | Easy, Normal, Hard (probability)    | [sink-the-fleet.md](sink-the-fleet.md)           |
+| Cap Football          | Implemented | Mini App          | Outside phases | Easy, Normal, Hard (shot search)    | [cap-football.md](cap-football.md)               |
 | Five in a row         | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#five-in-a-row)               |
 | Mills                 | Idea        | Mini App          | Not scheduled  | Minimax                             | [ideas.md](ideas.md#mills)                       |
 | Hex                   | Idea        | Mini App          | Not scheduled  | To be decided (MCTS for Hard)       | [ideas.md](ideas.md#hex)                         |
@@ -63,16 +64,17 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
   [ADR 0019](../adr/0019-competitive-mode.md)). A new Mini App game gets the mode by adding
   its preset there.
 - **Naming.** Use generic or original names. Avoid trademarks: "Connect Four", "Quoridor",
-  "Barricade", "Battleship".
+  "Barricade", "Battleship", "Soccer Stars".
 
 ## Choosing the delivery for a new game
 
-| If the game…                                     | Prefer                                         |
-| ------------------------------------------------ | ---------------------------------------------- |
-| Fits a small grid of buttons (about 8×8 at most) | Chat: no Mini App, works in any chat           |
-| Needs drag, hidden information or animation      | Mini App                                       |
-| Has long turns or many moves per turn            | Mini App (fewer message edits)                 |
-| Is real time                                     | Out of scope for now: the server is turn based |
+| If the game…                                     | Prefer                                          |
+| ------------------------------------------------ | ----------------------------------------------- |
+| Fits a small grid of buttons (about 8×8 at most) | Chat: no Mini App, works in any chat            |
+| Needs drag, hidden information or animation      | Mini App                                        |
+| Has long turns or many moves per turn            | Mini App (fewer message edits)                  |
+| Is real time                                     | Out of scope for now: the server is turn based  |
+| Uses physics (shots that slide and bounce)       | Mini App, with deterministic physics (ADR 0022) |
 
 ## Adding a game
 

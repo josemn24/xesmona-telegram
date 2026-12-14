@@ -1,6 +1,12 @@
 // What every game screen shows from a snapshot: player names and the status line, plus the merge
 // of a Realtime broadcast. Pure, so they are tested without a DOM.
-import { BOT_LEVEL_NAMES, type Outcome, type Seat, type TurnState } from '@xesmona/games';
+import {
+  BOT_LEVEL_NAMES,
+  type GameEngine,
+  type Outcome,
+  type Seat,
+  type TurnState,
+} from '@xesmona/games';
 import type { GameBroadcast, GameSnapshot } from '@xesmona/games/api';
 
 /** 'Ada', 'Ada (you)', 'Bot (Hard)', or '…' for a seat nobody has taken yet. */
@@ -11,6 +17,19 @@ export function playerName<State>(snapshot: GameSnapshot<State>, seat: Seat): st
     return `Bot${snapshot.botLevel ? ` (${BOT_LEVEL_NAMES[snapshot.botLevel]})` : ''}`;
   }
   return seat === snapshot.you ? `${player.displayName} (you)` : player.displayName;
+}
+
+/**
+ * True when `view`, a snapshot's state, may hide something: the engine has `viewFor` and its
+ * `isPublic` doesn't say this view is the whole state (ADR 0016, ADR 0023). A hidden snapshot
+ * can't run the engine, so its moves wait for the server and its outcome is the saved one.
+ */
+export function isHidden<State extends TurnState>(
+  engine: Pick<GameEngine<State, unknown, string>, 'type' | 'viewFor' | 'isPublic'>,
+  view: unknown,
+): boolean {
+  // `isPublic` answers false on any view that hides something, so it may read a view.
+  return engine.viewFor !== undefined && !(engine.isPublic?.(view as State) ?? false);
 }
 
 /** The viewer can move now. */

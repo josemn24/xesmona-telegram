@@ -1,6 +1,6 @@
 # ADR 0020: Admin metrics in a private Mini App
 
-- Status: accepted (2026-12-10), not built yet
+- Status: accepted (2026-12-10); built and merged to `main`
 - Builds on: ADR 0001 (monorepo), ADR 0003 (Vite for Mini Apps), ADR 0007 (opening Mini Apps),
   ADR 0009 (Mini App sessions)
 - Plan: [plans/admin-metrics.md](../plans/admin-metrics.md)

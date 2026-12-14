@@ -15,6 +15,9 @@ export interface SignInitDataInput {
  */
 export function signInitData(input: SignInitDataInput, botToken: string): string {
   const params = new URLSearchParams();
+  // The Mini App SDK expects this field even in mockTelegramEnv. It must be
+  // present before hashing, just like the other launch fields.
+  params.set('signature', 'dev');
   params.set('auth_date', String(Math.floor((input.authDate ?? new Date()).getTime() / 1000)));
   params.set('user', JSON.stringify(input.user));
   if (input.startParam) params.set('start_param', input.startParam);

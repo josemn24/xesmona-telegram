@@ -11,6 +11,8 @@
     "./rock-paper-scissors": "./src/rock-paper-scissors/index.ts",
     "./dots-and-boxes": "./src/dots-and-boxes/index.ts",
     "./fleet": "./src/fleet/index.ts",
+    "./caps": "./src/caps/index.ts",
+    "./caps/reference": "./src/caps/reference.ts",
     "./api": "./src/api.ts",
     "./clock": "./src/clock.ts"
   },

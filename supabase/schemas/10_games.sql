@@ -19,7 +19,7 @@ create table public.games (
   bot_id text not null references public.bots (id),
   game_type text not null check (game_type in (
     'tic-tac-toe', 'four-in-a-row', 'walls', 'wall-race', 'rock-paper-scissors',
-    'dots-and-boxes', 'fleet'
+    'dots-and-boxes', 'fleet', 'caps'
   )),
   -- Null while the invitation is waiting for a second player or the vs-bot choice.
   mode text check (mode in ('pvp', 'vs_bot')),
@@ -30,6 +30,11 @@ create table public.games (
     check (status in ('waiting', 'lobby', 'playing', 'finished', 'expired')),
   -- Engine state (pure JSON, owned by the game's engine).
   state jsonb not null,
+  -- True when every seat may see `state` although the engine has `viewFor`: the engine's
+  -- `isPublic(state)`, which the server stores with every state it writes (ADR 0023). The
+  -- Realtime trigger then sends the state (30_realtime.sql). False for engines without
+  -- `isPublic`; a forgotten value costs the players a fetch, never a leak.
+  state_public boolean not null default false,
   -- Incremented on every accepted change; travels in callback_data (optimistic concurrency).
   version integer not null default 0 check (version >= 0),
   result text check (result in ('win', 'draw')),

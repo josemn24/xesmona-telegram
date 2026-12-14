@@ -178,8 +178,13 @@ describe('inline results', () => {
         title: 'Sink the Fleet',
         description: 'Challenge someone or play vs the bot',
       },
+      {
+        id: 'cf-challenge',
+        title: 'Cap Football',
+        description: 'Challenge someone or play vs the bot',
+      },
     ]);
-    expect(results).toHaveLength(7);
+    expect(results).toHaveLength(8);
   });
 
   it('carry a tip to use the command when asked from a group, for Mini App games only', () => {

@@ -1,7 +1,9 @@
 // State of one game in the Mini App, for any engine: the snapshot from the lookup, live updates
 // from Realtime, and optimistic moves with the shared engine. The server's answer always wins.
-// A game with hidden information (`viewFor`, ADR 0016) holds the player's view, not the state:
-// its moves wait for the server, and its broadcasts carry no state, so they trigger a fetch.
+// A game with hidden information (`viewFor`, ADR 0016) holds the player's view, not the state.
+// While that view hides something (`isHidden`: no `isPublic`, or `isPublic` false, ADR 0023) its
+// moves wait for the server, and its broadcasts carry no state, so they trigger a fetch. Once
+// `isPublic` says the view is the whole state, moves are predicted again as in any public game.
 // Every change the player sees also gets its haptic (games/feedback.ts).
 import type { GameEngine, TurnState } from '@xesmona/games';
 import type { FlaggedResponse, GameSnapshot, MoveRequest } from '@xesmona/games/api';
@@ -13,7 +15,7 @@ import { feel, rejected } from '../telegram';
 import { ApiError, GENERIC_ERROR, messageFor } from './errors';
 import { feedbackFor, type GameFeedback, type Seen } from './feedback';
 import { startPresence } from './presence';
-import { applyBroadcast, savedOutcome } from './status';
+import { applyBroadcast, isHidden, savedOutcome } from './status';
 
 /** A game with no haptics of its own; one object, so the feedback effect runs only on changes. */
 const NO_FEEDBACK = {};
@@ -23,6 +25,18 @@ const NO_FEEDBACK = {};
  * move gives the turn back, which would buzz again right after the error.
  */
 const QUIET_AFTER_REJECTED_MS = 1500;
+
+/** Opt-in for games that animate moves over time. The receiver is a stable reducer
+ * dispatch so even changes batched into one React render arrive in order. */
+export interface PresentationEvent<View> {
+  type: 'prediction' | 'confirmed' | 'refresh' | 'rejected';
+  snapshot: GameSnapshot<View>;
+}
+
+interface Presentation<View> {
+  shown: GameSnapshot<View>;
+  onUpdate: (event: PresentationEvent<View>) => void;
+}
 
 /**
  * `initial` is the lookup's snapshot, so opening a game makes no extra request (ADR 0012).
@@ -40,8 +54,10 @@ export function useGame<
   initial: GameSnapshot<View>,
   moveErrors?: Partial<Record<MoveError, string>>,
   game: GameFeedback<View> = NO_FEEDBACK,
+  presentation?: Presentation<View>,
 ) {
-  const hidden = engine.viewFor !== undefined;
+  const onUpdate = presentation?.onUpdate;
+  // Decided per snapshot: Cap Football hides only its formation setup (ADR 0023).
   const [snapshot, setSnapshot] = useState(initial);
   const [notice, setNotice] = useState<string>();
   const [channel, setChannel] = useState<ChannelStatus>('connecting');
@@ -53,51 +69,64 @@ export function useGame<
   // The version a flag was last asked at: one call per running clock at zero.
   const flaggedAt = useRef<number>(undefined);
   // The latest server version seen: older answers or broadcasts never overwrite newer state.
-  const serverVersion = useRef(initial.version);
+  const confirmed = useRef(initial);
+  // Ignore a GET started before a shot or before its rejection, even if it
+  // returns the same version as the last confirmed board.
+  const generation = useRef(0);
+  const predicting = useRef(false);
   // When the last move was refused (see QUIET_AFTER_REJECTED_MS).
   const rejectedAt = useRef(0);
   const gameId = initial.id;
   const path = `/${engine.type}/${gameId}`;
 
-  const accept = useCallback((next: GameSnapshot<View>) => {
-    if (next.version < serverVersion.current) return;
-    serverVersion.current = next.version;
-    setSnapshot(next);
-  }, []);
+  const accept = useCallback(
+    (next: GameSnapshot<View>, source: 'confirmed' | 'refresh' = 'confirmed') => {
+      if (next.version < confirmed.current.version) return;
+      if (
+        onUpdate &&
+        source === 'refresh' &&
+        predicting.current &&
+        next.version === confirmed.current.version
+      )
+        return;
+      confirmed.current = next;
+      predicting.current = false;
+      setSnapshot(next);
+      onUpdate?.({ type: source, snapshot: next });
+    },
+    [onUpdate],
+  );
 
   // State is only set in the promise callbacks, never synchronously.
-  const refresh = useCallback(
-    () =>
-      api<GameSnapshot<View>>(path).then(
-        (next) => {
-          // A refresh is the source of truth, even at the same version (drops optimistic state).
-          if (next.version < serverVersion.current) return;
-          serverVersion.current = next.version;
-          setSnapshot(next);
-        },
-        (error: unknown) => {
-          // An expired session won't recover; other failures wait for the next refresh.
-          if (error instanceof ApiError && error.status === 401) {
-            setNotice(messageFor(error, GENERIC_ERROR));
-          }
-        },
-      ),
-    [path],
-  );
+  const refresh = useCallback(() => {
+    const request = generation.current;
+    return api<GameSnapshot<View>>(path).then(
+      (next) => {
+        if (onUpdate && request !== generation.current && next.version <= confirmed.current.version)
+          return;
+        accept(next, 'refresh');
+      },
+      (error: unknown) => {
+        // An expired session won't recover; other failures wait for the next refresh.
+        if (error instanceof ApiError && error.status === 401) {
+          setNotice(messageFor(error, GENERIC_ERROR));
+        }
+      },
+    );
+  }, [accept, onUpdate, path]);
 
   useEffect(() => {
     const unsubscribe = subscribeToGame<View>(
       gameId,
       (payload) => {
         // Checked outside the updater: React may call updaters twice, so they stay pure.
-        if (payload.version <= serverVersion.current) return;
+        if (payload.version <= confirmed.current.version) return;
         // No state in the broadcast (hidden information): fetch this player's view.
         if (payload.state === null) {
           void refresh();
           return;
         }
-        serverVersion.current = payload.version;
-        setSnapshot((current) => applyBroadcast(current, payload));
+        accept(applyBroadcast(confirmed.current, payload));
       },
       (status) => {
         setChannel(status);
@@ -123,7 +152,7 @@ export function useGame<
       window.removeEventListener('online', onOnline);
       offActivated();
     };
-  }, [gameId, refresh]);
+  }, [gameId, refresh, accept]);
 
   // While a player has a running game on screen, the server knows they're watching and sends
   // them no turn notice in the group (ADR 0018). Spectators and finished games send nothing.
@@ -154,11 +183,11 @@ export function useGame<
     async (move: Move) => {
       if (snapshot.you === null || sending) return;
       setNotice(undefined);
-      if (hidden) {
+      if (isHidden(engine, snapshot.state)) {
         // The view can't run the engine, and only the server knows what the move does.
         setPending(move);
       } else {
-        // Without `viewFor` the snapshot holds the engine's state (View = State).
+        // A snapshot that hides nothing holds the engine's state (View = State).
         const optimistic = engine.applyMove(snapshot.state as unknown as State, snapshot.you, move);
         if (!optimistic.ok) {
           const message = moveErrors?.[optimistic.reason];
@@ -169,7 +198,13 @@ export function useGame<
           }
           return;
         }
-        setSnapshot({ ...snapshot, state: optimistic.state as unknown as View });
+        const predicted = { ...snapshot, state: optimistic.state as unknown as View };
+        if (onUpdate) {
+          generation.current++;
+          predicting.current = true;
+          onUpdate({ type: 'prediction', snapshot: predicted });
+        }
+        setSnapshot(predicted);
       }
       setSending(true);
       try {
@@ -182,6 +217,14 @@ export function useGame<
           accept((error.body as FlaggedResponse).game as GameSnapshot<View>);
           return;
         }
+        if (onUpdate) {
+          // A newer broadcast can beat a lost HTTP answer. Never undo that shot.
+          if (confirmed.current.version > snapshot.version) return;
+          generation.current++;
+          predicting.current = false;
+          setSnapshot(confirmed.current);
+          onUpdate({ type: 'rejected', snapshot: confirmed.current });
+        }
         setNotice(messageFor(error, GENERIC_ERROR));
         rejectedAt.current = Date.now();
         rejected();
@@ -191,7 +234,7 @@ export function useGame<
         setPending(undefined);
       }
     },
-    [accept, engine, hidden, moveErrors, path, refresh, sending, snapshot],
+    [accept, engine, moveErrors, onUpdate, path, refresh, sending, snapshot],
   );
 
   // "Ready" in a competitive game's ready lobby (ADR 0019); the answer or the broadcast shows it.
@@ -231,31 +274,32 @@ export function useGame<
   }, [live]);
 
   // A game lost on time has no outcome in its state: the saved result says it (ADR 0019).
+  const shown = presentation?.shown ?? snapshot;
   const outcome = useMemo(
     () =>
-      hidden
-        ? savedOutcome(snapshot)
-        : (engine.outcome(snapshot.state as unknown as State) ?? savedOutcome(snapshot)),
-    [engine, hidden, snapshot],
+      isHidden(engine, shown.state)
+        ? savedOutcome(shown)
+        : (engine.outcome(shown.state as unknown as State) ?? savedOutcome(shown)),
+    [engine, shown],
   );
 
   // The last snapshot the player felt, starting with the one they opened: nothing buzzes on load,
   // and a change felt once (StrictMode runs effects twice) is not felt again.
-  const felt = useRef<Seen<View>>({ snapshot, outcome });
+  const felt = useRef<Seen<View>>({ snapshot: shown, outcome });
   useEffect(() => {
-    const next = { snapshot, outcome };
+    const next = { snapshot: shown, outcome };
     const feedback = feedbackFor(felt.current, next, game);
     felt.current = next;
     if (!feedback) return;
     const justRejected = Date.now() - rejectedAt.current < QUIET_AFTER_REJECTED_MS;
     if (feedback.kind === 'yourTurn' && justRejected) return;
     feel(feedback);
-  }, [game, outcome, snapshot]);
+  }, [game, outcome, shown]);
 
   const clock = useMemo(
     () => ({ skewMs: serverSkewMs, ready, readying, flag }),
     [flag, ready, readying],
   );
 
-  return { snapshot, outcome, notice, channel, sending, pending, play, clock };
+  return { snapshot, outcome, notice, channel, sending, pending, play, clock, refresh };
 }

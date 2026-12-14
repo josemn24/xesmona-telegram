@@ -1,0 +1,88 @@
+/* Fills the cell its parent gives it (a flex item) and spans the screen's width: the lawn's apron
+   reaches the edges. Room to pull a cap on the wall comes from the edge zoom (Pitch.tsx). */
+.caps-stadium {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  flex: 1 1 0;
+  min-height: 0;
+  container-type: size;
+  isolation: isolate;
+  padding-block: 6px 14px;
+  background: radial-gradient(ellipse at 50% 40%, #22624a, #0c312b 78%, #081f20);
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.caps-field {
+  display: block;
+  /* WebViews without container units: the old estimate of the height left. */
+  width: min(100%, max(144px, calc((100dvh - 205px - env(safe-area-inset-top)) * 0.5745)));
+  width: min(100cqw, 100cqh * 632 / 1100);
+  aspect-ratio: 632/1100;
+  overflow: visible;
+  pointer-events: none;
+  transition: transform 160ms ease-out;
+}
+.caps-ready {
+  animation: caps-breathe 2.4s ease-in-out infinite;
+  opacity: 0.5;
+}
+.caps-power {
+  position: absolute;
+  width: 44%;
+  bottom: 4px;
+  height: 5px;
+  border-radius: 4px;
+  background: #102428;
+  overflow: hidden;
+}
+.caps-power div {
+  height: 100%;
+  background: linear-gradient(90deg, #acffce, #ffed69, #ffad4b);
+}
+.caps-goal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: #031e2022;
+  border-radius: inherit;
+}
+.caps-goal span {
+  border-block: 4px solid;
+  padding: 0.24em 1em;
+  color: white;
+  background: #07232cde;
+  text-shadow: 0 2px 2px #062024;
+  font-size: clamp(1.7rem, 8vw, 2.4rem);
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  transform: skew(-9deg);
+  animation: caps-pop 0.35s ease-out both;
+}
+@keyframes caps-breathe {
+  50% {
+    opacity: 0.14;
+  }
+}
+@keyframes caps-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6) skew(-9deg);
+  }
+  65% {
+    transform: scale(1.1) skew(-9deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caps-ready,
+  .caps-goal span {
+    animation: none;
+  }
+  .caps-field {
+    transition: none;
+  }
+}

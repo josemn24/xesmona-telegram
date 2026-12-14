@@ -29,6 +29,12 @@ variant, the same simultaneous-choice mechanic with 0–5 fingers and the parity
 stays an idea: it fits better as a mode of that game, or as a way to decide who starts other
 duels, than as a game of its own.
 
+## Cap Football
+
+Designed on its own page: [cap-football.md](cap-football.md). Table football with flat caps,
+one flick per turn, played in the Mini App with deterministic physics
+([ADR 0022](../adr/0022-deterministic-physics.md)).
+
 ## Checkers
 
 - **Status:** idea. The strongest candidate among the grid games below.
@@ -129,3 +135,4 @@ Add one line each; promote to a section when someone commits to it.
 | Mills                 | Phases, compound moves                           |
 | Hex                   | Hexagonal grid, swap rule                        |
 | Chess                 | Large state, rich move encoding, many draw rules |
+| Cap Football          | Continuous moves, physics, replaying a shot      |

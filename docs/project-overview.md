@@ -12,13 +12,17 @@ first game with a real engine of its own.
 
 Per-game rules, bots and ideas live in [games/](games/README.md); this is the summary.
 
-| Game          | Where it's played         | What it's for                                                                                                                         |
-| ------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Tic-tac-toe   | Chat: 3×3 inline keyboard | MVP, also playable vs bot. Validates the bot, persistence, move versioning and concurrency without a Mini App.                        |
-| Four in a row | Mini App                  | Trivial engine (7×6 with gravity): validates the full Mini App pipeline (`initData` → JWT → Realtime). First version of `GameEngine`. |
-| Walls         | Mini App                  | Pawn race and wall placement. Non-trivial engine; settles `GameEngine`.                                                               |
-| Wall Race     | Mini App                  | Walls variant on a 9×11 board: both pawns start at the bottom and race to the top. Same engine, a second layout.                      |
-| Dice          | Mini App                  | Dice game with its own name and design (not "Barricade", a registered trademark).                                                     |
+| Game                  | Where it's played         | What it's for                                                                                                                         |
+| --------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Tic-tac-toe           | Chat: 3×3 inline keyboard | MVP, also playable vs bot. Validates the bot, persistence, move versioning and concurrency without a Mini App.                        |
+| Four in a row         | Mini App                  | Trivial engine (7×6 with gravity): validates the full Mini App pipeline (`initData` → JWT → Realtime). First version of `GameEngine`. |
+| Walls                 | Mini App                  | Pawn race and wall placement. Non-trivial engine; settles `GameEngine`.                                                               |
+| Wall Race             | Mini App                  | Walls variant on a 9×11 board: both pawns start at the bottom and race to the top. Same engine, a second layout.                      |
+| Rock, paper, scissors | Chat: inline keyboard     | First game with simultaneous, hidden moves (ADR 0014).                                                                                |
+| Dots and boxes        | Mini App                  | First game with extra turns (ADR 0015).                                                                                               |
+| Sink the Fleet        | Mini App                  | First game with hidden information in the Mini App: clients get per-seat views (ADR 0016).                                            |
+| Cap Football          | Mini App                  | Physics and continuous moves. Casual games against a friend or the bot (ADR 0022).                                                    |
+| Dice                  | Mini App                  | Dice game with its own name and design (not "Barricade", a registered trademark).                                                     |
 
 **Walls** (own name and design; don't use "Quoridor", a registered trademark): 9×9 board; each
 player moves their pawn to the opposite side or places two-square walls to slow down the
@@ -27,8 +31,8 @@ search on every placement). 2 players first; 4 players later.
 
 ## Play vs bot
 
-Every game can be played against the bot, so nobody needs a second person to play, in any chat
-(including Saved Messages through inline mode). Decision in
+All implemented games support a bot opponent in any chat, including
+Saved Messages through inline mode. See
 [ADR 0005](adr/0005-play-vs-bot.md).
 
 - **Levels:** Easy (random moves), Normal (wins when it can, blocks your win, otherwise
@@ -134,9 +138,8 @@ the message once.
    [plans/phase-4b-wall-race.md](plans/phase-4b-wall-race.md)): released (2026-12-04), merged
    to `main` with its migration pushed; still to do: the checklist in
    production (the commands menu is now published by the server). **4c, the bot** for both games
-   ([plans/phase-4c-walls-bot.md](plans/phase-4c-walls-bot.md)): code done (2026-12-04) on
-   `feature/walls-bot`, Easy, Normal and Hard for Walls and Wall Race; still to do: the check in
-   Telegram with the test bot, then the release._
+   ([plans/phase-4c-walls-bot.md](plans/phase-4c-walls-bot.md)): Easy, Normal and Hard for Walls
+   and Wall Race, built (2026-12-04) and merged to `main`._
 5. **Second bot or module (e.g. polls, or single-player puzzles in their own bot,
    [ADR 0011](adr/0011-separate-bot-for-single-player-games.md)):** the module SDK is
    extracted.
@@ -164,14 +167,21 @@ production yet,
 opened with `/admin` from the games bot and limited to the Telegram ids in
 `BOT_GAMES_ADMIN_IDS` (only the owner for now), that shows aggregate metrics from the database:
 active players and groups, games per game, `@bot` vs commands, unanswered invitations and
-abandoned games (designed 2026-12-10, not started,
+abandoned games (designed and built 2026-12-10, merged to `main`,
 [ADR 0020](adr/0020-admin-metrics-mini-app.md), plan in
 [plans/admin-metrics.md](plans/admin-metrics.md)). Friends' tournament: a one-off for one group
 of 16 friends, a 7-round league with one table and single-game knockouts for the top 8,
 competitive by default, followed on a public, read-only site (`apps/tournament`) whose data is a
-file edited by hand, with nothing in the bot (designed 2026-12-10; site built 2026-12-10 with sample data on
-`feature/friends-tournament`, not deployed; real players, draw and launch still to do,
+file edited by hand, with nothing in the bot (designed 2026-12-10; site built with sample data and
+merged to `main`, served by the server at `/apps/tournament/`; real players, draw and launch
+still to do,
 [ADR 0021](adr/0021-friends-tournament-site.md), plan in
 [plans/friends-tournament.md](plans/friends-tournament.md)).
+
+[Cap Football](games/cap-football.md) supports casual matches against a person or the bot at
+three levels. It uses
+the same physics on the server and in the Mini App ([ADR 0022](adr/0022-deterministic-physics.md)).
+[Validation](spikes/cap-football-results.md) includes balance checks and tracks testing on
+iPhone and Mac. Competitive mode is deferred.
 
 **Backlog:** chess.

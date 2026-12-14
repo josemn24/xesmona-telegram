@@ -38,9 +38,26 @@ interface GameShellProps<State extends TurnState> {
   status?: string | undefined;
   /** A competitive game's lobby and clocks (`useGame`'s `clock`). */
   clock?: ClockControls;
+  /**
+   * A full-screen board (Cap Football): no page scroll, the board takes the height left and the
+   * whole width, and the page clears Telegram's fullscreen safe areas.
+   */
+  immersive?: boolean;
+  /** Replaces the status line with the game's own row; receives the status text. */
+  footer?: (status: string) => ReactNode;
   /** The board. */
   children: ReactNode;
 }
+
+// The bound `--tg-viewport-*` variables (telegram.ts): device safe area plus the band of
+// Telegram's own buttons in fullscreen. Zero outside fullscreen, so `env()` and 1rem still apply.
+const immersivePadding = {
+  height: 'var(--tg-viewport-height, 100dvh)',
+  paddingTop:
+    'max(1rem, env(safe-area-inset-top), calc(var(--tg-viewport-safe-area-inset-top, 0px) + var(--tg-viewport-content-safe-area-inset-top, 0px)))',
+  paddingBottom:
+    'max(0.75rem, env(safe-area-inset-bottom), calc(var(--tg-viewport-safe-area-inset-bottom, 0px) + var(--tg-viewport-content-safe-area-inset-bottom, 0px)))',
+};
 
 export function GameShell<State extends TurnState>({
   snapshot,
@@ -53,6 +70,8 @@ export function GameShell<State extends TurnState>({
   seatBelow,
   status,
   clock: controls,
+  immersive = false,
+  footer,
   children,
 }: GameShellProps<State>) {
   const starting = startingSeat(snapshot.mode ?? 'pvp', snapshot.round);
@@ -75,11 +94,20 @@ export function GameShell<State extends TurnState>({
       />
     );
   const command = GAME_COMMANDS[snapshot.gameType];
+  const statusLine = status ?? statusText(snapshot, outcome, sending);
+  const inset = immersive ? 'px-4' : '';
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+    <main
+      className={
+        immersive
+          ? 'mx-auto flex max-w-md flex-col gap-2 overflow-hidden'
+          : 'mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]'
+      }
+      style={immersive ? immersivePadding : undefined}
+    >
       {/* Each player gets half the header, so a long name only shortens its own half. */}
-      <header className="flex items-center gap-2 text-sm">
+      <header className={`flex items-center gap-2 text-sm ${inset}`}>
         {[starting, other(starting)].map((seat) => (
           <span
             key={seat}
@@ -126,24 +154,28 @@ export function GameShell<State extends TurnState>({
           readying={controls.readying}
         />
       ) : (
-        <div className="relative">
+        <div className={immersive ? 'relative flex min-h-0 flex-1 flex-col' : 'relative'}>
           {children}
           {showClocks && controls && <StartCountdown clock={clock} skewMs={controls.skewMs} />}
         </div>
       )}
 
-      <p className="text-center text-lg font-semibold" aria-live="polite">
-        {status ?? statusText(snapshot, outcome, sending)}
-      </p>
-      {notice && <p className="text-tg-hint text-center text-sm">{notice}</p>}
+      {footer ? (
+        <div className={inset}>{footer(statusLine)}</div>
+      ) : (
+        <p className="text-center text-lg font-semibold" aria-live="polite">
+          {statusLine}
+        </p>
+      )}
+      {notice && <p className={`text-tg-hint text-center text-sm ${inset}`}>{notice}</p>}
       {channel === 'offline' && snapshot.status === 'playing' && (
-        <p className="text-tg-hint text-center text-xs">
+        <p className={`text-tg-hint text-center text-xs ${inset}`}>
           Live updates paused; the board refreshes when you come back.
         </p>
       )}
       {(snapshot.status === 'finished' ||
         (snapshot.clock !== null && snapshot.status === 'expired')) && (
-        <div className="flex flex-col items-center gap-2">
+        <div className={`flex flex-col items-center gap-2 ${inset}`}>
           <p className="text-tg-hint text-center text-sm">
             {snapshot.clock
               ? `Start another with ${command ? `/${command}` : "the game's command"} in the chat.`

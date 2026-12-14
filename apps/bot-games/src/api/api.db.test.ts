@@ -20,6 +20,7 @@ import {
   type State as FleetState,
 } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
+import { caps, initialState as capsRound, type State as CapsState } from '@xesmona/games/caps';
 import { ticTacToe } from '@xesmona/games/tic-tac-toe';
 import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
 import { signInitData } from '@xesmona/telegram-auth/testing';
@@ -93,6 +94,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
   async function newGame(players: NewPlayer[], extra: { botLevel?: 'easy' } = {}) {
     const game = await createGame<State>(db, {
+      statePublic: false,
       botId: 'games',
       gameType: fourInARow.type,
       createdBy: ADA.id,
@@ -143,6 +145,52 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
       expect(await (await post(auth(ADA, twoDaysAgo))).json()).toEqual({ code: 'expired' });
     });
+  });
+
+  it('saves one Cap Football shot per version and returns its replay to the rival', async () => {
+    const game = await createGame<CapsState>(db, {
+      statePublic: true,
+      botId: 'games',
+      gameType: caps.type,
+      createdBy: ADA.id,
+      status: 'playing',
+      mode: 'pvp',
+      // A placed round: the setup is covered in caps/handlers.db.test.ts.
+      state: capsRound(0),
+      players: [
+        { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+        { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
+      ],
+    });
+    if (!game) throw Error('no game');
+    created.push(game.id);
+    const url = `/caps/${game.id}`;
+    const send = (user: typeof ADA, cap = 3, dx = 300) =>
+      app.request(url + '/moves', {
+        method: 'POST',
+        headers: { ...auth(user), 'content-type': 'application/json' },
+        body: JSON.stringify({ version: game.version, move: { cap, dx, dy: -350 } }),
+      });
+    expect((await send(CY)).status).toBe(403);
+    expect((await send(ADA, 5)).status).toBe(422);
+    expect((await send(ADA, 3, 400)).status).toBe(422);
+    const attempts = await Promise.all([send(ADA), send(ADA)]);
+    expect(attempts.map((r) => r.status).sort()).toEqual([200, 409]);
+    const get = async (user: typeof ADA) =>
+      (await app.request(url, { headers: auth(user) })).json() as Promise<GameSnapshot<CapsState>>;
+    const rival = await get(BEN);
+    expect(rival).toMatchObject({
+      you: 1,
+      version: game.version + 1,
+      state: {
+        turn: 1,
+        shots: 1,
+        last: { seat: 0, cap: 3, before: { caps: game.state.caps, ball: game.state.ball } },
+      },
+    });
+    expect(await get(CY)).toMatchObject({ you: null, state: rival.state });
+    const { data } = await db.from('game_moves').select('move').eq('game_id', game.id);
+    expect(data).toEqual([{ move: { cap: 3, dx: 300, dy: -350 } }]);
   });
 
   describe('moves', () => {
@@ -229,6 +277,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     async function wallsGame(state: Partial<WallsState> = {}) {
       const game = await createGame<WallsState>(db, {
+        statePublic: false,
         botId: 'games',
         gameType: walls.type,
         createdBy: ADA.id,
@@ -307,6 +356,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     it('vs bot saves the move and the bot reply as two versions', async () => {
       const game = await createGame<WallsState>(db, {
+        statePublic: false,
         botId: 'games',
         gameType: walls.type,
         createdBy: ADA.id,
@@ -341,6 +391,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     async function raceGame(state: Partial<WallsState> = {}) {
       const game = await createGame<WallsState>(db, {
+        statePublic: false,
         botId: 'games',
         gameType: wallRace.type,
         createdBy: ADA.id,
@@ -419,6 +470,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     async function fleetGame(state: Partial<FleetState> = {}) {
       const game = await createGame<FleetState>(db, {
+        statePublic: false,
         botId: 'games',
         gameType: fleet.type,
         createdBy: ADA.id,
@@ -492,6 +544,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     it('vs bot, places the bot fleet with the human one and keeps it hidden', async () => {
       const game = await createGame<FleetState>(db, {
+        statePublic: false,
         botId: 'games',
         gameType: fleet.type,
         createdBy: ADA.id,
@@ -555,6 +608,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
 
     it('does not find malformed ids, unknown ids or games without a Mini App', async () => {
       const chatGame = await createGame(db, {
+        statePublic: false,
         botId: 'games',
         gameType: ticTacToe.type,
         createdBy: ADA.id,
@@ -595,6 +649,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       expect((await presence(randomUUID(), ADA)).status).toBe(404);
       expect((await presence('not-a-uuid', ADA)).status).toBe(404);
       const chatGame = await createGame(db, {
+        statePublic: false,
         botId: 'games',
         gameType: ticTacToe.type,
         createdBy: ADA.id,
@@ -638,6 +693,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       status: 'lobby' | 'playing' = 'lobby',
     ): Promise<Game<S>> {
       const invitation = await createGame<S>(db, {
+        statePublic: false,
         botId: 'games',
         gameType: engine.type,
         createdBy: ADA.id,
@@ -650,7 +706,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       await attachMessage(db, invitation.id, GROUP_ID, messageId++);
       const attached = await findGame<S>(db, engine.type, invitation.id);
       const timed = attached && (await setTimeControl(db, attached, ADA.id, TC));
-      const joined = timed && (await joinGame(db, timed, BEN, timed.state, status));
+      const joined = timed && (await joinGame(db, timed, BEN, timed.state, false, status));
       if (!joined) throw new Error('not joined');
       return joined;
     }

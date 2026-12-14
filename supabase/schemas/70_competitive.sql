@@ -243,7 +243,8 @@ create function public.save_competitive_game(
   p_result text,
   p_winner_seat smallint,
   p_mover smallint,
-  p_running_seat smallint
+  p_running_seat smallint,
+  p_state_public boolean
 )
 returns public.games
 language plpgsql
@@ -289,7 +290,8 @@ begin
     v_lobby_over := not v_finished and cardinality(v_ready) = 2 and p_running_seat is not null;
 
     update public.games
-    set state = p_state, status = p_status, result = p_result, winner_seat = p_winner_seat,
+    set state = p_state, state_public = coalesce(p_state_public, false), status = p_status,
+      result = p_result, winner_seat = p_winner_seat,
       round = p_round, version = version + v_count, updated_at = now(),
       lobby_ready = v_ready,
       lobby_deadline = case when v_lobby_over or v_finished then null else lobby_deadline end,
@@ -324,7 +326,8 @@ begin
     -- An extra turn (Dots and boxes, a hit in Sink the Fleet) names the mover again: its clock
     -- keeps running from now, with the increment.
     update public.games
-    set state = p_state, status = p_status, result = p_result, winner_seat = p_winner_seat,
+    set state = p_state, state_public = coalesce(p_state_public, false), status = p_status,
+      result = p_result, winner_seat = p_winner_seat,
       round = p_round, version = version + v_count, updated_at = now(),
       clock_ms_0 = v_ms_0, clock_ms_1 = v_ms_1,
       clock_seat = case when not v_finished then p_running_seat end,

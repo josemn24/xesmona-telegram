@@ -128,6 +128,7 @@ describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {
   /** A two-player game in progress, shown in a chat message. */
   async function playing(): Promise<{ game: Game; messageId: number }> {
     const game = await createGame(db, {
+      statePublic: false,
       botId: 'games',
       gameType: ticTacToe.type,
       createdBy: ADA.id,
@@ -159,6 +160,7 @@ describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {
   /** A move saved without rendering, as when a handler stopped before its render. */
   async function moveWithoutRender(game: Game, cell: number): Promise<Game> {
     const saved = await saveGame<State>(db, game, {
+      statePublic: false,
       state: {
         cells: game.state.cells.map((c, i) => (i === cell ? game.state.turn : c)),
         turn: game.state.turn === 0 ? 1 : 0,

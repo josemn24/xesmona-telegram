@@ -12,6 +12,7 @@ export const SCREENS: Record<string, () => Promise<{ default: GameScreen }>> = {
   'wall-race': () => import('../walls/WallRaceScreen'),
   'dots-and-boxes': () => import('../dots-and-boxes/DotsAndBoxesScreen'),
   fleet: () => import('../fleet/FleetScreen'),
+  caps: () => import('../caps/CapsScreen'),
 };
 
 /** The loader of a game type's screen; undefined for a type this build doesn't know. */
@@ -29,4 +30,5 @@ export const GAME_COMMANDS: Record<string, string> = {
   'wall-race': 'wallsrace',
   'dots-and-boxes': 'boxes',
   fleet: 'fleet',
+  caps: 'caps',
 };

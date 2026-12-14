@@ -1,12 +1,21 @@
 import { initData, on, useSignal } from '@tma.js/sdk-react';
 import { gameIdFromHex, isGameIdHex, type GameLookup } from '@xesmona/games/api';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { api } from './api';
 import { GENERIC_ERROR, messageFor } from './games/errors';
 import { screenLoader, type GameScreen } from './games/screens';
 
+const Lab = import.meta.env.DEV ? lazy(() => import('./caps/Lab')) : null;
+
 export function App() {
   const startParam = useSignal(initData.startParam);
+  if (Lab && (startParam === 'caps_lab' || new URLSearchParams(location.search).has('capsLab'))) {
+    return (
+      <Suspense fallback={null}>
+        <Lab />
+      </Suspense>
+    );
+  }
 
   // `startapp` carries the game id as 32 hex chars (ADR 0007).
   if (startParam && isGameIdHex(startParam)) {

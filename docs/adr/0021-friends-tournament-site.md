@@ -1,7 +1,7 @@
 # ADR 0021: A friends' tournament on a public, hand-edited site
 
-- Status: accepted (2026-12-10); site built on `feature/friends-tournament` with sample data,
-  not deployed; real players, draw and launch still to do
+- Status: accepted (2026-12-10); site built with sample data and merged to `main`, served at
+  `/apps/tournament/`; real players, draw and launch still to do
 - Builds on: ADR 0001 (monorepo), ADR 0003 (Vite for Mini Apps), ADR 0019 (competitive mode)
 - Plan: [plans/friends-tournament.md](../plans/friends-tournament.md)
 

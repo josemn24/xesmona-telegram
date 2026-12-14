@@ -1,0 +1,150 @@
+import type { GameSnapshot } from '@xesmona/games/api';
+import {
+  simulate,
+  type State,
+  type Position,
+  type Tuning,
+  HZ,
+  TEAM,
+  DEFAULTS,
+  outcome,
+  type CapsView,
+} from '@xesmona/games/caps';
+import type { PresentationEvent } from '../games/useGame';
+
+/** A player's view: during the formation setup it hides the opponent's choice (ADR 0023). */
+export type Snapshot = GameSnapshot<CapsView>;
+export type Clip = { target: Snapshot; shot: NonNullable<State['last']>; bot: boolean };
+export type Playback = { shown: Snapshot; queue: Clip[]; recovering: boolean };
+export type Action =
+  PresentationEvent<CapsView> | { type: 'crossed' | 'complete'; shot: Clip['shot'] };
+
+export function open(shown: Snapshot): Playback {
+  return { shown, queue: [], recovering: false };
+}
+
+function samePosition(a: Position, b: Position) {
+  return (
+    a.caps.length === b.caps.length &&
+    a.ball.x === b.ball.x &&
+    a.ball.y === b.ball.y &&
+    a.caps.every((p, i) => p.x === b.caps[i]?.x && p.y === b.caps[i]?.y)
+  );
+}
+
+function sameShot(a: State['last'], b: State['last']) {
+  return (
+    a &&
+    b &&
+    a.seat === b.seat &&
+    a.cap === b.cap &&
+    a.dx === b.dx &&
+    a.dy === b.dy &&
+    samePosition(a.before, b.before)
+  );
+}
+
+/** Follow shots rather than versions: confirmations and metadata changes aren't new shots. */
+export function playback(current: Playback, event: Action): Playback {
+  const { shown, queue } = current;
+  if ('shot' in event) {
+    const active = queue[0];
+    if (!active || active.shot !== event.shot) return current;
+    return {
+      shown: active.target,
+      queue: event.type === 'crossed' ? queue : queue.slice(1),
+      recovering: false,
+    };
+  }
+  const next = event.snapshot;
+  const tail = queue.at(-1)?.target ?? shown;
+  if (next.round < tail.round || next.version < tail.version) return current;
+  if (event.type === 'rejected') return { ...open(next), recovering: true };
+  // The initial Realtime subscription refreshes the lookup. Pitch ties a drag to
+  // its board object, so replacing an unchanged board would cancel the first pull.
+  if (
+    event.type === 'refresh' &&
+    !queue.length &&
+    !current.recovering &&
+    next.round === shown.round &&
+    next.version === shown.version &&
+    next.status === 'playing' &&
+    next.state.shots === shown.state.shots &&
+    next.state.turn === shown.state.turn &&
+    next.state.score[0] === shown.state.score[0] &&
+    next.state.score[1] === shown.state.score[1] &&
+    samePosition(next.state, shown.state)
+  )
+    return open({ ...next, state: shown.state });
+  if (
+    event.type === 'refresh' ||
+    current.recovering ||
+    next.round !== tail.round ||
+    next.status === 'expired'
+  )
+    return open(next);
+  const a = tail.state,
+    b = next.state;
+  if (b.shots === a.shots) {
+    if (!sameShot(a.last, b.last) || !queue.length) return open(next);
+    // Keep the clip identity and timeline when a real response replaces a prediction.
+    const updated = queue.slice();
+    updated[updated.length - 1] = { ...queue.at(-1)!, target: next };
+    return { shown: shown === tail ? next : shown, queue: updated, recovering: false };
+  }
+  const shot = b.last;
+  if (!shot || b.shots !== a.shots + 1 || shot.seat !== a.turn || !samePosition(a, shot.before))
+    return open(next);
+  const bot =
+    event.type === 'confirmed' &&
+    next.mode === 'vs_bot' &&
+    next.players.some((p) => p.seat === shot.seat && p.kind === 'bot');
+  return { ...current, queue: [...queue, { target: next, shot, bot }] };
+}
+
+export const highlightMs = 500;
+export const celebrationMs = 1500;
+export const resetMs = 360;
+export function animate(shot: Clip['shot'], tuning: Tuning = DEFAULTS, bot = false) {
+  const frames: Position[] = [shot.before];
+  const result = simulate(shot.before, shot, tuning, (frame) => frames.push(frame));
+  const delay = bot ? highlightMs : 0;
+  return {
+    frames,
+    delay,
+    cap: shot.seat * TEAM + shot.cap,
+    goal: result.goal,
+    duration: delay + (result.steps * 1000) / HZ,
+    end: result.end,
+  };
+}
+
+export function sample(run: ReturnType<typeof animate>, target: State, ms: number) {
+  if (ms < run.delay)
+    return { position: run.frames[0]!, highlight: run.cap, crossed: false, done: false };
+  if (ms < run.duration) {
+    return {
+      position:
+        run.frames[Math.min(run.frames.length - 1, Math.floor(((ms - run.delay) * HZ) / 1000))]!,
+      crossed: false,
+      done: false,
+    };
+  }
+  if (run.goal === null) return { position: target, crossed: false, done: true };
+  const since = ms - run.duration;
+  if (since < celebrationMs) return { position: run.end, crossed: true, done: false };
+  if (outcome(target) || since >= celebrationMs + resetMs)
+    return { position: target, crossed: true, done: true };
+  const t = (since - celebrationMs) / resetMs;
+  const ease = t * t * (3 - 2 * t);
+  const lerp = (a: number, b: number) => a + (b - a) * ease;
+  const point = (p: Position['ball'], q: Position['ball']) => ({
+    x: lerp(p.x, q.x),
+    y: lerp(p.y, q.y),
+  });
+  const position = {
+    caps: run.end.caps.map((p, i) => point(p, target.caps[i]!)),
+    ball: point(run.end.ball, target.ball),
+  };
+  return { position, crossed: true, done: false };
+}

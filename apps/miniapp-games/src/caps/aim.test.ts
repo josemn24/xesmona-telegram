@@ -1,0 +1,102 @@
+import { describe, it, expect } from 'vitest';
+import { CAP, KICKOFF_MAX_SHOT, MAX_SHOT, MIN_SHOT, layout, mirror } from '@xesmona/games/caps';
+
+const kickoff = () => layout(['balanced', 'balanced']);
+import { aim, pick, firstContact, edgeZoom, EDGE_GUTTER, MIN_ZOOM } from './aim';
+
+// A drag that has left its touch-down point (CSS pixels).
+const MOVED = 100;
+
+describe('pulling a cap', () => {
+  const centre = { x: 32, y: 500 };
+  const board = kickoff();
+  board.caps[1] = centre;
+  const scale = 310 / 600;
+  it('can shoot at full power from the outside of the cap in a 390px viewport', () => {
+    const grab = { x: 0, y: 500 };
+    const release = { x: centre.x - 48 / scale, y: 500 };
+    expect(40 + release.x * scale).toBeGreaterThan(0);
+    expect(pick(board, 0, grab, scale)).toBe(1);
+    expect(aim(1, centre, MOVED, release, scale)).toEqual({ cap: 1, dx: MAX_SHOT, dy: 0 });
+  });
+  it('picks the nearest own piece and cancels taps and returns', () => {
+    const outside = { x: -5, y: 500 };
+    expect(pick(board, 0, outside, scale)).toBe(1);
+    expect(pick(board, 1, outside, scale)).toBeNull();
+    expect(aim(1, centre, 0, outside, scale)).toBeNull();
+    expect(aim(1, centre, MOVED, centre, scale)).toBeNull();
+  });
+  it('mirrors aim, and the guide ends where the edge first touches the ball', () => {
+    const grab = mirror(centre);
+    const move = aim(1, grab, MOVED, { x: grab.x + 150, y: 500 }, scale);
+    expect(move).toEqual({ cap: 1, dx: -MAX_SHOT, dy: 0 });
+    expect(firstContact(board, 1, { cap: 1, dx: 1000, dy: 0 })).toEqual({ x: 250, y: 500 });
+    expect(firstContact(board, 1, { cap: 1, dx: -1000, dy: 0 })).toEqual(centre);
+  });
+  it.each([KICKOFF_MAX_SHOT, MAX_SHOT])(
+    'keeps a full pull and diagonal rounding within %i',
+    (limit) => {
+      expect(
+        aim(1, centre, MOVED, { x: centre.x - 48 / scale, y: 500 }, scale, 48, limit)?.dx,
+      ).toBe(limit);
+      let valid = true;
+      for (let i = 0; i < 3600; i++) {
+        for (const d of [CAP + 0.1, 50, 96, 134]) {
+          const p = { x: centre.x + Math.cos(i) * d, y: centre.y + Math.sin(i) * d };
+          const shot = aim(1, centre, MOVED, p, scale, 48, limit)!;
+          const sq = shot.dx ** 2 + shot.dy ** 2;
+          if (
+            !Number.isInteger(shot.dx) ||
+            !Number.isInteger(shot.dy) ||
+            sq < MIN_SHOT ** 2 ||
+            sq > limit ** 2
+          )
+            valid = false;
+        }
+      }
+      expect(valid).toBe(true);
+    },
+  );
+});
+
+describe('edge zoom', () => {
+  // A 430 × 932 phone with the pitch drawn edge to edge (632 units across).
+  const viewport = { width: 430, height: 932 };
+  const scale = 430 / 632;
+  const box = { left: 0, top: 120, width: 430, height: 1100 * scale };
+  const need = 48 + EDGE_GUTTER;
+  const wall = (16 + CAP) * scale;
+  const after = (at: number, origin: number, s: number) => origin + s * (at - origin);
+
+  it('leaves a cap with room on every side alone', () => {
+    expect(edgeZoom({ x: 215, y: 500 }, box, viewport, need)).toBeNull();
+  });
+  it('shrinks towards the far side so a cap on the wall can be pulled fully', () => {
+    const cap = { x: wall, y: 500 };
+    const zoom = edgeZoom(cap, box, viewport, need)!;
+    expect(zoom.scale).toBeGreaterThan(0.9);
+    expect(zoom.scale).toBeLessThan(1);
+    expect(zoom.x).toBe(430);
+    expect(zoom.y).toBe(500 - box.top);
+    expect(after(cap.x, zoom.x, zoom.scale)).toBeCloseTo(need);
+    expect(after(cap.y, box.top + zoom.y, zoom.scale)).toBe(cap.y);
+    const right = edgeZoom({ x: 430 - wall, y: 500 }, box, viewport, need)!;
+    expect(right.x).toBe(0);
+    expect(right.scale).toBeCloseTo(zoom.scale);
+  });
+  it('handles both axes in a corner and never shrinks past the minimum', () => {
+    const cap = { x: wall, y: 920 };
+    const corner = edgeZoom(cap, box, viewport, need)!;
+    expect(corner.x).toBe(430);
+    expect(corner.y).toBe(0);
+    // The tighter axis decides; the other ends with more than enough room.
+    expect(after(cap.y, box.top, corner.scale)).toBeLessThanOrEqual(932 - need + 1e-9);
+    expect(after(cap.x, corner.x, corner.scale)).toBeGreaterThanOrEqual(need);
+    expect(edgeZoom(cap, box, viewport, need, 0.97)!.scale).toBe(0.97);
+    // Even at the very edge a phone needs far less than the minimum.
+    expect(edgeZoom({ x: 2, y: 500 }, box, viewport, need)!.scale).toBeGreaterThan(MIN_ZOOM);
+  });
+  it('gives up on an axis too short for both sides', () => {
+    expect(edgeZoom({ x: 40, y: 500 }, box, { width: 80, height: 932 }, need)).toBeNull();
+  });
+});
