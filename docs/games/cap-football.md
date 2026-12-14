@@ -245,7 +245,8 @@ note above).
 
 ## Formations
 
-Planned in [ADR 0023](../adr/0023-cap-football-formations.md); until it is built every match uses
+Planned in [ADR 0023](../adr/0023-cap-football-formations.md), with an
+[implementation plan](../plans/cap-football-formations.md); until it is built every match uses
 F3 (see [The pitch](#the-pitch)).
 
 - **Four formations:** Balanced 1–2–2 (deeper than F3, which goes), Attacking 1–1–3,

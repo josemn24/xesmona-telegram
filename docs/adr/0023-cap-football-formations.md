@@ -5,6 +5,7 @@
   (simultaneous, hidden moves), ADR 0016 (per-seat views), ADR 0018 (turn notifications),
   ADR 0019 (competitive mode), ADR 0022 (deterministic physics)
 - Measurements: [Cap Football results](../spikes/cap-football-results.md#formations)
+- Plan: [plans/cap-football-formations.md](../plans/cap-football-formations.md) (part 1, the engine)
 
 ## Context
 
