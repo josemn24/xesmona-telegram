@@ -17,6 +17,7 @@ const clock = (fields: Partial<ClockSnapshot> = {}): ClockSnapshot => ({
   ms: [300_000, 300_000],
   runningSeat: 0,
   since: NOW,
+  pause: null,
   lobby: null,
   endReason: null,
   ...fields,

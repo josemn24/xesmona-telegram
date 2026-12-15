@@ -155,6 +155,7 @@ describe('remainingMs', () => {
     ms: [120_000, 90_000],
     runningSeat,
     since: runningSeat === null ? null : start,
+    pause: null,
     lobby: null,
     endReason: null,
   });

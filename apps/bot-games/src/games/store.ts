@@ -39,13 +39,25 @@ function toMessage(row: GameRow): MessageRef | null {
   return null;
 }
 
-/** `games.time_control` as stored, `{ base_ms, increment_ms }`: a check constraint keeps it so. */
+/**
+ * `games.time_control` as stored, `{ base_ms, increment_ms }` and an optional `timeout_bonus_ms`
+ * (ADR 0024): a check constraint keeps it so.
+ */
 function toTimeControl(json: Json): TimeControl {
-  const value = json as { base_ms?: unknown; increment_ms?: unknown } | null;
+  const value = json as {
+    base_ms?: unknown;
+    increment_ms?: unknown;
+    timeout_bonus_ms?: unknown;
+  } | null;
   if (typeof value?.base_ms !== 'number' || typeof value.increment_ms !== 'number') {
     throw new Error(`[games] malformed time_control: ${JSON.stringify(json)}`);
   }
-  return { baseMs: value.base_ms, incrementMs: value.increment_ms };
+  const bonus = value.timeout_bonus_ms;
+  return {
+    baseMs: value.base_ms,
+    incrementMs: value.increment_ms,
+    ...(typeof bonus === 'number' && { timeoutBonusMs: bonus }),
+  };
 }
 
 /**
@@ -62,6 +74,7 @@ function toClock(row: GameRow): ClockSnapshot | null {
     ms: [row.clock_ms_0 ?? timeControl.baseMs, row.clock_ms_1 ?? timeControl.baseMs],
     runningSeat: row.clock_seat as Seat | null,
     since: row.clock_since === null ? null : Date.parse(row.clock_since),
+    pause: row.clock_pause as ClockSnapshot['pause'],
     lobby:
       row.lobby_deadline === null
         ? null

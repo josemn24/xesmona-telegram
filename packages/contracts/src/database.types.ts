@@ -231,6 +231,7 @@ export type Database = {
           chat_instance: string | null
           clock_ms_0: number | null
           clock_ms_1: number | null
+          clock_pause: string | null
           clock_seat: number | null
           clock_since: string | null
           created_at: string
@@ -262,6 +263,7 @@ export type Database = {
           chat_instance?: string | null
           clock_ms_0?: number | null
           clock_ms_1?: number | null
+          clock_pause?: string | null
           clock_seat?: number | null
           clock_since?: string | null
           created_at?: string
@@ -293,6 +295,7 @@ export type Database = {
           chat_instance?: string | null
           clock_ms_0?: number | null
           clock_ms_1?: number | null
+          clock_pause?: string | null
           clock_seat?: number | null
           clock_since?: string | null
           created_at?: string
@@ -410,6 +413,7 @@ export type Database = {
           chat_instance: string | null
           clock_ms_0: number | null
           clock_ms_1: number | null
+          clock_pause: string | null
           clock_seat: number | null
           clock_since: string | null
           created_at: string
@@ -513,6 +517,7 @@ export type Database = {
           chat_instance: string | null
           clock_ms_0: number | null
           clock_ms_1: number | null
+          clock_pause: string | null
           clock_seat: number | null
           clock_since: string | null
           created_at: string
@@ -565,6 +570,7 @@ export type Database = {
           chat_instance: string | null
           clock_ms_0: number | null
           clock_ms_1: number | null
+          clock_pause: string | null
           clock_seat: number | null
           clock_since: string | null
           created_at: string
@@ -605,6 +611,7 @@ export type Database = {
           chat_instance: string | null
           clock_ms_0: number | null
           clock_ms_1: number | null
+          clock_pause: string | null
           clock_seat: number | null
           clock_since: string | null
           created_at: string
@@ -662,6 +669,7 @@ export type Database = {
           chat_instance: string | null
           clock_ms_0: number | null
           clock_ms_1: number | null
+          clock_pause: string | null
           clock_seat: number | null
           clock_since: string | null
           created_at: string
@@ -719,6 +727,7 @@ export type Database = {
           chat_instance: string | null
           clock_ms_0: number | null
           clock_ms_1: number | null
+          clock_pause: string | null
           clock_seat: number | null
           clock_since: string | null
           created_at: string
@@ -761,6 +770,7 @@ export type Database = {
       }
       save_competitive_game: {
         Args: {
+          p_clock_delay_ms?: number
           p_expected_version: number
           p_game_id: string
           p_mover: number
@@ -780,6 +790,7 @@ export type Database = {
           chat_instance: string | null
           clock_ms_0: number | null
           clock_ms_1: number | null
+          clock_pause: string | null
           clock_seat: number | null
           clock_since: string | null
           created_at: string
@@ -813,6 +824,7 @@ export type Database = {
       }
       save_game: {
         Args: {
+          p_clock_delay_ms?: number
           p_expected_version: number
           p_game_id: string
           p_mover?: number
@@ -832,6 +844,7 @@ export type Database = {
           chat_instance: string | null
           clock_ms_0: number | null
           clock_ms_1: number | null
+          clock_pause: string | null
           clock_seat: number | null
           clock_since: string | null
           created_at: string
@@ -877,6 +890,7 @@ export type Database = {
           chat_instance: string | null
           clock_ms_0: number | null
           clock_ms_1: number | null
+          clock_pause: string | null
           clock_seat: number | null
           clock_since: string | null
           created_at: string
@@ -924,6 +938,59 @@ export type Database = {
           chat_instance: string | null
           clock_ms_0: number | null
           clock_ms_1: number | null
+          clock_pause: string | null
+          clock_seat: number | null
+          clock_since: string | null
+          created_at: string
+          created_by: number
+          end_reason: string | null
+          game_type: string
+          id: string
+          inline_message_id: string | null
+          lobby_deadline: string | null
+          lobby_ready: number[] | null
+          message_id: number | null
+          message_thread_id: number | null
+          mode: string | null
+          rendered_version: number | null
+          result: string | null
+          round: number
+          state: Json
+          state_public: boolean
+          status: string
+          time_control: Json | null
+          updated_at: string
+          version: number
+          winner_seat: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "games"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      timeout_competitive_game: {
+        Args: {
+          p_clock_delay_ms?: number
+          p_expected_version: number
+          p_game_id: string
+          p_result?: string
+          p_running_seat?: number
+          p_seat: number
+          p_state: Json
+          p_state_public?: boolean
+          p_status: string
+          p_winner_seat?: number
+        }
+        Returns: {
+          bot_id: string
+          bot_level: string | null
+          chat_id: number | null
+          chat_instance: string | null
+          clock_ms_0: number | null
+          clock_ms_1: number | null
+          clock_pause: string | null
           clock_seat: number | null
           clock_since: string | null
           created_at: string

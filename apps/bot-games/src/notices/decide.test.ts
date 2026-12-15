@@ -119,6 +119,7 @@ const clock = (ready: Seat[] | null): ClockSnapshot => ({
   ms: [300_000, 300_000],
   runningSeat: ready ? null : 0,
   since: ready ? null : NOW.getTime(),
+  pause: null,
   lobby: ready ? { ready, deadline: NOW.getTime() + 120_000 } : null,
   endReason: null,
 });

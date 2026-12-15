@@ -1,6 +1,6 @@
 # Plan: Cap Football's competitive mode
 
-Status: A built on `feature/caps-competitive` (2026-12-15). Builds what
+Status: A and B built on `feature/caps-competitive` (2026-12-15). Builds what
 [ADR 0024](../adr/0024-cap-football-competitive-mode.md) proposes, on top of the competitive
 mode of [ADR 0019](../adr/0019-competitive-mode.md) ([its plan](competitive-mode.md)).
 

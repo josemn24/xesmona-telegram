@@ -45,8 +45,16 @@ export interface ClockSnapshot {
   ms: [number, number];
   /** The seat whose clock runs, or null (lobby, game over). */
   runningSeat: Seat | null;
-  /** When `runningSeat`'s clock started; ahead of now during the 3 s start countdown. */
+  /**
+   * When `runningSeat`'s clock started; ahead of now during the 3 s start countdown and, in Cap
+   * Football, the replay of the last move (ADR 0024).
+   */
   since: number | null;
+  /**
+   * Why `since` was last set ahead: `'start'` for the start countdown, `'replay'` for the replay
+   * of the last move. Meaningful only while `since` is ahead; null when it wasn't set ahead.
+   */
+  pause: 'start' | 'replay' | null;
   /** The lobby before the clocks start: who is ready, and when it is cancelled. */
   lobby: { ready: Seat[]; deadline: number } | null;
   endReason: EndReason | null;

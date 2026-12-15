@@ -448,6 +448,7 @@ describe('competitive mode (ADR 0019)', () => {
     ms: [300_000, 300_000],
     runningSeat: null,
     since: null,
+    pause: null,
     lobby: null,
     endReason: null,
     ...fields,

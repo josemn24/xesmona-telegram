@@ -259,6 +259,7 @@ describe('nextTurn', () => {
       ms: [120_000, 120_000],
       runningSeat: 0,
       since: 1_000,
+      pause: null,
       lobby: null,
       endReason: null,
     };

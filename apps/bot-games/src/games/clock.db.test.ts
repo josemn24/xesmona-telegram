@@ -48,6 +48,9 @@ const PRIVATE_ID = 9_000_000_071;
 const TIME_CONTROL = { base_ms: 300_000, increment_ms: 3_000 };
 const BASE = TIME_CONTROL.base_ms;
 const INCREMENT = TIME_CONTROL.increment_ms;
+/** 5+3 where running out of time is a rule of the game, as Cap Football's (ADR 0024). */
+const BONUS = 30_000;
+const TIMEOUT_CONTROL = { ...TIME_CONTROL, timeout_bonus_ms: BONUS };
 const COUNTDOWN_MS = 3_000;
 const LOBBY_MS = 120_000;
 /** Time that passes between two calls of a test: the clocks are checked within it. */
@@ -147,8 +150,8 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
     return result(data);
   }
 
-  async function competitive(options: { chatId?: number; type?: string } = {}) {
-    const game = await setTimeControl(await invitation(options));
+  async function competitive(options: { chatId?: number; type?: string; timeControl?: Json } = {}) {
+    const game = await setTimeControl(await invitation(options), ADA.id, options.timeControl);
     if (!game) throw new Error('not competitive');
     return game;
   }
@@ -177,8 +180,8 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
   }
 
   /** A Four in a row game whose clocks started (seat 0's runs) when its countdown ended now. */
-  async function started(): Promise<GameRow> {
-    const lobby = await join(await competitive());
+  async function started(timeControl: Json = TIME_CONTROL): Promise<GameRow> {
+    const lobby = await join(await competitive({ timeControl }));
     await ready(lobby, 0);
     const { error } = await ready(lobby, 1);
     if (error) throw error;
@@ -194,7 +197,8 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
       running,
       mover,
       finish = false,
-    }: { running?: Seat | null; mover?: Seat | null; finish?: boolean } = {},
+      delay,
+    }: { running?: Seat | null; mover?: Seat | null; finish?: boolean; delay?: number } = {},
   ) {
     const state = game.state as unknown as State;
     const seat = state.turn;
@@ -212,7 +216,44 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
       ...(finish && { p_result: 'win', p_winner_seat: seat }),
       ...(moverSeat !== null && { p_mover: moverSeat }),
       ...(runningSeat !== null && !finish && { p_running_seat: runningSeat }),
+      ...(delay !== undefined && { p_clock_delay_ms: delay }),
     });
+  }
+
+  /**
+   * `seat` ran out of time (ADR 0024). The state is the game's own: the database stores what the
+   * server computes and never reads it.
+   */
+  function timeOut(
+    game: GameRow,
+    {
+      seat = 0,
+      running = 0,
+      delay = 1_860,
+      finish = false,
+    }: { seat?: Seat; running?: Seat; delay?: number; finish?: boolean } = {},
+  ) {
+    return db.rpc('timeout_competitive_game', {
+      p_game_id: game.id,
+      p_expected_version: game.version,
+      p_seat: seat,
+      p_state: game.state,
+      p_status: finish ? 'finished' : 'playing',
+      ...(finish && { p_result: 'win', p_winner_seat: other(seat) }),
+      p_running_seat: running,
+      p_clock_delay_ms: delay,
+      p_state_public: true,
+    });
+  }
+
+  async function movesWithSeat(id: string) {
+    const { data, error } = await db
+      .from('game_moves')
+      .select('version, seat, move')
+      .eq('game_id', id)
+      .order('version');
+    if (error) throw error;
+    return data;
   }
 
   /** `seat` places a fleet in Sink the Fleet's setup; the clock would then run for `running`. */
@@ -646,6 +687,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
       ms: [BASE, BASE],
       runningSeat: null,
       since: null,
+      pause: null,
       lobby: null,
       endReason: null,
     });
@@ -659,7 +701,148 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
     expect(await select(game.id)).toMatchObject({
       runningSeat: 0,
       since: at(game.clock_since),
+      pause: 'start',
       lobby: null,
+    });
+
+    const timed = await started(TIMEOUT_CONTROL);
+    expect(await select(timed.id)).toMatchObject({
+      timeControl: { baseMs: BASE, incrementMs: INCREMENT, timeoutBonusMs: BONUS },
+    });
+    const replay = result((await play(timed, 3, { delay: 2_500 })).data);
+    expect(replay && (await select(replay.id))).toMatchObject({ pause: 'replay' });
+  });
+
+  describe('replays and timeouts (ADR 0024)', () => {
+    it('accepts a timeout bonus in the time control, and only a whole, bounded one', async () => {
+      const game = await invitation();
+      expect(await setTimeControl(game, ADA.id, TIMEOUT_CONTROL)).toMatchObject({
+        time_control: TIMEOUT_CONTROL,
+      });
+      for (const bonus of ['30s', -1, 600_001, 1.5]) {
+        const { error } = await db
+          .from('games')
+          .update({ time_control: { ...TIME_CONTROL, timeout_bonus_ms: bonus } })
+          .eq('id', game.id);
+        expect(error?.message, String(bonus)).toContain('games_time_control_shape');
+      }
+    });
+
+    it('starts the next clock once the replay is over, and refuses a move before', async () => {
+      const game = await started();
+      const { data, error } = await play(game, 3, { delay: 4_000 });
+      expect(error).toBeNull();
+      const saved = result(data);
+      expect(saved).toMatchObject({ clock_seat: 1, clock_ms_1: BASE, clock_pause: 'replay' });
+      expect(at(saved?.clock_since) - at(saved?.updated_at)).toBe(4_000);
+      expect((await play(await row(game.id))).error?.code).toBe('XC001');
+
+      await shift(game.id, { clock_since: -4_000 });
+      const next = result((await play(await row(game.id))).data);
+      expect(next).toMatchObject({ clock_seat: 0, clock_pause: null });
+      // Seat 1 is charged from the end of the replay only.
+      expect(next?.clock_ms_1).toBeGreaterThan(BASE + INCREMENT - SLACK_MS);
+    });
+
+    it('marks the start countdown, and no pause after a move without a delay', async () => {
+      const lobby = await join(await competitive());
+      await ready(lobby, 0);
+      expect(result((await ready(lobby, 1)).data)).toMatchObject({ clock_pause: 'start' });
+      await shift(lobby.id, { clock_since: -COUNTDOWN_MS });
+      expect(result((await play(await row(lobby.id))).data)).toMatchObject({ clock_pause: null });
+    });
+
+    it('refuses a delay outside 0–15 s', async () => {
+      const game = await started();
+      expect((await play(game, 3, { delay: 15_001 })).error?.code).toBe('XC004');
+      expect((await play(game, 3, { delay: -1 })).error?.code).toBe('XC004');
+    });
+
+    it('moves a delayed clock forward after an outage too', async () => {
+      const game = await started();
+      const delayed = result((await play(game, 3, { delay: 10_000 })).data);
+      await outage(30_000);
+      await db.rpc('clock_tick');
+      const moved = at((await row(game.id)).clock_since) - at(delayed?.clock_since);
+      expect(moved).toBeGreaterThan(29_000 - SLACK_MS);
+    });
+
+    it('raises time_up for a late move where a timeout is a rule, saving nothing', async () => {
+      const game = await started(TIMEOUT_CONTROL);
+      await shift(game.id, { clock_since: -(BASE + 1_000) });
+      const late = await row(game.id);
+      expect((await play(late)).error?.code).toBe('XC005');
+      expect(await row(game.id)).toMatchObject({ status: 'playing', version: late.version });
+      expect(await movesOf(game.id)).toEqual([]);
+    });
+
+    it('applies a timeout once the clock is at zero: both clocks gain the bonus', async () => {
+      const game = await started(TIMEOUT_CONTROL);
+      expect(result((await timeOut(game)).data)).toBeNull();
+      await shift(game.id, { clock_since: -(BASE + 1_000) });
+      const late = await row(game.id);
+      expect(result((await timeOut(late, { seat: 1, running: 1 })).data)).toBeNull();
+
+      const { data, error } = await timeOut(late, { running: 0, delay: 1_860 });
+      expect(error).toBeNull();
+      const saved = result(data);
+      expect(saved).toMatchObject({
+        status: 'playing',
+        version: late.version + 1,
+        clock_ms_0: BONUS,
+        clock_ms_1: BASE + BONUS,
+        clock_seat: 0,
+        clock_pause: 'replay',
+        end_reason: null,
+        state_public: true,
+      });
+      expect(at(saved?.clock_since) - at(saved?.updated_at)).toBe(1_860);
+      expect(await movesWithSeat(game.id)).toEqual([
+        { version: late.version + 1, seat: 0, move: { timeout: true } },
+      ]);
+      // A second call on the same version changes nothing: one timeout per zero.
+      expect(result((await timeOut(late)).data)).toBeNull();
+    });
+
+    it('finishes the game on a timeout that decides it', async () => {
+      const game = await started(TIMEOUT_CONTROL);
+      await shift(game.id, { clock_since: -(BASE + 1_000) });
+      const { data } = await timeOut(await row(game.id), { finish: true });
+      expect(result(data)).toMatchObject({
+        status: 'finished',
+        result: 'win',
+        winner_seat: 1,
+        end_reason: 'flag',
+        clock_ms_0: 0,
+        clock_ms_1: BASE,
+        clock_seat: null,
+        clock_since: null,
+        clock_pause: null,
+      });
+    });
+
+    it('applies no timeout to a game that loses on time, and refuses a bad call', async () => {
+      const game = await started();
+      await shift(game.id, { clock_since: -(BASE + 1_000) });
+      expect(result((await timeOut(await row(game.id))).data)).toBeNull();
+      const timed = await started(TIMEOUT_CONTROL);
+      expect((await timeOut(timed, { delay: 20_000 })).error?.code).toBe('XC004');
+    });
+
+    it('leaves a timeout to the server in flag_game and clock_tick', async () => {
+      const timed = await started(TIMEOUT_CONTROL);
+      const plain = await started();
+      await shift(timed.id, { clock_since: -(BASE + 1_000) });
+      await shift(plain.id, { clock_since: -(BASE + 1_000) });
+      expect(result((await db.rpc('flag_game', { p_game_id: timed.id })).data)).toBeNull();
+
+      const { data, error } = await db.rpc('clock_tick');
+      expect(error).toBeNull();
+      const tick = data as { flagged: number; timeouts_due: string[] } | null;
+      expect(tick?.timeouts_due).toContain(timed.id);
+      expect(tick?.timeouts_due).not.toContain(plain.id);
+      expect(await row(timed.id)).toMatchObject({ status: 'playing', version: timed.version });
+      expect(await row(plain.id)).toMatchObject({ status: 'finished', end_reason: 'flag' });
     });
   });
 
@@ -733,6 +916,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
         ms: [BASE, BASE],
         runningSeat: null,
         since: null,
+        pause: null,
         lobby: null,
         endReason: null,
       });

@@ -54,6 +54,8 @@ create table public.games (
   -- Competitive mode (ADR 0019). All null in casual games. The clocks are measured only here,
   -- with `now()` in the transaction that changes the game (70_competitive.sql).
   -- `{ "base_ms": 300000, "increment_ms": 3000 }`: a Fischer clock; null for casual games.
+  -- `timeout_bonus_ms`, only for an engine with `timeout`: running out of time is a rule of the
+  -- game, and both clocks gain it (ADR 0024).
   time_control jsonb,
   -- Each seat's time left at `clock_since`, in ms. Null until the second player joins.
   clock_ms_0 integer check (clock_ms_0 >= 0),
@@ -62,6 +64,9 @@ create table public.games (
   -- null while no clock runs (lobby, game over).
   clock_seat smallint check (clock_seat in (0, 1)),
   clock_since timestamptz,
+  -- Why `clock_since` was last set ahead: the start countdown, or the replay of the last move
+  -- (ADR 0024). Meaningful only while `clock_since` is ahead; null when it wasn't.
+  clock_pause text check (clock_pause in ('start', 'replay')),
   -- Seats that are ready: they tapped "Ready", or made their first move in a setup lobby.
   lobby_ready smallint[] check (lobby_ready <@ '{0,1}'::smallint[]),
   -- When the lobby is cancelled if both seats aren't ready; null once the clock has started.
@@ -94,6 +99,14 @@ create table public.games (
         and (time_control ->> 'increment_ms')::numeric >= 0
         and (time_control ->> 'increment_ms')::numeric <= 3600000
         and (time_control ->> 'increment_ms')::numeric % 1 = 0
+        and case
+          when time_control -> 'timeout_bonus_ms' is null then true
+          when jsonb_typeof(time_control -> 'timeout_bonus_ms') = 'number'
+          then (time_control ->> 'timeout_bonus_ms')::numeric >= 0
+            and (time_control ->> 'timeout_bonus_ms')::numeric <= 600000
+            and (time_control ->> 'timeout_bonus_ms')::numeric % 1 = 0
+          else false
+        end
       else false
     end
   ),
@@ -107,11 +120,12 @@ create table public.games (
   constraint games_clock_only_competitive check (
     time_control is not null or (
       clock_ms_0 is null and clock_ms_1 is null and clock_seat is null and clock_since is null
-      and lobby_ready is null and lobby_deadline is null and end_reason is null
+      and clock_pause is null and lobby_ready is null and lobby_deadline is null and end_reason is null
     )
   ),
   constraint games_clock_ms_pair check ((clock_ms_0 is null) = (clock_ms_1 is null)),
   constraint games_clock_seat_since_pair check ((clock_seat is null) = (clock_since is null)),
+  constraint games_clock_pause_needs_since check (clock_pause is null or clock_since is not null),
   constraint games_lobby_only_competitive check (status <> 'lobby' or time_control is not null),
   constraint games_end_reason_only_over check (
     end_reason is null or status in ('finished', 'expired')

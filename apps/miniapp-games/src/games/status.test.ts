@@ -154,6 +154,7 @@ describe('competitive games (ADR 0019)', () => {
     ms: [120_000, 120_000] as [number, number],
     runningSeat: null,
     since: null,
+    pause: null,
     lobby: null,
     endReason: null,
     ...fields,
