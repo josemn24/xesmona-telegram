@@ -19,6 +19,7 @@ export interface PowerSettings {
   variant: 'original' | 'minimal' | 'live' | 'context';
   fixed: boolean;
   buzz: boolean;
+  exponent?: number;
 }
 
 export const DEFAULT_POWER: PowerSettings = { variant: 'context', fixed: true, buzz: true };
@@ -35,7 +36,8 @@ export function powerLabel(
   return Math.min(percent, (limit * 100) / MAX_SHOT - (capped ? 0 : 1)) + '%';
 }
 
-export const DEFAULT_PULL = 48;
+export const DEFAULT_PULL = 64;
+export const DEFAULT_EXPONENT = 1.2;
 export const DEFAULT_TOUCH = 24;
 
 // The caller has already rotated coordinates for the second seat. Scale is CSS pixels per unit.
@@ -72,6 +74,7 @@ export function aim(
   pull = DEFAULT_PULL,
   limit: number = MAX_SHOT,
   fixed = DEFAULT_POWER.fixed,
+  exponent = DEFAULT_EXPONENT,
 ) {
   const x = centre.x - p.x,
     y = centre.y - p.y;
@@ -80,7 +83,7 @@ export function aim(
   // Anchor the pull at the piece centre even when grabbed on the outer edge.
   // Reserve the inside of the disc for cancellation.
   const fraction = ((length - CAP) * scale) / Math.max(1, pull - CAP * scale);
-  const requested = fraction * (fixed ? MAX_SHOT : limit);
+  const requested = (exponent === 1 ? fraction : fraction ** exponent) * (fixed ? MAX_SHOT : limit);
   const strength = Math.min(limit, Math.max(MIN_SHOT, requested));
   return {
     move: roundedShot(cap, (x / length) * strength, (y / length) * strength, limit),
@@ -115,7 +118,7 @@ export function firstContact(board: Position, index: number, move: Move) {
 }
 
 export const EDGE_GUTTER = 6;
-export const MIN_ZOOM = 0.85;
+export const MIN_ZOOM = 0.75;
 
 export interface Box {
   left: number;

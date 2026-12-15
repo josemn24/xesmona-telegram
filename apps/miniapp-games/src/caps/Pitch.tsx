@@ -378,7 +378,8 @@ export function Pitch({
       y: rect.top + (shown.y - VIEW.y) * scale,
     };
     const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight };
-    return edgeZoom(centre, rect, viewport, pull + EDGE_GUTTER);
+    // Keep the previous zoom limit for short lab pulls.
+    return edgeZoom(centre, rect, viewport, pull + EDGE_GUTTER, pull <= 48 ? 0.85 : undefined);
   }
   function setZoomTo(next: Zoom | null) {
     setZoom(next);
@@ -425,6 +426,7 @@ export function Pitch({
       pull,
       limit,
       fixed,
+      powerSettings.exponent,
     );
     const move = shot?.move ?? null;
     if (!release) {

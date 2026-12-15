@@ -53,5 +53,5 @@ export const examples = [
   example('goal', 0, 0, -720, corridor(300, 120, 250)),
   example('on the line', 2, MIN_SHOT, 0, corridor(300, -12, 250)),
   example('other seat', 3, -479, 545, referenceBoard(), 1),
-  example('both posts', 0, -124, -700, across()),
+  example('both posts', 0, -220, -700, across()),
 ];
