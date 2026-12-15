@@ -15,6 +15,26 @@ import {
   type Move,
 } from '@xesmona/games/caps';
 
+export interface PowerSettings {
+  variant: 'original' | 'minimal' | 'live' | 'context';
+  fixed: boolean;
+  buzz: boolean;
+}
+
+export const DEFAULT_POWER: PowerSettings = { variant: 'context', fixed: true, buzz: true };
+
+export function powerLabel(
+  variant: PowerSettings['variant'],
+  move: Move,
+  limit: number,
+  capped: boolean,
+) {
+  if (capped && limit < MAX_SHOT && (variant === 'context' || variant === 'live')) return 'MAX';
+  if (variant !== 'live') return null;
+  const percent = Math.round((Math.hypot(move.dx, move.dy) * 100) / MAX_SHOT);
+  return Math.min(percent, (limit * 100) / MAX_SHOT - (capped ? 0 : 1)) + '%';
+}
+
 export const DEFAULT_PULL = 48;
 export const DEFAULT_TOUCH = 24;
 
@@ -51,7 +71,8 @@ export function aim(
   scale: number,
   pull = DEFAULT_PULL,
   limit: number = MAX_SHOT,
-): Move | null {
+  fixed = DEFAULT_POWER.fixed,
+) {
   const x = centre.x - p.x,
     y = centre.y - p.y;
   const length = Math.hypot(x, y);
@@ -59,8 +80,12 @@ export function aim(
   // Anchor the pull at the piece centre even when grabbed on the outer edge.
   // Reserve the inside of the disc for cancellation.
   const fraction = ((length - CAP) * scale) / Math.max(1, pull - CAP * scale);
-  const strength = Math.min(limit, Math.max(MIN_SHOT, fraction * limit));
-  return roundedShot(cap, (x / length) * strength, (y / length) * strength, limit);
+  const requested = fraction * (fixed ? MAX_SHOT : limit);
+  const strength = Math.min(limit, Math.max(MIN_SHOT, requested));
+  return {
+    move: roundedShot(cap, (x / length) * strength, (y / length) * strength, limit),
+    capped: requested >= limit,
+  };
 }
 
 /** Ray against the inset walls and the circles expanded by the moving cap's radius. */

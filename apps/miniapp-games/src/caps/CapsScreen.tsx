@@ -17,7 +17,7 @@ import { GameShell } from '../games/GameShell';
 import { isMyTurn, playerName } from '../games/status';
 import { useGame } from '../games/useGame';
 import { enterFullscreen, exitFullscreen, tap } from '../telegram';
-import type { Zoom } from './aim';
+import type { PowerSettings, Zoom } from './aim';
 import { deviceStorage, lastFormation, rememberFormation } from './formations';
 import { Pitch, colours } from './Pitch';
 import {
@@ -95,6 +95,7 @@ function Running({ skin, onRest, clip, dispatch, flipped, tuning }: RunningProps
 export { kickoffHint } from './phase';
 
 export function MatchPitch({
+  powerSettings,
   view,
   dispatch,
   flipped,
@@ -111,6 +112,7 @@ export function MatchPitch({
   play: ((m: Move) => void) | undefined;
   tuning?: Tuning;
   rolling?: boolean;
+  powerSettings?: PowerSettings;
   pull?: number;
   touch?: number;
   onZoom?: (zoom: Zoom | null) => void;
@@ -130,6 +132,7 @@ export function MatchPitch({
     />
   ) : (
     <Pitch
+      powerSettings={powerSettings}
       skin={rolling ? skin : undefined}
       board={state}
       limit={maxShot(state)}

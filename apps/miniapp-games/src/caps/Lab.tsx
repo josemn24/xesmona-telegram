@@ -17,7 +17,7 @@ import {
 } from '@xesmona/games/caps';
 import { checkReferences } from '@xesmona/games/caps/reference';
 import { open, playback, type Snapshot } from './playback';
-import { DEFAULT_PULL, DEFAULT_TOUCH, type Zoom } from './aim';
+import { DEFAULT_POWER, DEFAULT_PULL, DEFAULT_TOUCH, type PowerSettings, type Zoom } from './aim';
 import { MatchPitch } from './CapsScreen';
 import { FORMATION_TEXT } from './formations';
 import { kickoffHint } from './phase';
@@ -29,8 +29,8 @@ type Formations = [FormationId, FormationId];
 const BOTH_DEFAULT: Formations = [DEFAULT_FORMATION, DEFAULT_FORMATION];
 
 /** A round placed as a real one is: the engine's setup, then each team's formation (ADR 0023). */
-function placed(tuning: Tuning, [blue, orange]: Formations): State {
-  let state = initialState(0, tuning, undefined, true);
+function placed(tuning: Tuning, [blue, orange]: Formations, seed?: number): State {
+  let state = initialState(0, tuning, seed, true);
   for (const [seat, formation] of [
     [1, orange],
     [0, blue],
@@ -131,6 +131,9 @@ function Comparison({ trial }: { trial: Trial }) {
 export default function Lab() {
   const [view, dispatch] = useReducer(playback, defaults, (settings) => open(start(settings)));
   const [tuning, setTuning] = useState(defaults);
+  const [variant, setVariant] = useState<PowerSettings['variant']>(DEFAULT_POWER.variant);
+  const [fixed, setFixed] = useState(DEFAULT_POWER.fixed);
+  const [buzz, setBuzz] = useState(DEFAULT_POWER.buzz);
   const [preset, setPreset] = useState<Preset>(DEFAULT_PRESET);
   const [last, setLast] = useState<Trial | null>(null);
   const [formations, setFormations] = useState(BOTH_DEFAULT);
@@ -196,6 +199,20 @@ export default function Lab() {
       snapshot: { ...start(next, lineup), round: shown.round + 1, version: shown.version + 1 },
     });
   }
+  function practice(kickoff: boolean) {
+    const next = placed(tuning, formations, 12345);
+    setLast(null);
+    dispatch({
+      type: 'refresh',
+      snapshot: {
+        ...shown,
+        round: shown.round + 1,
+        version: shown.version + 1,
+        state: { ...next, isKickoff: kickoff, shots: kickoff ? 0 : 2 },
+      },
+    });
+    window.scrollTo(0, 0);
+  }
   function formation(seat: 0 | 1, id: FormationId) {
     const lineup: Formations = seat === 0 ? [id, formations[1]] : [formations[0], id];
     setFormations(lineup);
@@ -203,31 +220,47 @@ export default function Lab() {
   }
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-      <fieldset disabled={busy || !!setupView} className="flex items-center gap-2 text-sm">
-        <select
-          aria-label="Physics preset"
-          className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
-          value={preset}
-          onChange={(e) => {
-            const id = e.target.value as Preset;
-            setPreset(id);
-            setTuning(presets[id]);
-          }}
-        >
-          {Object.keys(presets).map((id) => (
-            <option key={id}>{id}</option>
-          ))}
-        </select>
-        <button className="rounded-xl bg-tg-surface p-2" onClick={() => replay(true)}>
-          Demo shot
-        </button>
-        <button
-          disabled={!last}
-          className="rounded-xl bg-tg-button p-2 text-tg-button-text disabled:opacity-40"
-          onClick={() => replay()}
-        >
-          Replay
-        </button>
+      <fieldset disabled={busy || !!setupView} className="flex flex-col gap-2 text-sm">
+        <div className="flex gap-2">
+          <select
+            aria-label="Power guide"
+            className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
+            value={variant}
+            onChange={(e) => setVariant(e.target.value as PowerSettings['variant'])}
+          >
+            <option value="original">Original · bar</option>
+            <option value="minimal">A · Arrow only</option>
+            <option value="live">B · Live %</option>
+            <option value="context">C · Limit only</option>
+          </select>
+          <select
+            aria-label="Pull scale"
+            className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
+            value={variant !== 'original' && fixed ? 'fixed' : 'adapted'}
+            disabled={variant === 'original'}
+            onChange={(e) => setFixed(e.target.value === 'fixed')}
+          >
+            <option value="fixed">Fixed pull</option>
+            <option value="adapted">Adapted pull</option>
+          </select>
+        </div>
+        <div className="flex items-center gap-2 text-xs">
+          <button className="flex-1 rounded-xl bg-tg-surface py-2" onClick={() => practice(true)}>
+            Kick-off · 47%
+          </button>
+          <button className="flex-1 rounded-xl bg-tg-surface py-2" onClick={() => practice(false)}>
+            Normal · 100%
+          </button>
+          <label className="flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={variant !== 'original' && buzz}
+              disabled={variant === 'original'}
+              onChange={(e) => setBuzz(e.target.checked)}
+            />
+            Limit buzz
+          </label>
+        </div>
       </fieldset>
       <header className="flex items-center justify-between gap-3 text-sm font-semibold">
         <span className="flex items-center gap-2">
@@ -260,6 +293,11 @@ export default function Lab() {
         ) : (
           <MatchPitch
             key={shown.round}
+            powerSettings={{
+              variant,
+              fixed: variant !== 'original' && fixed,
+              buzz: variant !== 'original' && buzz,
+            }}
             rolling={preset === DEFAULT_PRESET}
             view={view}
             dispatch={dispatch}
@@ -330,6 +368,32 @@ export default function Lab() {
           </select>
         </label>
       </div>
+      <fieldset disabled={busy || !!setupView} className="flex items-center gap-2 text-sm">
+        <select
+          aria-label="Physics preset"
+          className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
+          value={preset}
+          onChange={(e) => {
+            const id = e.target.value as Preset;
+            setPreset(id);
+            setTuning(presets[id]);
+          }}
+        >
+          {Object.keys(presets).map((id) => (
+            <option key={id}>{id}</option>
+          ))}
+        </select>
+        <button className="rounded-xl bg-tg-surface p-2" onClick={() => replay(true)}>
+          Demo shot
+        </button>
+        <button
+          disabled={!last}
+          className="rounded-xl bg-tg-button p-2 text-tg-button-text disabled:opacity-40"
+          onClick={() => replay()}
+        >
+          Replay
+        </button>
+      </fieldset>
       {last && !busy && <Comparison trial={last} />}
       <details className="rounded-2xl bg-tg-surface p-3 text-sm">
         <summary className="font-semibold">Cap Football · Development</summary>
@@ -355,6 +419,9 @@ export default function Lab() {
           <button
             className="mt-3 rounded-xl bg-tg-surface px-3 py-2"
             onClick={() => {
+              setVariant(DEFAULT_POWER.variant);
+              setFixed(DEFAULT_POWER.fixed);
+              setBuzz(DEFAULT_POWER.buzz);
               setPreset(DEFAULT_PRESET);
               setTuning(defaults);
               reset(defaults);

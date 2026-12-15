@@ -169,7 +169,11 @@ confirmations share a single replay. A reconnect or a gap skips to the saved sta
    are already disabled in games (`telegram.ts`), so the drag doesn't close the Mini App.
 
    **Dragging near the edge.** The hint reads **Kick-off · 47% max power** when the
-   player can take a kick-off. Arrow length and colour use the available range.
+   player can take a kick-off. The arrow shows absolute power through length and colour.
+   All turns use the same pull sensitivity. At the kick-off limit the arrow stops growing,
+   **MAX** appears beside the cap and supported devices give one light pulse per drag.
+   Normal shots have no badge. The power meter remains available to screen readers.
+   The lab defaults to **Limit only**, **Fixed pull** and **Limit buzz**.
    Full power is 48 CSS pixels from the cap's centre, even when
    the player picks its rim. A cap on the wall of an edge-to-edge pitch is only about 33 px from
    the screen edge (430 px wide), too close to pull it fully outwards. **Edge zoom:** when the

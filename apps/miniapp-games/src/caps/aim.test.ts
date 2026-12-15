@@ -2,7 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { CAP, KICKOFF_MAX_SHOT, MAX_SHOT, MIN_SHOT, layout, mirror } from '@xesmona/games/caps';
 
 const kickoff = () => layout(['balanced', 'balanced']);
-import { aim, pick, firstContact, edgeZoom, EDGE_GUTTER, MIN_ZOOM } from './aim';
+import {
+  DEFAULT_POWER,
+  aim,
+  powerLabel,
+  pick,
+  firstContact,
+  edgeZoom,
+  EDGE_GUTTER,
+  MIN_ZOOM,
+} from './aim';
 
 // A drag that has left its touch-down point (CSS pixels).
 const MOVED = 100;
@@ -12,12 +21,36 @@ describe('pulling a cap', () => {
   const board = kickoff();
   board.caps[1] = centre;
   const scale = 310 / 600;
+  it('defaults to fixed power and a single MAX cue on a limited pull', () => {
+    expect(DEFAULT_POWER).toEqual({ variant: 'context', fixed: true, buzz: true });
+    const shot = aim(0, centre, MOVED, { x: centre.x - 64, y: 500 }, 0.5, 48, KICKOFF_MAX_SHOT)!;
+    expect(shot.move.dx).toBe(KICKOFF_MAX_SHOT);
+    expect(powerLabel(DEFAULT_POWER.variant, shot.move, KICKOFF_MAX_SHOT, shot.capped)).toBe('MAX');
+  });
+  it('uses the same pull until the kick-off cap, and preserves adapted pull as a control', () => {
+    const shot = (distance: number, limit: number, fixed: boolean) =>
+      aim(1, centre, distance, { x: centre.x - 2 * distance, y: 500 }, 0.5, 48, limit, fixed)!;
+    expect(shot(24, 470, true)).toEqual(shot(24, 1000, true));
+    expect(shot(24, 470, true).move.dx).toBe(250);
+    expect(shot(32, 470, true)).toEqual({ move: { cap: 1, dx: 470, dy: 0 }, capped: true });
+    expect(shot(32, 470, false).move.dx).toBe(235);
+    expect(shot(48, 470, false).capped).toBe(true);
+    expect(shot(48, 1000, true).move.dx).toBe(1000);
+  });
+  it('shows the contextual badge only on a capped kick-off, including diagonal shots', () => {
+    const shot = aim(0, centre, MOVED, { x: 200, y: 300 }, scale, 48, KICKOFF_MAX_SHOT, true)!;
+    expect(powerLabel('context', shot.move, 470, shot.capped)).toBe('MAX');
+    expect(powerLabel('context', shot.move, 470, false)).toBeNull();
+    expect(powerLabel('context', shot.move, 1000, true)).toBeNull();
+    expect(powerLabel('minimal', shot.move, 470, true)).toBeNull();
+    expect(powerLabel('live', { cap: 1, dx: 0, dy: -240 }, 470, false)).toBe('24%');
+  });
   it('can shoot at full power from the outside of the cap in a 390px viewport', () => {
     const grab = { x: 0, y: 500 };
     const release = { x: centre.x - 48 / scale, y: 500 };
     expect(40 + release.x * scale).toBeGreaterThan(0);
     expect(pick(board, 0, grab, scale)).toBe(1);
-    expect(aim(1, centre, MOVED, release, scale)).toEqual({ cap: 1, dx: MAX_SHOT, dy: 0 });
+    expect(aim(1, centre, MOVED, release, scale)?.move).toEqual({ cap: 1, dx: MAX_SHOT, dy: 0 });
   });
   it('picks the nearest own piece and cancels taps and returns', () => {
     const outside = { x: -5, y: 500 };
@@ -29,7 +62,7 @@ describe('pulling a cap', () => {
   it('mirrors aim, and the guide ends where the edge first touches the ball', () => {
     const grab = mirror(centre);
     const move = aim(1, grab, MOVED, { x: grab.x + 150, y: 500 }, scale);
-    expect(move).toEqual({ cap: 1, dx: -MAX_SHOT, dy: 0 });
+    expect(move?.move).toEqual({ cap: 1, dx: -MAX_SHOT, dy: 0 });
     expect(firstContact(board, 1, { cap: 1, dx: 1000, dy: 0 })).toEqual({ x: 250, y: 500 });
     expect(firstContact(board, 1, { cap: 1, dx: -1000, dy: 0 })).toEqual(centre);
   });
@@ -37,13 +70,13 @@ describe('pulling a cap', () => {
     'keeps a full pull and diagonal rounding within %i',
     (limit) => {
       expect(
-        aim(1, centre, MOVED, { x: centre.x - 48 / scale, y: 500 }, scale, 48, limit)?.dx,
+        aim(1, centre, MOVED, { x: centre.x - 48 / scale, y: 500 }, scale, 48, limit)?.move.dx,
       ).toBe(limit);
       let valid = true;
       for (let i = 0; i < 3600; i++) {
         for (const d of [CAP + 0.1, 50, 96, 134]) {
           const p = { x: centre.x + Math.cos(i) * d, y: centre.y + Math.sin(i) * d };
-          const shot = aim(1, centre, MOVED, p, scale, 48, limit)!;
+          const shot = aim(1, centre, MOVED, p, scale, 48, limit)!.move;
           const sq = shot.dx ** 2 + shot.dy ** 2;
           if (
             !Number.isInteger(shot.dx) ||
