@@ -4,6 +4,7 @@
   (point 10) passes on phones.
 - Builds on: ADR 0008 (rate limits), ADR 0010 (message renders), ADR 0017 (haptics), ADR 0019
   (competitive mode), ADR 0022 (deterministic physics), ADR 0023 (formations)
+- Plan: [plans/cap-football-competitive-mode.md](../plans/cap-football-competitive-mode.md)
 - Amends: ADR 0019, sections 5 ("Timeout is always a loss") and 7 ("Engines don't change")
 
 ## Context
