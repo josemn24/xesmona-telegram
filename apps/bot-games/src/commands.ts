@@ -1,6 +1,6 @@
-// The bot's commands menu (what Telegram lists after "/"), built from the games available here and
-// published by the server on start: BotFather's /setcommands is not used, so it can't drift.
-// Aliases (/play) and /ping still work but stay out of the menu.
+// The bot's commands menu (what Telegram lists after "/"), built from the games announced here
+// (ADR 0025) and published by the server on start: BotFather's /setcommands is not used, so it
+// can't drift. Aliases (/play), /ping and the games not announced still work but stay out of it.
 import type { Api } from 'grammy';
 import type { BotCommand } from 'grammy/types';
 import { HELP_DESCRIPTION, START_DESCRIPTION, commandDescription } from './games/texts';

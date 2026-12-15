@@ -111,10 +111,19 @@ export const startLine = (game: Described) =>
 export const commandTip = (game: Described) =>
   `Tip: send /${game.command} in this group to get turn reminders.`;
 
-/** In /start, after the games: how to get turn reminders (ADR 0018). */
-export const REMINDERS_LINE =
-  "In a group, start a game with its command (/walls, /four…) and I'll tell players when it's " +
-  'their turn.';
+/**
+ * In /start and /help: how to get turn reminders (ADR 0018), with the commands of the Mini App
+ * games given (two at most, as examples). Empty when none of them is a Mini App game.
+ */
+export const remindersLine = (games: readonly Described[]) => {
+  const commands = games.filter((game) => game.play.miniApp).map((game) => `/${game.command}`);
+  if (commands.length === 0) return '';
+  const examples = commands.slice(0, 2).join(', ') + (commands.length > 2 ? '…' : '');
+  return (
+    `In a group, start a game with its command (${examples}) and I'll tell players when it's ` +
+    'their turn.'
+  );
+};
 
 // Names are written for mid-sentence use ("tic-tac-toe"): capitalize them as a title.
 const titleOf = (game: Described) => game.name.charAt(0).toUpperCase() + game.name.slice(1);
@@ -139,7 +148,7 @@ export const startText = (games: readonly Described[], username: string) =>
   "Hi! I'm the Xesmona games bot.\n\n" +
   games.map((game) => `${startLine(game)}\n`).join('') +
   `Or type @${username} in any chat to send a game there.` +
-  (games.some((game) => game.play.miniApp) ? `\n\n${REMINDERS_LINE}` : '') +
+  (remindersLine(games) && `\n\n${remindersLine(games)}`) +
   '\n\nSend /help to learn how to play.';
 
 /** A game as /help needs it: its type says whether it has a competitive mode (ADR 0019). */
@@ -160,7 +169,8 @@ export const helpText = (games: readonly Helped[], username: string) => {
   if (games.some(withBot)) {
     sections.push('Against me: tap 🤖 Play vs bot on your invitation and pick a level.');
   }
-  if (games.some((game) => game.play.miniApp)) sections.push(REMINDERS_LINE);
+  const reminders = remindersLine(games);
+  if (reminders) sections.push(reminders);
   if (games.some((game) => timeControlFor(game.engine.type))) {
     sections.push(
       'Competitive mode: in a group, tap ⏱ Competitive on your invitation before anyone joins. ' +

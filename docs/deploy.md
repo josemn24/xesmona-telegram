@@ -77,6 +77,7 @@ Use a different bot from the local test bot.
    | `BOT_GAMES_MINIAPP_URL`    | direct link from step 2                                       |
    | `BOT_GAMES_ADMIN_IDS`      | admins' numeric Telegram ids, comma-separated (step 4)        |
    | `BOT_GAMES_ADMIN_URL`      | `https://<railway-domain>/apps/admin/`                        |
+   | `BOT_GAMES_ANNOUNCED`      | optional: games shown in public, e.g. `rps,three` (step 6)    |
 
    Railway sets `PORT`. On start the server registers each bot's webhook at
    `PUBLIC_URL/webhook/<id>`.
@@ -102,6 +103,25 @@ The tournament page (ADR 0021) is served by the same service at
 and with nothing to configure. Its data is the file `apps/tournament/src/data/tournament.ts`:
 every result or date change is a commit to `main`, deployed like any other change (below).
 `pnpm check` validates the data file first. How to edit it: `apps/tournament/README.md`.
+
+### 6. Revealing games one at a time
+
+`BOT_GAMES_ANNOUNCED` (ADR 0025) lists the commands of the games the bot shows in public: the
+commands menu, `/start`, `/help`, the group welcome and `@bot`. The others still work for anyone
+who sends their command, or types it exactly after `@bot`. Unset or empty shows every game.
+
+1. In Railway, set it to the games revealed so far, e.g. `rps`, then `rps,three`, then
+   `rps,three,four`. Commands: `three`, `four`, `walls`, `wallsrace`, `rps`, `boxes`, `fleet`,
+   `caps`. An unknown one stops the new deploy at start; the previous one keeps running.
+2. Apply the change: the service restarts and publishes the new commands menu.
+3. Check the menu Telegram has (it may take a while to show in the apps; reopen the chat):
+
+   ```bash
+   curl -s "https://api.telegram.org/bot$BOT_GAMES_TOKEN/getMyCommands" \
+     --data-urlencode 'scope={"type":"all_group_chats"}'
+   ```
+
+4. When every game is revealed, delete the variable.
 
 ## Deploying a change
 

@@ -323,6 +323,18 @@ export function matchesInlineQuery(
 }
 
 /**
+ * Whether the text typed after @bot is exactly one of the game's commands ("fleet", "/fleet"):
+ * the inline twin of sending the command, which finds a game that isn't announced (ADR 0025).
+ */
+export function isCommandQuery(
+  game: Pick<ChatGame<TurnState>, 'command' | 'aliases'>,
+  query: string,
+): boolean {
+  const typed = query.trim().toLowerCase().replace(/^\//, '');
+  return [game.command, ...(game.aliases ?? [])].includes(typed);
+}
+
+/**
  * The game's entry in the bot's inline results; none when it can't be played here. One per game:
  * the message offers "Play vs bot" when available. `chatType` is where the query comes from
  * (`inline_query.chat_type`): asked from a group, a Mini App game's challenge carries a tip to

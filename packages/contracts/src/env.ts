@@ -39,6 +39,25 @@ const adminIdsSchema = z.string().transform((value, ctx): ReadonlySet<number> =>
   return ids;
 });
 
+/**
+ * `rps, three` → ["rps", "three"]: bot commands without the slash. Only the format is checked
+ * here; each bot checks the names against its own commands.
+ */
+const commandListSchema = z.string().transform((value, ctx): readonly string[] => {
+  const commands: string[] = [];
+  for (const part of value.split(',').map((s) => s.trim().toLowerCase())) {
+    if (!/^[a-z0-9_]{1,32}$/.test(part)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `"${part}" is not a command: use command names without "/", separated by commas`,
+      });
+      return z.NEVER;
+    }
+    if (!commands.includes(part)) commands.push(part);
+  }
+  return commands;
+});
+
 /** Variables of a specific bot, read with the BOT_<ID>_ prefix (e.g. BOT_GAMES_TOKEN). */
 export const botEnvSchema = z.object({
   TOKEN: z.string().regex(/^\d+:[\w-]+$/, 'Invalid bot token format'),
@@ -56,6 +75,12 @@ export const botEnvSchema = z.object({
   ADMIN_IDS: adminIdsSchema.optional(),
   /** HTTPS URL of the admin metrics Mini App, opened by `/admin` (ADR 0020). */
   ADMIN_URL: z.url({ protocol: /^https$/, error: 'Must be an https URL' }).optional(),
+  /**
+   * The commands of the games the bot shows in public (ADR 0025): the commands menu, /start,
+   * /help, the group welcome and the inline results. The other games still work for anyone who
+   * sends their command. Unset means every game.
+   */
+  ANNOUNCED: commandListSchema.optional(),
 });
 
 export type BotEnv = z.infer<typeof botEnvSchema>;

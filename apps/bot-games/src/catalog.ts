@@ -29,6 +29,26 @@ export const CHAT_GAMES: readonly ChatGame<TurnState>[] = [
 export const availableGames = ({ MINIAPP_URL: miniAppUrl }: Pick<BotEnv, 'MINIAPP_URL'>) =>
   CHAT_GAMES.filter((game) => chatView(game, miniAppUrl));
 
+/**
+ * The available games the bot shows in public (ADR 0025): the commands menu, /start, /help, the
+ * group welcome and the inline results. `ANNOUNCED` lists their commands; unset, every game is
+ * shown. The others are still played by their command. An unknown command in the list throws,
+ * so a typo stops the server at start instead of hiding a game.
+ */
+export function announcedGames(config: Pick<BotEnv, 'MINIAPP_URL' | 'ANNOUNCED'>) {
+  const available = availableGames(config);
+  const { ANNOUNCED: announced } = config;
+  if (!announced) return available;
+  const known = CHAT_GAMES.map((game) => game.command);
+  const unknown = announced.filter((command) => !known.includes(command));
+  if (unknown.length > 0) {
+    throw new Error(
+      `ANNOUNCED lists unknown games (${unknown.join(', ')}); known: ${known.join(', ')}`,
+    );
+  }
+  return available.filter((game) => announced.includes(game.command));
+}
+
 /** Games played in the Mini App: each gets its routes at /api/games/<type>. */
 export const MINIAPP_GAMES = CHAT_GAMES.filter((game) => game.play.miniApp).map(
   (game) => game.engine,
