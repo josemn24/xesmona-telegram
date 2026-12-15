@@ -325,6 +325,8 @@ interface Props {
   player: Seat | null;
   onShoot?: (move: Move) => void;
   goal?: Seat | null;
+  /** The banner while `goal` is set: "GOAL!", or "TIME!" for a goal from a timeout (ADR 0024). */
+  banner?: 'goal' | 'time';
   highlight?: number | undefined;
   limit?: number;
   pull?: number;
@@ -342,6 +344,7 @@ export function Pitch({
   player,
   onShoot,
   goal = null,
+  banner = 'goal',
   highlight,
   limit = MAX_SHOT,
   pull = DEFAULT_PULL,
@@ -511,7 +514,9 @@ export function Pitch({
       </svg>
       {goal !== null && (
         <div className="caps-goal" role="status">
-          <span style={{ borderColor: colours[goal] }}>GOAL!</span>
+          <span style={{ borderColor: colours[goal] }}>
+            {banner === 'time' ? 'TIME!' : 'GOAL!'}
+          </span>
         </div>
       )}
       {drag && (

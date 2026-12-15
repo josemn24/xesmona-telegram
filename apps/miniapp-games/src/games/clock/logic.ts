@@ -36,9 +36,12 @@ export function formatCountdown(ms: number): string {
 /** Server time now, as this device sees it with its measured skew. */
 export const serverNow = (clientNowMs: number, skewMs: number) => clientNowMs + skewMs;
 
-/** Whole seconds left of the 3 s start countdown, or 0 once the clock has started. */
+/**
+ * Whole seconds left of the 3 s start countdown, or 0 once the clock has started. A clock that
+ * waits for a replay (ADR 0024) shows no countdown: the replay on the board says it.
+ */
 export function startCountdown(clock: ClockSnapshot, clientNowMs: number, skewMs: number): number {
-  if (clock.since === null || clock.lobby !== null) return 0;
+  if (clock.since === null || clock.lobby !== null || clock.pause === 'replay') return 0;
   return Math.max(0, Math.ceil((clock.since - serverNow(clientNowMs, skewMs)) / 1000));
 }
 
@@ -54,6 +57,22 @@ export function isRunning(
     clock.since !== null &&
     serverNow(clientNowMs, skewMs) >= clock.since
   );
+}
+
+/**
+ * Milliseconds until `seat`'s clock starts, while it waits for the start countdown or a replay
+ * (ADR 0024); 0 when it runs already, or isn't the one to run. The player can't move before.
+ */
+export function clockStartsInMs(
+  clock: ClockSnapshot | null,
+  seat: Seat | null,
+  clientNowMs: number,
+  skewMs: number,
+): number {
+  if (clock === null || seat === null || clock.runningSeat !== seat || clock.since === null) {
+    return 0;
+  }
+  return Math.max(0, clock.since - serverNow(clientNowMs, skewMs));
 }
 
 /**

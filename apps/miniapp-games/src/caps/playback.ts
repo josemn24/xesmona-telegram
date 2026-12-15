@@ -1,3 +1,4 @@
+import { other } from '@xesmona/games';
 import type { GameSnapshot } from '@xesmona/games/api';
 import {
   simulate,
@@ -13,12 +14,14 @@ import {
   resetMs,
   type CapsView,
   type LastShot,
+  type LastTimeout,
 } from '@xesmona/games/caps';
 import type { PresentationEvent } from '../games/useGame';
 
 /** A player's view: during the formation setup it hides the opponent's choice (ADR 0023). */
 export type Snapshot = GameSnapshot<CapsView>;
-export type Clip = { target: Snapshot; shot: LastShot; bot: boolean };
+/** What a clip plays to reach `target`: a shot, or a timeout (ADR 0024). */
+export type Clip = { target: Snapshot; shot: LastShot | LastTimeout; bot: boolean };
 export type Playback = { shown: Snapshot; queue: Clip[]; recovering: boolean };
 export type Action =
   PresentationEvent<CapsView> | { type: 'crossed' | 'complete'; shot: Clip['shot'] };
@@ -47,6 +50,19 @@ function sameShot(a: State['last'], b: State['last']) {
     a.dx === b.dx &&
     a.dy === b.dy &&
     samePosition(a.before, b.before)
+  );
+}
+
+const timeoutsOf = (snapshot: Snapshot) =>
+  (snapshot.state.timeouts?.[0] ?? 0) + (snapshot.state.timeouts?.[1] ?? 0);
+
+/** `next` is a timeout taken from `base`'s position (ADR 0024). */
+function timesOut(base: Snapshot, next: Snapshot, last: LastTimeout) {
+  return (
+    next.state.shots === base.state.shots &&
+    timeoutsOf(next) === timeoutsOf(base) + 1 &&
+    last.seat === base.state.turn &&
+    samePosition(base.state, last.before)
   );
 }
 
@@ -91,6 +107,22 @@ export function playback(current: Playback, event: Action): Playback {
     return open(next);
   const a = tail.state,
     b = next.state;
+  if (isTimeout(b.last)) {
+    const last = b.last;
+    // The same timeout again (an HTTP answer after its broadcast): keep its timeline.
+    if (isTimeout(a.last) && next.version === tail.version && queue.length) {
+      const updated = queue.slice();
+      updated[updated.length - 1] = { ...queue.at(-1)!, target: next };
+      return { shown, queue: updated, recovering: false };
+    }
+    const clip = { target: next, shot: last, bot: false };
+    if (timesOut(tail, next, last)) return { ...current, queue: [...queue, clip] };
+    // A shot that came too late was never saved: its animation gives way to the timeout.
+    if (queue.length && timesOut(shown, next, last)) {
+      return { shown, queue: [clip], recovering: false };
+    }
+    return open(next);
+  }
   if (b.shots === a.shots) {
     if (!sameShot(a.last, b.last) || !queue.length) return open(next);
     // Keep the clip identity and timeline when a real response replaces a prediction.
@@ -99,14 +131,7 @@ export function playback(current: Playback, event: Action): Playback {
     return { shown: shown === tail ? next : shown, queue: updated, recovering: false };
   }
   const shot = b.last;
-  // A timeout (ADR 0024) jumps to its state until it gets a clip of its own.
-  if (
-    !shot ||
-    isTimeout(shot) ||
-    b.shots !== a.shots + 1 ||
-    shot.seat !== a.turn ||
-    !samePosition(a, shot.before)
-  )
+  if (!shot || b.shots !== a.shots + 1 || shot.seat !== a.turn || !samePosition(a, shot.before))
     return open(next);
   const bot =
     event.type === 'confirmed' &&
@@ -119,6 +144,18 @@ export const highlightMs = 500;
 // Shared with the server, which starts the next clock when the replay ends (ADR 0024).
 export { celebrationMs, resetMs };
 export function animate(shot: Clip['shot'], tuning: Tuning = DEFAULTS, bot = false) {
+  // A timeout moves nothing: the notice shows at once, then the walk back (ADR 0024).
+  if (isTimeout(shot)) {
+    return {
+      frames: [shot.before],
+      delay: 0,
+      cap: -1,
+      goal: other(shot.seat),
+      duration: 0,
+      end: shot.before,
+      timeout: true,
+    };
+  }
   const frames: Position[] = [shot.before];
   const result = simulate(shot.before, shot, tuning, (frame) => frames.push(frame));
   const delay = bot ? highlightMs : 0;
@@ -129,6 +166,7 @@ export function animate(shot: Clip['shot'], tuning: Tuning = DEFAULTS, bot = fal
     goal: result.goal,
     duration: delay + (result.steps * 1000) / HZ,
     end: result.end,
+    timeout: false,
   };
 }
 

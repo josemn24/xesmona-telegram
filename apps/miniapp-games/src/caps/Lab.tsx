@@ -10,6 +10,7 @@ import {
   applyMove,
   initialState,
   outcome,
+  timeout,
   type FormationId,
   type Move,
   type State,
@@ -199,6 +200,16 @@ export default function Lab() {
         snapshot: { ...shown, version: shown.version + 1, state: value.state },
       });
     }
+  }
+  // The player to shoot runs out of time (ADR 0024): its clip, without a server.
+  function timeOut() {
+    const value = timeout(shown.state, turn);
+    if (!value.ok) return;
+    setLast(null);
+    dispatch({
+      type: 'confirmed',
+      snapshot: { ...shown, version: shown.version + 1, state: value.state },
+    });
   }
   function replay(demo = false) {
     let source = last;
@@ -514,6 +525,13 @@ export default function Lab() {
           onClick={() => replay()}
         >
           Replay
+        </button>
+        <button
+          disabled={!!result}
+          className="rounded-xl bg-tg-surface p-2 disabled:opacity-40"
+          onClick={timeOut}
+        >
+          Timeout
         </button>
       </fieldset>
       {last && !busy && <Comparison trial={last} />}

@@ -1,6 +1,7 @@
 import type { ClockSnapshot } from '@xesmona/games/clock';
 import { describe, expect, it } from 'vitest';
 import {
+  clockStartsInMs,
   clockTone,
   formatClock,
   formatCountdown,
@@ -67,6 +68,29 @@ describe('the start countdown', () => {
     expect(
       startCountdown(clock({ since: null, lobby: { ready: [], deadline: NOW } }), NOW, 0),
     ).toBe(0);
+  });
+
+  it('is not shown while the clock waits for a replay (ADR 0024)', () => {
+    const replay = clock({ since: NOW + 2_500, pause: 'replay' });
+    expect(startCountdown(replay, NOW, 0)).toBe(0);
+    expect(startCountdown({ ...replay, pause: 'start' }, NOW, 0)).toBe(3);
+  });
+});
+
+describe('clockStartsInMs', () => {
+  it("is the wait for the mover's own clock, with the skew", () => {
+    const replay = clock({ since: NOW + 2_500, pause: 'replay' });
+    expect(clockStartsInMs(replay, 0, NOW, 0)).toBe(2_500);
+    expect(clockStartsInMs(replay, 0, NOW, 1_000)).toBe(1_500);
+    expect(clockStartsInMs(replay, 0, NOW + 3_000, 0)).toBe(0);
+  });
+
+  it('is 0 for the other seat, a spectator, a stopped clock or a casual game', () => {
+    const replay = clock({ since: NOW + 2_500, pause: 'replay' });
+    expect(clockStartsInMs(replay, 1, NOW, 0)).toBe(0);
+    expect(clockStartsInMs(replay, null, NOW, 0)).toBe(0);
+    expect(clockStartsInMs(clock({ since: null, runningSeat: null }), 0, NOW, 0)).toBe(0);
+    expect(clockStartsInMs(null, 0, NOW, 0)).toBe(0);
   });
 });
 
