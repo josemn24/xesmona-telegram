@@ -18,6 +18,7 @@ import {
 import { checkReferences } from '@xesmona/games/caps/reference';
 import { open, playback, type Snapshot } from './playback';
 import { DEFAULT_POWER, DEFAULT_PULL, DEFAULT_TOUCH, type PowerSettings, type Zoom } from './aim';
+import { aimError, guides, controls, drill, shooters, type GuideName } from './guideLab';
 import { MatchPitch } from './CapsScreen';
 import { FORMATION_TEXT } from './formations';
 import { kickoffHint } from './phase';
@@ -129,8 +130,21 @@ function Comparison({ trial }: { trial: Trial }) {
 }
 
 export default function Lab() {
-  const [view, dispatch] = useReducer(playback, defaults, (settings) => open(start(settings)));
+  const [view, dispatch] = useReducer(playback, defaults, (settings) => {
+    const first = start(settings);
+    return open({ ...first, state: { ...first.state, ...drill, shots: 2, isKickoff: false } });
+  });
   const [tuning, setTuning] = useState(defaults);
+  const [guideName, setGuideName] = useState<GuideName>('Progressive');
+  const [guide, setGuide] = useState(guides.Progressive);
+  const [scores, setScores] = useState<
+    Record<string, { hits: number; shots: number; error: number }>
+  >({});
+  const custom = guide !== guides[guideName];
+  function chooseGuide(name: GuideName) {
+    setGuideName(name);
+    setGuide(guides[name]);
+  }
   const [variant, setVariant] = useState<PowerSettings['variant']>(DEFAULT_POWER.variant);
   const [fixed, setFixed] = useState(DEFAULT_POWER.fixed);
   const [buzz, setBuzz] = useState(DEFAULT_POWER.buzz);
@@ -161,6 +175,23 @@ export default function Lab() {
   function shoot(move: Move) {
     const value = applyMove(shown.state, turn, move, tuning);
     if (value.ok) {
+      const shooter = shooters.get(move.cap);
+      if (shown.state.caps === drill.caps && shooter && !custom) {
+        const key = guideName + shooter;
+        const { ball } = value.state;
+        const hit = ball.x !== drill.ball.x || ball.y !== drill.ball.y;
+        setScores((old) => {
+          const prev = old[key] ?? { hits: 0, shots: 0, error: 0 };
+          return {
+            ...old,
+            [key]: {
+              hits: prev.hits + Number(hit),
+              shots: prev.shots + 1,
+              error: prev.error + aimError(move),
+            },
+          };
+        });
+      }
       setLast({ before: shown, move });
       tap();
       dispatch({
@@ -199,7 +230,7 @@ export default function Lab() {
       snapshot: { ...start(next, lineup), round: shown.round + 1, version: shown.version + 1 },
     });
   }
-  function practice(kickoff: boolean) {
+  function practice(kickoff: boolean, guideDrill = false) {
     const next = placed(tuning, formations, 12345);
     setLast(null);
     dispatch({
@@ -208,7 +239,7 @@ export default function Lab() {
         ...shown,
         round: shown.round + 1,
         version: shown.version + 1,
-        state: { ...next, isKickoff: kickoff, shots: kickoff ? 0 : 2 },
+        state: { ...next, ...(guideDrill && drill), isKickoff: kickoff, shots: kickoff ? 0 : 2 },
       },
     });
     window.scrollTo(0, 0);
@@ -220,6 +251,155 @@ export default function Lab() {
   }
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <fieldset disabled={busy || !!setupView} className="flex items-center gap-2 text-sm">
+        <select
+          aria-label="Aim guide"
+          className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
+          value={guideName}
+          onChange={(e) => chooseGuide(e.target.value as GuideName)}
+        >
+          {Object.keys(guides).map((name) => (
+            <option key={name} value={name}>
+              {name}
+              {custom && guideName === name ? ' *' : ''}
+            </option>
+          ))}
+        </select>
+        <button
+          className="rounded-xl bg-tg-button px-3 py-2 text-tg-button-text"
+          onClick={() => practice(false, true)}
+        >
+          Reset drill
+        </button>
+      </fieldset>
+      <header className="flex items-center justify-between gap-3 text-sm font-semibold">
+        <span className="flex items-center gap-2">
+          <i className="size-3 rounded-full" style={{ background: colours[0] }} />
+          Blue
+        </span>
+        <span className="text-xl tabular-nums">
+          {score[0]} – {score[1]}
+        </span>
+        <span className="flex items-center gap-2">
+          Orange
+          <i className="size-3 rounded-full" style={{ background: colours[1] }} />
+        </span>
+      </header>
+      {/* Edge to edge and about as tall as in the match screen, so the edge zoom behaves alike. */}
+      <div className="-mx-4 flex h-[74dvh] flex-col">
+        {setupView ? (
+          <Setup
+            key={setupView}
+            phase={setupView}
+            seat={setupView === 'watching' ? null : 0}
+            chosen={formations[0]}
+            initial={formations[0]}
+            sending={false}
+            onConfirm={(id) => {
+              formation(0, id);
+              setSetupView(null);
+            }}
+          />
+        ) : (
+          <MatchPitch
+            key={shown.round}
+            guide={guide}
+            powerSettings={{
+              variant,
+              fixed: variant !== 'original' && fixed,
+              buzz: variant !== 'original' && buzz,
+            }}
+            rolling={preset === DEFAULT_PRESET}
+            view={view}
+            dispatch={dispatch}
+            flipped={flipped}
+            play={busy || result ? undefined : shoot}
+            tuning={tuning}
+            pull={tuning.pull}
+            touch={tuning.touch}
+            onZoom={setZoom}
+          />
+        )}
+      </div>
+      <div className="flex justify-between gap-2 text-sm">
+        <strong aria-live="polite">{status}</strong>
+        <span className="text-tg-hint tabular-nums">
+          {zoom && `zoom ${zoom.scale.toFixed(2)} · `}
+          {shots} / 60 shots
+        </span>
+      </div>
+      <p className="text-tg-hint text-xs">
+        {shown.state.caps === drill.caps
+          ? 'Aim with the blue cap by the centre spot (Near) or the blue keeper (Far). Reset the drill before each shot.'
+          : 'Reset drill to compare the same two shots, or keep playing.'}
+      </p>
+      <section className="rounded-2xl bg-tg-surface p-3 text-sm">
+        <div className="flex justify-between font-semibold">
+          Ball moved / shots · mean error
+          <button className="text-xs underline" onClick={() => setScores({})}>
+            Clear results
+          </button>
+        </div>
+        <table className="mt-2 w-full text-left tabular-nums">
+          <thead>
+            <tr>
+              <th>Guide</th>
+              <th>Near</th>
+              <th>Far</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.keys(guides).map((name) => (
+              <tr
+                key={name}
+                className={name === guideName && !custom ? 'font-bold' : 'text-tg-hint'}
+              >
+                <td>{name}</td>
+                {Array.from(shooters.values(), (side) => {
+                  const score = scores[name + side];
+                  return (
+                    <td key={side}>
+                      {score
+                        ? score.hits +
+                          ' / ' +
+                          score.shots +
+                          ' · ' +
+                          (score.error / score.shots).toFixed(1) +
+                          '°'
+                        : '—'}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-2 text-xs text-tg-hint">
+          Aim through the centre of the ball. A smaller angle means better aim. Only the first shot
+          after reset counts. Replays and custom guides are excluded.
+        </p>
+      </section>
+      <details className="rounded-2xl bg-tg-surface p-3 text-sm">
+        <summary>Guide settings</summary>
+        <fieldset disabled={busy}>
+          {controls.map(([key, label, max, step]) => (
+            <label key={key} className="mt-3 flex flex-wrap justify-between">
+              {label}
+              <span>{guide[key]}</span>
+              <input
+                className="w-full"
+                type="range"
+                min={0}
+                max={max}
+                step={step}
+                value={guide[key]}
+                onChange={(e) => setGuide({ ...guide, [key]: Number(e.target.value) })}
+              />
+            </label>
+          ))}
+          <button onClick={() => chooseGuide(guideName)}>Restore guide</button>
+        </fieldset>
+      </details>
       <fieldset disabled={busy || !!setupView} className="flex flex-col gap-2 text-sm">
         <div className="flex gap-2">
           <select
@@ -262,64 +442,6 @@ export default function Lab() {
           </label>
         </div>
       </fieldset>
-      <header className="flex items-center justify-between gap-3 text-sm font-semibold">
-        <span className="flex items-center gap-2">
-          <i className="size-3 rounded-full" style={{ background: colours[0] }} />
-          Blue
-        </span>
-        <span className="text-xl tabular-nums">
-          {score[0]} – {score[1]}
-        </span>
-        <span className="flex items-center gap-2">
-          Orange
-          <i className="size-3 rounded-full" style={{ background: colours[1] }} />
-        </span>
-      </header>
-      {/* Edge to edge and about as tall as in the match screen, so the edge zoom behaves alike. */}
-      <div className="-mx-4 flex h-[74dvh] flex-col">
-        {setupView ? (
-          <Setup
-            key={setupView}
-            phase={setupView}
-            seat={setupView === 'watching' ? null : 0}
-            chosen={formations[0]}
-            initial={formations[0]}
-            sending={false}
-            onConfirm={(id) => {
-              formation(0, id);
-              setSetupView(null);
-            }}
-          />
-        ) : (
-          <MatchPitch
-            key={shown.round}
-            powerSettings={{
-              variant,
-              fixed: variant !== 'original' && fixed,
-              buzz: variant !== 'original' && buzz,
-            }}
-            rolling={preset === DEFAULT_PRESET}
-            view={view}
-            dispatch={dispatch}
-            flipped={flipped}
-            play={busy || result ? undefined : shoot}
-            tuning={tuning}
-            pull={tuning.pull}
-            touch={tuning.touch}
-            onZoom={setZoom}
-          />
-        )}
-      </div>
-      <div className="flex justify-between gap-2 text-sm">
-        <strong aria-live="polite">{status}</strong>
-        <span className="text-tg-hint tabular-nums">
-          {zoom && `zoom ${zoom.scale.toFixed(2)} · `}
-          {shots} / 60 shots
-        </span>
-      </div>
-      <p className="text-tg-hint text-xs">
-        Pull back a cap and release. Return to the cap to cancel.
-      </p>
       <div className="flex gap-2 text-sm font-medium">
         <button
           className="flex-1 rounded-xl bg-tg-surface py-2.5"
@@ -419,6 +541,7 @@ export default function Lab() {
           <button
             className="mt-3 rounded-xl bg-tg-surface px-3 py-2"
             onClick={() => {
+              chooseGuide('Progressive');
               setVariant(DEFAULT_POWER.variant);
               setFixed(DEFAULT_POWER.fixed);
               setBuzz(DEFAULT_POWER.buzz);

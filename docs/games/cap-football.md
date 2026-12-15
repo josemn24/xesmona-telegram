@@ -165,8 +165,13 @@ confirmations share a single replay. A reconnect or a gap skips to the saved sta
    pitch spans the screen's width: the lawn's apron touches the edges.
    To shoot, the player touches one of their caps and drags **away from** where they want it to
    go, like a slingshot: an arrow shows the direction and strength, and a dotted line its path
-   until the first hit. Letting go shoots; dragging back onto the cap cancels. Vertical swipes
+   up to the first contact or the guide limit. Letting go shoots and dragging back onto the cap cancels. Vertical swipes
    are already disabled in games (`telegram.ts`), so the drag doesn't close the Mini App.
+
+   **Progressive aiming** is the default for human and bot matches. The contact ring
+   fades between 200 and 300 pitch units from the selected cap. The dotted line fades
+   between 300 and 400 units. A truncated line never ends in a contact ring.
+   The guide changes only the display. The lab retains the other presets for comparison.
 
    **Dragging near the edge.** The hint reads **Kick-off · 47% max power** when the
    player can take a kick-off. The arrow shows absolute power through length and colour.
@@ -240,8 +245,8 @@ scroll; under the pitch one row holds the status, a hint while it helps (how to 
 player has shot, the kick-off limit) and the shots left. The SVG shows a dark green pitch with
 white lines and faint stripes; round caps with a rim and a contact shadow, one team blue and the
 other orange, with different marks so colour isn't the only cue; a white ball with dark detail; a
-glow on the picked cap; an arrow that changes colour with the strength; a dashed path that marks
-the first hit; a short celebration on the pitch after a goal. The art is our own (see the name
+glow on the picked cap; an arrow that changes colour with the strength; a dotted guide that fades
+with distance; a short celebration on the pitch after a goal. The art is our own (see the name
 note above).
 
 ## Formations

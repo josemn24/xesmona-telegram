@@ -1,5 +1,6 @@
 import { panels, type Skin } from './roll';
-import { memo, useRef, useState, type PointerEvent } from 'react';
+import { guideGeometry, type GuideSettings } from './guide';
+import { memo, useId, useRef, useState, type PointerEvent } from 'react';
 import {
   BALL,
   CAP,
@@ -189,6 +190,7 @@ const Football = memo(function Football({ skin }: { skin: Skin | undefined }) {
 });
 
 function Guide({
+  settings,
   board,
   index,
   move,
@@ -198,36 +200,61 @@ function Guide({
   index: number;
   move: Move;
   limit: number;
+  settings: GuideSettings | undefined;
 }) {
   const origin = board.caps[index]!;
-  const end = firstContact(board, index, move);
+  const id = useId();
+  const contact = firstContact(board, index, move);
+  const { end, opacity, circleOpacity, gradient } = guideGeometry(origin, contact, settings);
   const ratio = Math.hypot(move.dx, move.dy) / limit;
   const angle = (Math.atan2(move.dy, move.dx) * 180) / Math.PI;
   const colour = ratio > 0.84 ? '#ffad4b' : ratio > 0.46 ? '#ffed69' : '#acffce';
   const size = 18 + ratio * 86;
   return (
     <g>
-      <line
-        x1={origin.x}
-        y1={origin.y}
-        x2={end.x}
-        y2={end.y}
-        stroke="white"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeDasharray="1 13"
-      />
-      <circle
-        cx={end.x}
-        cy={end.y}
-        r={CAP}
-        fill="white"
-        fillOpacity=".08"
-        stroke="white"
-        strokeWidth="2"
-        strokeDasharray="5 6"
-        opacity=".72"
-      />
+      {opacity > 0 && (
+        <>
+          {gradient && (
+            <defs>
+              <linearGradient
+                id={id}
+                gradientUnits="userSpaceOnUse"
+                x1={origin.x}
+                y1={origin.y}
+                x2={gradient.end.x}
+                y2={gradient.end.y}
+              >
+                <stop offset={gradient.start} stopColor="white" />
+                <stop offset={1} stopColor="white" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+          )}
+          <line
+            x1={origin.x}
+            y1={origin.y}
+            x2={end.x}
+            y2={end.y}
+            stroke={gradient ? `url(#${id})` : 'white'}
+            opacity={opacity}
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeDasharray="1 13"
+          />
+        </>
+      )}
+      {circleOpacity > 0 && (
+        <circle
+          cx={contact.x}
+          cy={contact.y}
+          r={CAP}
+          fill="white"
+          fillOpacity=".08"
+          stroke="white"
+          strokeWidth="2"
+          strokeDasharray="5 6"
+          opacity={circleOpacity}
+        />
+      )}
       <g transform={`translate(${origin.x} ${origin.y}) rotate(${angle})`}>
         <path
           d={`M35 -5h${size}v-10l20 15-20 15V5H35Z`}
@@ -290,6 +317,7 @@ interface Drag {
   move: Move | null;
 }
 interface Props {
+  guide?: GuideSettings | undefined;
   powerSettings?: PowerSettings | undefined;
   skin?: Skin | undefined;
   board: Position;
@@ -306,6 +334,7 @@ interface Props {
 }
 
 export function Pitch({
+  guide,
   powerSettings = DEFAULT_POWER,
   skin,
   board,
@@ -436,6 +465,7 @@ export function Pitch({
         <g transform={flipped ? 'rotate(180 300 500)' : undefined}>
           {drag?.move && (
             <Guide
+              settings={guide}
               board={board}
               index={index}
               move={drag.move}

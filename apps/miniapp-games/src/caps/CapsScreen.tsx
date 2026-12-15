@@ -1,3 +1,4 @@
+import type { GuideSettings } from './guide';
 import { initialSkin, rotations, type Skin } from './roll';
 import { useEffect, useMemo, useReducer, useState, type Dispatch } from 'react';
 import {
@@ -95,6 +96,7 @@ function Running({ skin, onRest, clip, dispatch, flipped, tuning }: RunningProps
 export { kickoffHint } from './phase';
 
 export function MatchPitch({
+  guide,
   powerSettings,
   view,
   dispatch,
@@ -112,6 +114,7 @@ export function MatchPitch({
   play: ((m: Move) => void) | undefined;
   tuning?: Tuning;
   rolling?: boolean;
+  guide?: GuideSettings;
   powerSettings?: PowerSettings;
   pull?: number;
   touch?: number;
@@ -132,6 +135,7 @@ export function MatchPitch({
     />
   ) : (
     <Pitch
+      guide={guide}
       powerSettings={powerSettings}
       skin={rolling ? skin : undefined}
       board={state}
