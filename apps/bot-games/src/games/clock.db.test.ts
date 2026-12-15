@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@xesmona/contracts';
 import { other, type Seat } from '@xesmona/games';
+import { caps, type State as CapsState } from '@xesmona/games/caps';
 import { fleet, randomFleet, type State as FleetState } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -26,7 +27,8 @@ import {
   setTimeControl as setGameTimeControl,
   upsertUser,
 } from './store';
-import { playTurn } from './turns';
+import { tickClocks } from './clock';
+import { applyTimeout, playTurn } from './turns';
 
 const envFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -123,7 +125,12 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
     chatId = GROUP_ID,
     type = 'four-in-a-row',
   }: { chatId?: number; type?: string } = {}): Promise<GameRow> {
-    const state = type === 'fleet' ? fleet.initialState(0) : fourInARow.initialState(0);
+    const state =
+      type === 'fleet'
+        ? fleet.initialState(0)
+        : type === 'caps'
+          ? caps.initialState(0)
+          : fourInARow.initialState(0);
     const game = await createGame(db, {
       statePublic: false,
       botId: 'games',
@@ -1028,6 +1035,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
         flagged: expect.any(Number),
         cancelled: expect.any(Number),
         shifted: expect.any(Number),
+        timeoutsDue: expect.any(Array),
       });
     });
   });
@@ -1065,5 +1073,131 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
     for (const call of calls) expect(call.error).not.toBeNull();
     const clock = await anon.from('clock_heartbeat').select('*');
     expect(clock.data ?? []).toEqual([]);
+  });
+
+  // The server's side of ADR 0024 on a real Cap Football game: the replay delay of a shot, and
+  // timeouts from a late shot, a flag, two calls at once and the tick.
+  describe('Cap Football timeouts (server)', () => {
+    const engineFor = (type: string) => (type === 'caps' ? caps : undefined);
+
+    async function load(id: string) {
+      const game = await findGame<CapsState>(db, 'caps', id);
+      if (!game) throw new Error('no game');
+      return game;
+    }
+
+    /** A competitive round past its formation setup, seat 0 to kick off with its clock running. */
+    async function kickedOff() {
+      const lobby = await join(
+        await competitive({ type: 'caps', timeControl: TIMEOUT_CONTROL }),
+        'playing',
+      );
+      for (const seat of [0, 1] as const) {
+        const turn = await playTurn(db, caps, await load(lobby.id), seat, { formation: 'diamond' });
+        if (!turn.ok) throw new Error(turn.error);
+      }
+      await shift(lobby.id, { clock_since: -COUNTDOWN_MS });
+      return load(lobby.id);
+    }
+
+    async function outOfTime(id: string) {
+      await shift(id, { clock_since: -(BASE + 1_000) });
+      return load(id);
+    }
+
+    it('maps the timeout bonus as game_clock does', async () => {
+      const game = await kickedOff();
+      expect(game.clock?.timeControl).toEqual({
+        baseMs: BASE,
+        incrementMs: INCREMENT,
+        timeoutBonusMs: BONUS,
+      });
+      expect(game.clock?.pause).toBe('start');
+    });
+
+    it("starts the next clock once the shot's replay is over", async () => {
+      const game = await kickedOff();
+      const turn = await playTurn(db, caps, game, 0, { cap: 4, dx: 0, dy: -400 });
+      if (!turn.ok) throw new Error(turn.error);
+      const saved = await row(game.id);
+      const delay = caps.clockDelayMs(turn.game.state);
+      expect(delay).toBeGreaterThan(0);
+      expect(at(saved.clock_since) - at(saved.updated_at)).toBe(delay);
+      expect(turn.game.clock).toMatchObject({ runningSeat: 1, pause: 'replay' });
+      // Seat 1 can't shoot before the replay ends.
+      const early = await playTurn(db, caps, turn.game, 1, { cap: 4, dx: 0, dy: 400 });
+      expect(early).toMatchObject({ ok: false, error: 'not_started' });
+    });
+
+    it('applies the timeout for a late shot, which is not saved', async () => {
+      const late = await outOfTime((await kickedOff()).id);
+      const turn = await playTurn(db, caps, late, 0, { cap: 4, dx: 0, dy: -400 });
+      expect(turn).toMatchObject({ ok: false, error: 'timed_out' });
+      if (turn.ok || turn.error !== 'timed_out') throw new Error('not timed out');
+      expect(turn.game.state).toMatchObject({ score: [0, 1], timeouts: [0, 1], turn: 0, shots: 0 });
+      expect(turn.game.state.last).toMatchObject({ seat: 0, timeout: true });
+      expect(turn.game).toMatchObject({ status: 'playing', version: late.version + 1 });
+      expect(turn.game.clock).toMatchObject({
+        ms: [BONUS, BASE + BONUS],
+        runningSeat: 0,
+        pause: 'replay',
+      });
+      const saved = await row(late.id);
+      expect(at(saved.clock_since) - at(saved.updated_at)).toBe(caps.clockDelayMs(turn.game.state));
+      const history = await movesWithSeat(late.id);
+      expect(history.at(-1)).toEqual({
+        version: late.version + 1,
+        seat: 0,
+        move: { timeout: true },
+      });
+    });
+
+    it('applies one timeout when two calls arrive together', async () => {
+      const late = await outOfTime((await kickedOff()).id);
+      const results = await Promise.all([
+        applyTimeout(db, caps, late),
+        applyTimeout(db, caps, late),
+      ]);
+      expect(results.filter(Boolean)).toHaveLength(1);
+      expect(await row(late.id)).toMatchObject({ version: late.version + 1 });
+      expect((await load(late.id)).state.score).toEqual([0, 1]);
+    });
+
+    it('does nothing while time is left', async () => {
+      const game = await kickedOff();
+      expect(await applyTimeout(db, caps, game)).toBeUndefined();
+      expect(await row(game.id)).toMatchObject({ version: game.version });
+    });
+
+    it('lets the tick apply a timeout with nobody looking', async () => {
+      const late = await outOfTime((await kickedOff()).id);
+      const report = await tickClocks(db, engineFor);
+      expect(report.timedOut).toBeGreaterThanOrEqual(1);
+      expect(await load(late.id)).toMatchObject({
+        status: 'playing',
+        version: late.version + 1,
+        state: { score: [0, 1] },
+      });
+    });
+
+    it('finishes the match with a timeout goal that decides it', async () => {
+      const game = await kickedOff();
+      // Seat 1 already has a goal: seat 0 running out gives it the second.
+      const scored = { ...game.state, score: [0, 1] as [number, number] };
+      const { error } = await db
+        .from('games')
+        .update({ state: scored as unknown as Json })
+        .eq('id', game.id);
+      if (error) throw error;
+      const late = await outOfTime(game.id);
+      const done = await applyTimeout(db, caps, late);
+      expect(done).toMatchObject({
+        status: 'finished',
+        result: 'win',
+        winnerSeat: 1,
+        clock: { endReason: 'flag', runningSeat: null, ms: [0, BASE] },
+        state: { score: [0, 2], timeouts: [0, 1] },
+      });
+    });
   });
 });

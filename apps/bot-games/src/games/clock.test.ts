@@ -1,10 +1,9 @@
 // The clock ticker's timing and logs, with fake timers and a fake tick. The tick itself
 // (`clock_tick()`) is covered by clock.db.test.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startClockTicker } from './clock';
-import type { TickCounts } from './store';
+import { startClockTicker, type TickReport } from './clock';
 
-const NOTHING: TickCounts = { flagged: 0, cancelled: 0, shifted: 0 };
+const NOTHING: TickReport = { flagged: 0, cancelled: 0, shifted: 0, timedOut: 0 };
 
 describe('startClockTicker', () => {
   beforeEach(() => {
@@ -56,21 +55,21 @@ describe('startClockTicker', () => {
   it('logs only ticks that did something', async () => {
     const log = quiet();
     const tick = vi
-      .fn<() => Promise<TickCounts>>()
+      .fn<() => Promise<TickReport>>()
       .mockResolvedValueOnce(NOTHING)
-      .mockResolvedValueOnce({ flagged: 1, cancelled: 2, shifted: 0 })
+      .mockResolvedValueOnce({ flagged: 1, cancelled: 2, shifted: 0, timedOut: 3 })
       .mockResolvedValue(NOTHING);
     const stop = startClockTicker(tick, { periodMs: 1_000, log });
     await vi.advanceTimersByTimeAsync(3_000);
     expect(log.log).toHaveBeenCalledTimes(1);
-    expect(log.log).toHaveBeenCalledWith('[clock] flagged 1, cancelled 2, shifted 0');
+    expect(log.log).toHaveBeenCalledWith('[clock] flagged 1, cancelled 2, shifted 0, timed out 3');
     await stop();
   });
 
   it('logs a failing streak once, and its end', async () => {
     const log = quiet();
     const tick = vi
-      .fn<() => Promise<TickCounts>>()
+      .fn<() => Promise<TickReport>>()
       .mockRejectedValueOnce(new Error('database down'))
       .mockRejectedValueOnce(new Error('database down'))
       .mockRejectedValueOnce(new Error('database down'))
@@ -85,10 +84,10 @@ describe('startClockTicker', () => {
   });
 
   it('stops after the current tick', async () => {
-    let finish: (counts: TickCounts) => void = () => undefined;
+    let finish: (counts: TickReport) => void = () => undefined;
     const tick = vi.fn(
       () =>
-        new Promise<TickCounts>((resolve) => {
+        new Promise<TickReport>((resolve) => {
           finish = resolve;
         }),
     );
