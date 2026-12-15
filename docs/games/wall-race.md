@@ -83,7 +83,7 @@ placing it, a pawn right behind the other jumping two rows, winning on the top r
 
 ## Bot
 
-Built in Phase 4c, not released yet. The Walls bot ([walls.md](walls.md#bot)) is written against
+Built in Phase 4c, in production. The Walls bot ([walls.md](walls.md#bot)) is written against
 the layout, so the same Easy, Normal and Hard play both games: its score, `opponentPath −
 ownPath`, already captures "a wall that costs them more than me". Its tests and time budget run
 on the 99-square board too.

@@ -2,9 +2,8 @@
 
 - **Status** — Casual matches against another player (2026-12-13) or the [bot](#bot)
   (2026-12-14). See [validation](../spikes/cap-football-results.md).
-  [Competitive mode](#competitive-mode) is built (ADR 0024, proposed) and not yet released.
-  [Formations](#formations) are built and
-  switched on (ADR 0023, proposed until the play tests on phones pass), not yet released.
+  [Formations](#formations) (ADR 0023) and [competitive mode](#competitive-mode) (ADR 0024) are
+  in production. Both ADRs stay proposed until the play tests on phones pass.
 - **Where:** invited to in the chat, played in the Mini App (a vertical pitch, animated).
 - **Name:** "Cap Football" is a working name. Check it before release and keep it generic. Don't
   use "Soccer Stars", "Finger Soccer", "Futchapas" or "Soccer Caps", or copy their art, or the
@@ -286,7 +285,7 @@ kick-off from before formations.
 ## Competitive mode
 
 Built from [ADR 0024](../adr/0024-cap-football-competitive-mode.md) (proposed) and
-[its plan](../plans/cap-football-competitive-mode.md); not released until the checks below pass.
+[its plan](../plans/cap-football-competitive-mode.md); in production.
 Its preset is in `TIME_CONTROLS`, so group invitations offer it. It follows ADR 0019 with these
 rules of its own:
 

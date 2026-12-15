@@ -1,8 +1,8 @@
 # ADR 0023: Choosing a formation in Cap Football
 
 - Status: proposed (2026-12-14); built and switched on in
-  [part 4](../plans/cap-football-formations-part-4.md) on `feature/caps-formations`, not yet
-  released. Accepted once the play tests on phones pass.
+  [part 4](../plans/cap-football-formations-part-4.md) on `feature/caps-formations`; now in
+  production. Accepted once the play tests on phones pass.
 - Builds on: ADR 0005 (play vs bot), ADR 0009 (Mini App sessions and Realtime), ADR 0014
   (simultaneous, hidden moves), ADR 0016 (per-seat views), ADR 0018 (turn notifications),
   ADR 0019 (competitive mode), ADR 0022 (deterministic physics)
