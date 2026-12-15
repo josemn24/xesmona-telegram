@@ -181,12 +181,12 @@ confirmations share a single replay. A reconnect or a gap skips to the saved sta
    **MAX** appears beside the cap and supported devices give one light pulse per drag.
    Normal shots have no badge. The power meter remains available to screen readers.
    The lab defaults to **Limit only**, **Fixed pull** and **Limit buzz**.
-   Full power is 48 CSS pixels from the cap's centre, even when
+   In live matches, full power is 64 CSS pixels from the cap's centre, even when
    the player picks its rim. A cap on the wall of an edge-to-edge pitch is only about 33 px from
    the screen edge (430 px wide), too close to pull it fully outwards. **Edge zoom:** when the
    picked cap's centre is less than the full pull plus 6 px from an edge of the screen, the
    pitch shrinks towards the opposite side (160 ms, no animation with reduced motion) just enough
-   to make that room, at most to 0.85 (about 0.95 for a cap on the wall), and comes back on
+   to make that room, at most to 0.75 (about 0.91 for a cap on the wall), and comes back on
    release or cancel, before the shot plays. Only the player's own drags zoom.
    - Pick the nearest own cap within a radius of at least 24 px.
    - Capture the pointer with `setPointerCapture` so the pull can leave the pitch.
@@ -361,6 +361,30 @@ snapshot is public, which is always outside the setup.
   Normal against Attacking and Defensive. Play tests decide whether it needs another nudge
   (ADR 0023).
 
+## Gameplay profiles in the development lab
+
+**Tactical is the default for human, bot and competitive matches.** Opening `/apps/games/?capsLab=1` or using
+**Restore defaults** selects Tactical. The ball roll comparison uses the selected gameplay
+profile. Original preserves the previous physics and controls for comparison in the lab.
+Selecting a profile keeps the board and restores the standard ball settings and fixed pull.
+
+| Profile   | Cap vs wall | Cap vs cap | Speed retained after first ball hit | Full pull | Power exponent |
+| --------- | ----------- | ---------- | ----------------------------------- | --------- | -------------- |
+| Original  | 0.80        | 0.80       | 100%                                | 48 px     | 1.0            |
+| Control   | 0.55        | 0.60       | 100%                                | 48 px     | 1.0            |
+| Tactical  | 0.55        | 0.60       | 70%                                 | 64 px     | 1.2            |
+| Precision | 0.45        | 0.50       | 60%                                 | 72 px     | 1.3            |
+
+Retention multiplies the remaining velocity of the first cap to impart an impulse to the ball,
+after the transfer. Ball and post restitution stay at 0.80. Manual shots raise the effective
+pull fraction to the profile exponent before applying the power limit.
+
+Use **Bank demo** or shoot manually. Switch profiles and use **Replay** for the same vector
+from the same positions, or **Retry by hand** to compare pull sensitivity. The table simulates
+all four profiles from that starting board. Distances sum the path at 120 Hz. Walls counts
+cap contacts with the pitch boundaries. Speed measures the ball immediately after the first
+impulse. Open **Start and finish** to inspect the selected simulation before any goal reset.
+
 ## Ball roll and lab comparisons
 
 **Rolling + Visual** is the default for both player-versus-player and bot matches.
@@ -375,7 +399,7 @@ distance travelled divided by the ball radius, around an axis perpendicular to t
 This visual orientation stays local and has no effect on collisions or scoring.
 
 In the development lab, use **Demo shot** for a reproducible straight shot or take a
-shot by hand. Change the preset and press **Replay** to play from the saved starting
+shot by hand. Change the ball roll preset and press **Replay roll** to play from the saved starting
 positions with the same vector. The resulting position becomes the playable board.
 The table reports total simulation time and ball path length for each stock preset.
 

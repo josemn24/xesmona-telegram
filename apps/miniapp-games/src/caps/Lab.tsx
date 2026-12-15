@@ -18,13 +18,14 @@ import {
 } from '@xesmona/games/caps';
 import { checkReferences } from '@xesmona/games/caps/reference';
 import { open, playback, type Snapshot } from './playback';
-import { DEFAULT_POWER, DEFAULT_PULL, DEFAULT_TOUCH, type PowerSettings, type Zoom } from './aim';
+import { DEFAULT_POWER, DEFAULT_TOUCH, type PowerSettings, type Zoom } from './aim';
 import { aimError, guides, controls, drill, shooters, type GuideName } from './guideLab';
 import { MatchPitch } from './CapsScreen';
 import { FORMATION_TEXT } from './formations';
 import { kickoffHint } from './phase';
 import { colours } from './Pitch';
 import { Setup } from './Setup';
+import { profiles, profileNames, measure, type Profile } from './gameplayLab';
 import { tap } from '../telegram';
 
 type Formations = [FormationId, FormationId];
@@ -67,12 +68,17 @@ const settings = [
   ['ballFriction', 'Ball friction', 0.002, 0.02, 0.001],
   ['ballBrake', 'Ball braking', 0.01, 0.07, 0.001],
   ['ballEndBrake', 'Ball braking near rest', 0.005, 0.07, 0.001],
-  ['bounce', 'Bounce', 0.3, 1, 0.05],
+  ['bounce', 'Ball bounce & posts', 0.3, 1, 0.05],
+  ['capWallBounce', 'Cap / wall', 0.3, 1, 0.05],
+  ['capCapBounce', 'Cap / cap', 0.3, 1, 0.05],
+  ['firstHitRetention', 'Cap speed retained after first hit', 0, 1, 0.05],
+  ['exponent', 'Power exponent', 1, 2, 0.1],
   ['ballMass', 'Ball mass', 0.3, 1, 0.05],
   ['pull', 'Full pull (px)', 32, 110, 1],
   ['touch', 'Pick radius (px)', 18, 36, 1],
 ] as const;
-const defaults = { ...DEFAULTS, pull: DEFAULT_PULL, touch: DEFAULT_TOUCH };
+const DEFAULT_PROFILE: Profile = 'Tactical';
+const defaults = { ...DEFAULTS, ...profiles[DEFAULT_PROFILE], touch: DEFAULT_TOUCH };
 const presets = {
   Original: { ...defaults, ballEndBrake: 0.045 },
   Soft: { ...defaults, ballBrake: 0.03, ballEndBrake: 0.03 },
@@ -88,7 +94,110 @@ interface Trial {
   move: Move;
 }
 
-function Comparison({ trial }: { trial: Trial }) {
+function GameplayComparison({
+  trial,
+  profile,
+  tuning,
+}: {
+  trial: Trial;
+  profile: Profile;
+  tuning: typeof defaults;
+}) {
+  const {
+    before: { state },
+    move,
+  } = trial;
+  const rows = useMemo(
+    () =>
+      profileNames.map((name) => ({
+        name,
+        ...measure(state, move, { ...DEFAULTS, ...profiles[name] }),
+      })),
+    [state, move],
+  );
+  const stock = Object.entries({ ...DEFAULTS, ...profiles[profile] }).every(
+    ([key, v]) => tuning[key as keyof typeof tuning] === v,
+  );
+  const current = stock ? rows.find((r) => r.name === profile)! : measure(state, move, tuning);
+  return (
+    <section className="rounded-2xl bg-tg-surface p-3 text-xs tabular-nums">
+      <h2 className="mb-2 flex justify-between font-semibold text-sm">
+        Same shot · {Math.round(Math.hypot(move.dx, move.dy) / 10)}% power{' '}
+        <span>{stock ? profile : 'Custom'}</span>
+      </h2>
+      <table className="w-full text-right">
+        <thead>
+          <tr>
+            <th className="text-left">Profile</th>
+            <th>Cap</th>
+            <th>Ball</th>
+            <th>Walls</th>
+            <th>Speed</th>
+            <th>Moved</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...rows, ...(stock ? [] : [{ ...current, name: 'Custom' }])].map((r) => (
+            <tr
+              key={r.name}
+              className={r.name === (stock ? profile : 'Custom') ? 'font-bold text-tg-button' : ''}
+            >
+              <td className="py-1 text-left">
+                {r.name}
+                {r.goal !== null ? ' ⚽' : ''}
+              </td>
+              <td>{Math.round(r.capTravel)}</td>
+              <td>{Math.round(r.ballTravel)}</td>
+              <td>{r.walls}</td>
+              <td>{r.speed?.toFixed(1) ?? '—'}</td>
+              <td>{r.moved}</td>
+              <td>{r.seconds.toFixed(2)}s</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-tg-hint">
+        Cap and ball travel in pitch units · Walls counts cap rebounds · Speed is ball speed at
+        first contact in units per step · Moved counts caps travelling at least one unit.
+      </p>
+      <details className="mt-2">
+        <summary>Start and finish · {stock ? profile : 'Custom'}</summary>
+        <div className="mt-2 grid grid-cols-2 gap-3">
+          {[state, current.end].map((pos, i) => (
+            <div key={i}>
+              <svg viewBox="-20 -50 640 1100" className="w-full rounded-lg bg-emerald-900">
+                <path
+                  d="M0 0H600V1000H0Z M0 500H600 M200 0V-45H400V0 M200 1000V1045H400V1000"
+                  fill="none"
+                  stroke="white"
+                  strokeWidth="4"
+                />
+                {pos.caps.map((p, j) => (
+                  <circle
+                    key={j}
+                    cx={p.x}
+                    cy={p.y}
+                    r="32"
+                    fill={colours[j < 5 ? 0 : 1]}
+                    stroke="white"
+                    strokeWidth={j === state.turn * 5 + move.cap ? 8 : 0}
+                  />
+                ))}
+                <circle cx={pos.ball.x} cy={pos.ball.y} r="18" fill="white" />
+              </svg>
+              <p className="text-center">
+                {i === 0 ? 'Before' : current.goal === null ? 'After' : 'Goal'}
+              </p>
+            </div>
+          ))}
+        </div>
+      </details>
+    </section>
+  );
+}
+
+function Comparison({ trial, profile }: { trial: Trial; profile: Profile }) {
   const rows = useMemo(() => {
     const {
       before: { state },
@@ -97,10 +206,15 @@ function Comparison({ trial }: { trial: Trial }) {
     return Object.entries(presets).map(([name, settings]) => {
       let previous = state.ball;
       let distance = 0;
-      const result = simulate(state, { ...move, seat: state.turn }, settings, ({ ball }) => {
-        distance += Math.hypot(ball.x - previous.x, ball.y - previous.y);
-        previous = ball;
-      });
+      const result = simulate(
+        state,
+        { ...move, seat: state.turn },
+        { ...settings, ...profiles[profile] },
+        ({ ball }) => {
+          distance += Math.hypot(ball.x - previous.x, ball.y - previous.y);
+          previous = ball;
+        },
+      );
       return (
         <tr key={name}>
           <td>{name}</td>
@@ -112,11 +226,11 @@ function Comparison({ trial }: { trial: Trial }) {
         </tr>
       );
     });
-  }, [trial]);
+  }, [trial, profile]);
   return (
     <table className="w-full text-left text-sm tabular-nums">
       <caption className="mb-1 text-left text-xs text-tg-hint">
-        Last shot with each preset · ball travel in pitch units
+        Ball roll presets · {profile} gameplay · ball travel in pitch units
       </caption>
       <thead>
         <tr>
@@ -136,6 +250,14 @@ export default function Lab() {
     return open({ ...first, state: { ...first.state, ...drill, shots: 2, isKickoff: false } });
   });
   const [tuning, setTuning] = useState(defaults);
+  const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
+  function selectProfile(name: Profile) {
+    setProfile(name);
+    setPreset(DEFAULT_PRESET);
+    setTuning({ ...defaults, ...profiles[name] });
+    setFixed(true);
+    setVariant(DEFAULT_POWER.variant);
+  }
   const [guideName, setGuideName] = useState<GuideName>('Progressive');
   const [guide, setGuide] = useState(guides.Progressive);
   const [scores, setScores] = useState<
@@ -211,7 +333,7 @@ export default function Lab() {
       snapshot: { ...shown, version: shown.version + 1, state: value.state },
     });
   }
-  function replay(demo = false) {
+  function replay(demo: boolean | 'bank' = false) {
     let source = last;
     if (demo) {
       const before = start(tuning);
@@ -221,6 +343,11 @@ export default function Lab() {
       before.state.isKickoff = false;
       before.state.shots = 2;
       source = { before, move: { cap: 0, dx: 0, dy: -320 } };
+      if (demo === 'bank') {
+        before.state.caps[0] = { x: 300, y: 580 };
+        before.state.ball = { x: 445, y: 545 };
+        source.move = { cap: 0, dx: 950, dy: 0 };
+      }
     }
     if (!source) return;
     const before = { ...source.before, round: shown.round + 1, version: shown.version + 1 };
@@ -262,26 +389,18 @@ export default function Lab() {
   }
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-      <fieldset disabled={busy || !!setupView} className="flex items-center gap-2 text-sm">
-        <select
-          aria-label="Aim guide"
-          className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
-          value={guideName}
-          onChange={(e) => chooseGuide(e.target.value as GuideName)}
-        >
-          {Object.keys(guides).map((name) => (
-            <option key={name} value={name}>
-              {name}
-              {custom && guideName === name ? ' *' : ''}
-            </option>
-          ))}
-        </select>
-        <button
-          className="rounded-xl bg-tg-button px-3 py-2 text-tg-button-text"
-          onClick={() => practice(false, true)}
-        >
-          Reset drill
-        </button>
+      <fieldset disabled={busy || !!setupView} className="grid grid-cols-4 gap-1 text-xs">
+        <legend className="sr-only">Gameplay profile</legend>
+        {profileNames.map((name) => (
+          <button
+            key={name}
+            aria-pressed={profile === name}
+            className="rounded-xl bg-tg-surface py-3 font-semibold aria-pressed:bg-tg-button aria-pressed:text-tg-button-text"
+            onClick={() => selectProfile(name)}
+          >
+            {name}
+          </button>
+        ))}
       </fieldset>
       <header className="flex items-center justify-between gap-3 text-sm font-semibold">
         <span className="flex items-center gap-2">
@@ -316,6 +435,7 @@ export default function Lab() {
             key={shown.round}
             guide={guide}
             powerSettings={{
+              exponent: tuning.exponent,
               variant,
               fixed: variant !== 'original' && fixed,
               buzz: variant !== 'original' && buzz,
@@ -339,6 +459,63 @@ export default function Lab() {
           {shots} / 60 shots
         </span>
       </div>
+      <fieldset disabled={busy || !!setupView} className="flex gap-2 text-sm">
+        <button className="flex-1 rounded-xl bg-tg-surface py-2" onClick={() => replay('bank')}>
+          Bank demo
+        </button>
+        <button
+          className="flex-1 rounded-xl bg-tg-surface py-2 disabled:opacity-40"
+          disabled={!last}
+          onClick={() => {
+            if (last) {
+              dispatch({
+                type: 'refresh',
+                snapshot: { ...last.before, round: shown.round + 1, version: shown.version + 1 },
+              });
+              window.scrollTo(0, 0);
+            }
+          }}
+        >
+          Retry by hand
+        </button>
+        <button
+          disabled={!last}
+          className="flex-1 rounded-xl bg-tg-button py-2 text-tg-button-text disabled:opacity-40"
+          onClick={() => replay()}
+        >
+          Replay
+        </button>
+      </fieldset>
+      <p className="text-xs text-tg-hint">
+        Pull {tuning.pull}px · Curve {tuning.exponent} · Wall {tuning.capWallBounce} · Cap{' '}
+        {tuning.capCapBounce} · Retain {Math.round(tuning.firstHitRetention * 100)}%
+      </p>
+      <p className="text-xs">
+        Switch profiles and replay the same shot to compare physics. Retry by hand to feel the pull
+        and power curve.
+      </p>
+      {last && !busy && <GameplayComparison trial={last} profile={profile} tuning={tuning} />}
+      <fieldset disabled={busy || !!setupView} className="flex items-center gap-2 text-sm">
+        <select
+          aria-label="Aim guide"
+          className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
+          value={guideName}
+          onChange={(e) => chooseGuide(e.target.value as GuideName)}
+        >
+          {Object.keys(guides).map((name) => (
+            <option key={name} value={name}>
+              {name}
+              {custom && guideName === name ? ' *' : ''}
+            </option>
+          ))}
+        </select>
+        <button
+          className="rounded-xl bg-tg-button px-3 py-2 text-tg-button-text"
+          onClick={() => practice(false, true)}
+        >
+          Reset drill
+        </button>
+      </fieldset>
       <p className="text-tg-hint text-xs">
         {shown.state.caps === drill.caps
           ? 'Aim with the blue cap by the centre spot (Near) or the blue keeper (Far). Reset the drill before each shot.'
@@ -501,15 +678,16 @@ export default function Lab() {
           </select>
         </label>
       </div>
-      <fieldset disabled={busy || !!setupView} className="flex items-center gap-2 text-sm">
+      <h2 className="text-sm font-semibold">Ball roll comparison</h2>
+      <fieldset disabled={busy || !!setupView} className="grid min-w-0 grid-cols-3 gap-2 text-sm">
         <select
-          aria-label="Physics preset"
-          className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
+          aria-label="Ball roll preset"
+          className="col-span-3 w-full rounded-xl bg-tg-surface p-2"
           value={preset}
           onChange={(e) => {
             const id = e.target.value as Preset;
             setPreset(id);
-            setTuning(presets[id]);
+            setTuning({ ...presets[id], ...profiles[profile] });
           }}
         >
           {Object.keys(presets).map((id) => (
@@ -524,7 +702,7 @@ export default function Lab() {
           className="rounded-xl bg-tg-button p-2 text-tg-button-text disabled:opacity-40"
           onClick={() => replay()}
         >
-          Replay
+          Replay roll
         </button>
         <button
           disabled={!!result}
@@ -534,7 +712,7 @@ export default function Lab() {
           Timeout
         </button>
       </fieldset>
-      {last && !busy && <Comparison trial={last} />}
+      {last && !busy && <Comparison trial={last} profile={profile} />}
       <details className="rounded-2xl bg-tg-surface p-3 text-sm">
         <summary className="font-semibold">Cap Football · Development</summary>
         <fieldset disabled={busy}>
@@ -560,11 +738,8 @@ export default function Lab() {
             className="mt-3 rounded-xl bg-tg-surface px-3 py-2"
             onClick={() => {
               chooseGuide('Progressive');
-              setVariant(DEFAULT_POWER.variant);
-              setFixed(DEFAULT_POWER.fixed);
               setBuzz(DEFAULT_POWER.buzz);
-              setPreset(DEFAULT_PRESET);
-              setTuning(defaults);
+              selectProfile(DEFAULT_PROFILE);
               reset(defaults);
             }}
           >
