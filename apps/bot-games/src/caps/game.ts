@@ -45,4 +45,5 @@ export const capsGame: ChatGame<State> = {
   },
   noticePhrase: (state, seats) =>
     isSetup(state) ? `choose your formation${seats.length > 1 ? 's' : ''}` : undefined,
+  setupLobby: 'choose their formations',
 };

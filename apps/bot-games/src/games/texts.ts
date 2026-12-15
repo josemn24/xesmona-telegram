@@ -38,10 +38,10 @@ const LOBBY_MINUTES = 2;
 
 /**
  * What a competitive lobby waits for: both players' "Ready", or for a game whose setup is its
- * lobby (Sink the Fleet), both fleets.
+ * lobby, what its setup asks of them (Sink the Fleet: "place their fleets").
  */
-export const lobbyLine = (setup: boolean) =>
-  `Waiting for both players to ${setup ? 'place their fleets' : 'be ready'} · ${LOBBY_MINUTES} min`;
+export const lobbyLine = (setup: string | null) =>
+  `Waiting for both players to ${setup ?? 'be ready'} · ${LOBBY_MINUTES} min`;
 
 /** The end of a competitive game: there is no rematch, so the command starts another. */
 /** A competitive game's message while it waits in its lobby. */
@@ -49,13 +49,16 @@ export const lobbyText = (
   game: Described,
   preset: string,
   players: readonly [string, string],
-  setup: boolean,
+  setup: string | null,
 ) =>
   `${game.name} · ${competitiveLine(preset)}\n${players[0]} vs ${players[1]}\n\n${lobbyLine(setup)}`;
 
 export const playAgainHint = (game: Described) => `Start another with /${game.command}.`;
 
 export const wonOnTimeText = (winner: string) => `⏱ ${winner} won on time.`;
+
+/** Where running out of time gives the opponent a goal (ADR 0024), and that goal decided it. */
+export const decidedOnTimeText = '⏱ The deciding goal came on time.';
 
 export const cancelledText = (game: Described) =>
   `Not started: a player wasn't ready. ${playAgainHint(game)}`;

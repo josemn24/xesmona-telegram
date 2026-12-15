@@ -25,6 +25,8 @@ export const TIME_CONTROLS: Readonly<Record<string, TimeControl>> = {
   walls: preset(3, 2),
   'wall-race': preset(3, 2),
   fleet: preset(2, 2),
+  // Running out of time gives the opponent a goal and both players 30 s more (ADR 0024).
+  caps: { ...preset(2, 3), timeoutBonusMs: 30 * SECOND },
 };
 
 /** The game type's preset, or undefined when it has no competitive mode. */

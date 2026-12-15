@@ -17,6 +17,7 @@ import {
   formatTimeControl,
   lobbyKind,
   timeControlFor,
+  timeoutRuleFor,
   type ClockSnapshot,
 } from '@xesmona/games/clock';
 import { InlineKeyboard, type Bot } from 'grammy';
@@ -60,6 +61,7 @@ import {
   ownGameText,
   playAgainHint,
   wonOnTimeText,
+  decidedOnTimeText,
 } from './texts';
 
 /** A game the bot offers in chats. */
@@ -86,6 +88,11 @@ export interface ChatGame<State extends TurnState> {
    * Fleet's setup asks them to place their fleet.
    */
   noticePhrase?(state: State, seats: readonly Seat[]): string | undefined;
+  /**
+   * What a competitive lobby waits for in a game whose setup is its lobby: "Waiting for both
+   * players to <setupLobby>". Sink the Fleet: "place their fleets".
+   */
+  setupLobby?: string;
 }
 
 /** What the keyboards need to know about a game. */
@@ -263,7 +270,12 @@ function competitiveView<State extends TurnState>(
   const players = [name(0), name(1)] as const;
   if (clock.lobby) {
     return {
-      text: lobbyText(game, preset, players, lobbyKind(game.engine) === 'setup'),
+      text: lobbyText(
+        game,
+        preset,
+        players,
+        lobbyKind(game.engine) === 'setup' ? (game.setupLobby ?? 'finish their setup') : null,
+      ),
       keyboard: new InlineKeyboard().url('🎮 Open game', miniAppGameLink(miniAppUrl, current.id)),
     };
   }
@@ -278,7 +290,12 @@ function competitiveView<State extends TurnState>(
     current.status === 'playing'
       ? competitiveLine(preset)
       : clock.endReason === 'flag' && current.winnerSeat !== null
-        ? `${wonOnTimeText(name(current.winnerSeat))}\n${playAgainHint(game)}`
+        ? `${
+            // Running out of time gave the deciding goal (ADR 0024), not the game.
+            timeoutRuleFor(game.engine, clock.timeControl)
+              ? decidedOnTimeText
+              : wonOnTimeText(name(current.winnerSeat))
+          }\n${playAgainHint(game)}`
         : playAgainHint(game);
   return { ...view, text: `${view.text}\n\n${footer}` };
 }

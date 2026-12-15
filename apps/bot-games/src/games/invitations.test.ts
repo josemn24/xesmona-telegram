@@ -5,6 +5,7 @@ import { timeControlFor, type ClockSnapshot } from '@xesmona/games/clock';
 import type { InlineKeyboard } from 'grammy';
 import { describe, expect, it } from 'vitest';
 import { CHAT_GAMES, MINIAPP_GAMES } from '../catalog';
+import { capsGame } from '../caps/game';
 import { dotsAndBoxesGame } from '../dots-and-boxes/game';
 import { fleetGame } from '../fleet/game';
 import { fourInARowGame } from '../four-in-a-row/game';
@@ -526,6 +527,33 @@ describe('competitive mode (ADR 0019)', () => {
       "Walls\nAda vs Ben\n\nNot started: a player wasn't ready. Start another with /walls.",
     );
     expect(buttons(cancelled.keyboard)).toEqual([link]);
+  });
+
+  // ADR 0024: Cap Football's setup lobby is its formations, and a timeout gives a goal.
+  it("words Cap Football's setup lobby and a match decided by a goal on time", () => {
+    const caps = chatView<TurnState>(capsGame, MINIAPP_URL) ?? fail();
+    const timeControl = timeControlFor('caps') ?? fail();
+    const setup = caps(
+      competitive(capsGame, { status: 'playing', clock: { ...lobby([0]), timeControl } }),
+    );
+    expect(setup.text).toContain('Waiting for both players to choose their formations · 2 min');
+    expect(setup.text).toContain('⏱ Competitive · 2+3');
+
+    const start = capsGame.engine.initialState(0) as unknown as { score: [number, number] };
+    const decided = caps(
+      competitive(capsGame, {
+        status: 'finished',
+        result: 'win',
+        winnerSeat: 1,
+        state: { ...start, score: [1, 2] } as unknown as TurnState,
+        clock: clock({ timeControl, endReason: 'flag' }),
+      }),
+    );
+    expect(decided.text).toContain('Ben wins! 🎉');
+    expect(decided.text).toMatch(
+      /\n\n⏱ The deciding goal came on time\.\nStart another with \/caps\.$/,
+    );
+    expect(decided.text).not.toContain('won on time');
   });
 });
 

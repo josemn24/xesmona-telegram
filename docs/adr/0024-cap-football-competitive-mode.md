@@ -1,7 +1,8 @@
 # ADR 0024: Competitive mode in Cap Football
 
-- Status: proposed (2026-12-15). Not built. Released only after the device check of ADR 0022
-  (point 10) passes on phones.
+- Status: proposed (2026-12-15). Built on `feature/caps-competitive` (2026-12-15), not released:
+  released only after the device check of ADR 0022 (point 10) passes on phones and play tests
+  confirm the preset.
 - Builds on: ADR 0008 (rate limits), ADR 0010 (message renders), ADR 0017 (haptics), ADR 0019
   (competitive mode), ADR 0022 (deterministic physics), ADR 0023 (formations)
 - Plan: [plans/cap-football-competitive-mode.md](../plans/cap-football-competitive-mode.md)
@@ -141,9 +142,10 @@ own. ADR 0019's division holds: the database measures time and the server decide
 ### 6. In the chat
 
 As ADR 0019: the invitation shows "⏱ Competitive · 2+3", and the message is edited at the
-lobby, at the start and at the end, never per shot or per timeout (ADR 0008). The end message
-gives the score and, when the deciding goal came from a timeout, says so ("Ada wins 2–1, the
-last goal on time").
+lobby, at the start and at the end, never per shot or per timeout (ADR 0008). The lobby line
+names the formations ("Waiting for both players to choose their formations"). The end message
+gives the score and the winner as usual and, when the deciding goal came from a timeout, says so
+("⏱ The deciding goal came on time.") instead of ADR 0019's "won on time".
 
 ## Alternatives considered
 

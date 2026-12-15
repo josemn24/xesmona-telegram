@@ -120,7 +120,12 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       invite = results[0]!;
     }
     const buttons = invite.reply_markup.inline_keyboard.flat();
-    expect(buttons.map((b) => b.text)).toEqual(['✋ Join', '🤖 Play vs bot']);
+    // Only a group invitation offers the competitive mode (ADR 0024).
+    expect(buttons.map((b) => b.text)).toEqual(
+      source === 'group'
+        ? ['✋ Join', '🤖 Play vs bot', '⏱ Competitive']
+        : ['✋ Join', '🤖 Play vs bot'],
+    );
     const join = buttons[0]!.callback_data;
     const open = () => {
       const link = calls.get('editMessageText')!.reply_markup.inline_keyboard[0]![0]!.url;

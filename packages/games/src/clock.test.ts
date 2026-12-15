@@ -34,14 +34,14 @@ function seeded(seed: number): () => number {
 
 describe('time controls', () => {
   it('has a preset for every Mini App game and none for the games played in the chat', () => {
-    for (const engine of [fourInARow, dotsAndBoxes, walls, wallRace, fleet]) {
+    for (const engine of [fourInARow, dotsAndBoxes, walls, wallRace, fleet, caps]) {
       expect(timeControlFor(engine.type), engine.type).toBeDefined();
     }
     for (const engine of [ticTacToe, rockPaperScissors]) {
       expect(timeControlFor(engine.type), engine.type).toBeUndefined();
     }
     expect(timeControlFor('toString')).toBeUndefined();
-    expect(Object.keys(TIME_CONTROLS)).toHaveLength(5);
+    expect(Object.keys(TIME_CONTROLS)).toHaveLength(6);
   });
 
   it('writes them as minutes+seconds', () => {
@@ -49,6 +49,7 @@ describe('time controls', () => {
     expect(
       TIME_CONTROLS['four-in-a-row'] && formatTimeControl(TIME_CONTROLS['four-in-a-row']),
     ).toBe('2+2');
+    expect(TIME_CONTROLS.caps && formatTimeControl(TIME_CONTROLS.caps)).toBe('2+3');
   });
 });
 
@@ -81,9 +82,17 @@ describe('timeoutRuleFor', () => {
     expect(caps.clockDelayMs).toBeDefined();
   });
 
-  it('is in no preset yet', () => {
-    for (const preset of Object.values(TIME_CONTROLS)) {
-      expect(preset.timeoutBonusMs).toBeUndefined();
+  it("is in Cap Football's preset, with 30 s, and only in presets of engines that have it", () => {
+    expect(TIME_CONTROLS.caps?.timeoutBonusMs).toBe(30_000);
+    expect(timeoutRuleFor(caps, timeControlFor(caps.type))).toBe(true);
+    // A bonus on an engine without `timeout` would make the database wait for a server that
+    // can't apply it (ADR 0024).
+    const engines = new Map(
+      [fourInARow, dotsAndBoxes, walls, wallRace, fleet, caps].map((e) => [e.type, e]),
+    );
+    for (const [type, preset] of Object.entries(TIME_CONTROLS)) {
+      if (preset.timeoutBonusMs === undefined) continue;
+      expect(engines.get(type) && 'timeout' in engines.get(type)!, type).toBe(true);
     }
   });
 });

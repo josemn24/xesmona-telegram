@@ -88,7 +88,7 @@ it('does not reply to a final human shot', () => {
     state: { score: [0, 1], shots: 60 },
   });
 });
-it('offers a human challenge and the bot in groups and inline, with no clock', () => {
+it('offers a human challenge, the bot and the competitive mode in groups; no clock inline', () => {
   expect(hasBot(capsGame)).toBe(true);
   const buttons = invitationKeyboard(
     capsGame,
@@ -98,6 +98,7 @@ it('offers a human challenge and the bot in groups and inline, with no clock', (
   expect(buttons).toEqual([
     expect.objectContaining({ callback_data: expect.stringMatching(/^cfj:/) }),
     expect.objectContaining({ callback_data: expect.stringMatching(/^cfb:/) }),
+    expect.objectContaining({ text: '⏱ Competitive' }),
   ]);
   const results = inlineResults(capsGame, link, 'Ada', 1);
   expect(results).toHaveLength(1);

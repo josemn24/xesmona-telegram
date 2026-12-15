@@ -1,6 +1,6 @@
 # Plan: Cap Football's competitive mode
 
-Status: A–D built on `feature/caps-competitive` (2026-12-15). Builds what
+Status: A–E built on `feature/caps-competitive` (2026-12-15); F to do. Builds what
 [ADR 0024](../adr/0024-cap-football-competitive-mode.md) proposes, on top of the competitive
 mode of [ADR 0019](../adr/0019-competitive-mode.md) ([its plan](competitive-mode.md)).
 
@@ -194,6 +194,10 @@ p_result, p_winner_seat, p_running_seat, p_clock_delay_ms, p_state_public)`**:
   replay can't be told apart reliably otherwise.
 - **The timeout as a server-only move in `game_moves`,** to keep one row per version.
 - **A late shot shows the timeout, not the shot:** the shot was never saved.
+- **The chat's setup lobby line is per game** (`ChatGame.setupLobby`): it said "place their
+  fleets" for any setup lobby, so E's "the lobby texts are generic" was wrong.
+- **The Lab's Timeout button** gives the timeout to the player about to shoot, so two clicks end
+  the match.
 
 ## Not in this plan
 
@@ -204,7 +208,7 @@ p_result, p_winner_seat, p_running_seat, p_clock_delay_ms, p_state_public)`**:
 
 ## Done when
 
-- [ ] A–E committed, and `pnpm check` passes with the database tests against the local Supabase.
+- [x] A–E committed, and `pnpm check` passes with the database tests against the local Supabase.
 - [ ] The browser checks in F pass.
 - [ ] The device check of the physics passes on phones.
 - [ ] Play tests confirm or retune 2+3 and the 30-second bonus.

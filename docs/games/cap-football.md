@@ -2,7 +2,7 @@
 
 - **Status** — Casual matches against another player (2026-12-13) or the [bot](#bot)
   (2026-12-14). See [validation](../spikes/cap-football-results.md).
-  [Competitive mode](#competitive-mode) is designed (ADR 0024, proposed) and not built.
+  [Competitive mode](#competitive-mode) is built (ADR 0024, proposed) and not yet released.
   [Formations](#formations) are built and
   switched on (ADR 0023, proposed until the play tests on phones pass), not yet released.
 - **Where:** invited to in the chat, played in the Mini App (a vertical pitch, animated).
@@ -285,9 +285,10 @@ kick-off from before formations.
 
 ## Competitive mode
 
-Designed in [ADR 0024](../adr/0024-cap-football-competitive-mode.md) (proposed), not built:
-`caps` has no entry in `TIME_CONTROLS` yet, so invitations don't offer it. It follows ADR 0019
-with these rules of its own:
+Built from [ADR 0024](../adr/0024-cap-football-competitive-mode.md) (proposed) and
+[its plan](../plans/cap-football-competitive-mode.md); not released until the checks below pass.
+Its preset is in `TIME_CONTROLS`, so group invitations offer it. It follows ADR 0019 with these
+rules of its own:
 
 - **Who and where:** two people, a game started by `/caps` in a group, switched to competitive
   by its creator before anyone joins. Not vs bot, no rematch, no turn notices during play.
@@ -300,7 +301,11 @@ with these rules of its own:
   length from the deterministic simulation (ADR 0022).
 - **Running out of time gives the opponent a goal,** not the match. The pieces go back to the
   kick-off formation, the player who ran out kicks off (47% power), and both clocks gain
-  30 seconds. It is not a shot. If it is the opponent's second goal, they win.
+  30 seconds. It is not a shot. If it is the opponent's second goal, they win, and the chat
+  says "The deciding goal came on time". The Mini App shows a "TIME!" banner over the pitch,
+  then the walk back, and a player can't shoot before their own clock starts. The server
+  applies a timeout for a late shot, a viewer's flag call or the clock tick, whichever comes
+  first; the database checks the time (`timeout_competitive_game`).
 - **Before release:** the device check of the physics (ADR 0022) must pass, since a replay of a
   different length on a phone would cost or give its player time. The preset and the 30-second
   bonus are tuned in play tests.
