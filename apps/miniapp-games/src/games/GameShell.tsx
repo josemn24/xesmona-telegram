@@ -43,7 +43,10 @@ interface GameShellProps<State extends TurnState> {
    * whole width, and the page clears Telegram's fullscreen safe areas.
    */
   immersive?: boolean;
-  /** Replaces the status line with the game's own row; receives the status text. */
+  /**
+   * Replaces the status line with the game's own row; receives the status text. Returning null
+   * leaves the row out, for screens that need no status (Cap Football's formation cards).
+   */
   footer?: (status: string) => ReactNode;
   /** The board. */
   children: ReactNode;
@@ -96,6 +99,7 @@ export function GameShell<State extends TurnState>({
   const command = GAME_COMMANDS[snapshot.gameType];
   const statusLine = status ?? statusText(snapshot, outcome, sending);
   const inset = immersive ? 'px-4' : '';
+  const footerRow = footer?.(statusLine);
 
   return (
     <main
@@ -161,7 +165,7 @@ export function GameShell<State extends TurnState>({
       )}
 
       {footer ? (
-        <div className={inset}>{footer(statusLine)}</div>
+        footerRow != null && <div className={inset}>{footerRow}</div>
       ) : (
         <p className="text-center text-lg font-semibold" aria-live="polite">
           {statusLine}

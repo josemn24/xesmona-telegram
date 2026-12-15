@@ -1,3 +1,5 @@
+import type { GuideSettings } from './guide';
+import { initialSkin, rotations, type Skin } from './roll';
 import { useEffect, useMemo, useReducer, useState, type Dispatch } from 'react';
 import {
   caps,
@@ -16,11 +18,12 @@ import { GameShell } from '../games/GameShell';
 import { isMyTurn, playerName } from '../games/status';
 import { useGame } from '../games/useGame';
 import { enterFullscreen, exitFullscreen, tap } from '../telegram';
-import type { Zoom } from './aim';
+import type { PowerSettings, Zoom } from './aim';
 import { deviceStorage, lastFormation, rememberFormation } from './formations';
 import { Pitch, colours } from './Pitch';
 import {
   animate,
+  frameIndex,
   open,
   playback,
   sample,
@@ -39,6 +42,8 @@ const feedback: GameFeedback<CapsView> = {
 };
 
 interface RunningProps {
+  skin: Skin | undefined;
+  onRest: (skin: Skin) => void;
   clip: Clip;
   dispatch: Dispatch<Action>;
   flipped: boolean;
@@ -47,9 +52,10 @@ interface RunningProps {
 
 // Keyed by round and shot. HTTP acknowledgements update the target, but they
 // must never restart the timeline or postpone the goal.
-function Running({ clip, dispatch, flipped, tuning }: RunningProps) {
+function Running({ skin, onRest, clip, dispatch, flipped, tuning }: RunningProps) {
   const { shot, bot } = clip;
   const run = useMemo(() => animate(shot, tuning, bot), [shot, tuning, bot]);
+  const skins = useMemo(() => skin && rotations(run.frames, skin), [run, skin]);
   const [elapsed, setElapsed] = useState(0);
   const target = clip.target.state;
   const shown = sample(run, target, elapsed);
@@ -70,10 +76,14 @@ function Running({ clip, dispatch, flipped, tuning }: RunningProps) {
     return () => cancelAnimationFrame(id);
   }, [run, dispatch, shot]);
   useEffect(() => {
-    if (shown.done) dispatch({ type: 'complete', shot });
-  }, [shown.done, dispatch, shot]);
+    if (shown.done) {
+      onRest(run.goal === null ? (skins?.at(-1) ?? initialSkin) : initialSkin);
+      dispatch({ type: 'complete', shot });
+    }
+  }, [shown.done, dispatch, shot, onRest, run.goal, skins]);
   return (
     <Pitch
+      skin={skins?.[frameIndex(run, elapsed)]}
       player={null}
       flipped={flipped}
       board={shown.position}
@@ -86,11 +96,14 @@ function Running({ clip, dispatch, flipped, tuning }: RunningProps) {
 export { kickoffHint } from './phase';
 
 export function MatchPitch({
+  guide,
+  powerSettings,
   view,
   dispatch,
   flipped,
   play,
   tuning = DEFAULTS,
+  rolling = true,
   pull,
   touch,
   onZoom,
@@ -100,15 +113,21 @@ export function MatchPitch({
   flipped: boolean;
   play: ((m: Move) => void) | undefined;
   tuning?: Tuning;
+  rolling?: boolean;
+  guide?: GuideSettings;
+  powerSettings?: PowerSettings;
   pull?: number;
   touch?: number;
   onZoom?: (zoom: Zoom | null) => void;
 }) {
+  const [skin, setSkin] = useState(initialSkin);
   const active = view.queue[0];
   const state = view.shown.state;
   return active ? (
     <Running
       key={`${active.target.round}-${active.target.state.shots}`}
+      skin={rolling ? skin : undefined}
+      onRest={setSkin}
       clip={active}
       dispatch={dispatch}
       flipped={flipped}
@@ -116,6 +135,9 @@ export function MatchPitch({
     />
   ) : (
     <Pitch
+      guide={guide}
+      powerSettings={powerSettings}
+      skin={rolling ? skin : undefined}
       board={state}
       limit={maxShot(state)}
       flipped={flipped}
@@ -156,9 +178,7 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
   const status = recovering
     ? 'Syncing the match…'
     : phase === 'choose'
-      ? sending
-        ? 'Sending your formation…'
-        : 'Choose your formation'
+      ? '' // No row: the cards and their button say it all (see `footer`).
       : phase === 'waiting'
         ? `Waiting for ${me === null ? '…' : playerName(shown, me === 0 ? 1 : 0)} to choose…`
         : phase === 'watching'
@@ -186,7 +206,7 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
       seatColor={(seat) => colours[seat]}
       immersive
       footer={(line) =>
-        recovering ? (
+        phase === 'choose' && !recovering ? null : recovering ? (
           <div className="flex flex-col items-center gap-2">
             <span className="font-semibold" aria-live="polite">
               {line}

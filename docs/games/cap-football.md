@@ -2,8 +2,8 @@
 
 - **Status** — Casual matches against another player (2026-12-13) or the [bot](#bot)
   (2026-12-14). See [validation](../spikes/cap-football-results.md).
-  [Competitive mode](#competitive-mode) is deferred. [Formations](#formations) are designed
-  (ADR 0023, proposed) and not built.
+  [Competitive mode](#competitive-mode) is deferred. [Formations](#formations) are built and
+  switched on (ADR 0023, proposed until the play tests on phones pass), not yet released.
 - **Where:** invited to in the chat, played in the Mini App (a vertical pitch, animated).
 - **Name:** "Cap Football" is a working name. Check it before release and keep it generic. Don't
   use "Soccer Stars", "Finger Soccer", "Futchapas" or "Soccer Caps", or copy their art, or the
@@ -79,22 +79,14 @@ line, so it can still touch that ball (32 + 18 = 50, the sum of the radii, is th
 reaches). When the engine rounds the positions at rest, it never moves the ball to or past the
 goal threshold (ADR 0022).
 
-**Kick-off formation F3 (1–2–2).** Before formations (see [Formations](#formations)) every
-match started from F3; it now plays on only in matches started before then. Seat 0 starts from
-the following base coordinates.
-
-| Pieces    | Base centres           | Variation    |
-| --------- | ---------------------- | ------------ |
-| Ball      | (300, 500)             | Fixed        |
-| Keeper    | (300, 928)             | Fixed        |
-| Defenders | (205, 790), (395, 790) | ±12 per axis |
-| Forwards  | (120, 645), (480, 645) | ±12 per axis |
-
-At each restart the engine draws four integer offsets from −12 through +12 for the left
-forward and left defender. It reflects each partner across the centre line at x = 300,
-then rotates the whole team 180° for seat 1. The narrower defence and wider forwards
-reduce immediate counterattacks. Varying the positions makes a memorised opening less
-reliable. See the [kick-off measurements](../spikes/cap-football-results.md#f3-kick-offs).
+**Kick-off.** Each team starts in the formation its player chose (see
+[Formations](#formations)): the ball at (300, 500), the keeper fixed at (300, 928) for seat 0,
+the other four pieces from the formation's base coordinates in ADR 0023. At each restart the
+engine draws four integer offsets from −12 through +12 from the round's seed, moves one piece of
+each pair by them and reflects its partner across the centre line at x = 300, then rotates the
+whole team 180° for seat 1. Varying the positions makes a memorised opening less reliable.
+Before formations every match started from one 1–2–2 called F3, now gone; its measurements are
+in the [results](../spikes/cap-football-results.md#f3-kick-offs).
 
 Masses, friction, bounciness and the strongest shot are **tuning values**: the first numbers are
 guesses, and play tests on phones decide them (as the competitive presets were tuned).
@@ -173,11 +165,20 @@ confirmations share a single replay. A reconnect or a gap skips to the saved sta
    pitch spans the screen's width: the lawn's apron touches the edges.
    To shoot, the player touches one of their caps and drags **away from** where they want it to
    go, like a slingshot: an arrow shows the direction and strength, and a dotted line its path
-   until the first hit. Letting go shoots; dragging back onto the cap cancels. Vertical swipes
+   up to the first contact or the guide limit. Letting go shoots and dragging back onto the cap cancels. Vertical swipes
    are already disabled in games (`telegram.ts`), so the drag doesn't close the Mini App.
 
+   **Progressive aiming** is the default for human and bot matches. The contact ring
+   fades between 200 and 300 pitch units from the selected cap. The dotted line fades
+   between 300 and 400 units. A truncated line never ends in a contact ring.
+   The guide changes only the display. The lab retains the other presets for comparison.
+
    **Dragging near the edge.** The hint reads **Kick-off · 47% max power** when the
-   player can take a kick-off. Arrow length and colour use the available range.
+   player can take a kick-off. The arrow shows absolute power through length and colour.
+   All turns use the same pull sensitivity. At the kick-off limit the arrow stops growing,
+   **MAX** appears beside the cap and supported devices give one light pulse per drag.
+   Normal shots have no badge. The power meter remains available to screen readers.
+   The lab defaults to **Limit only**, **Fixed pull** and **Limit buzz**.
    Full power is 48 CSS pixels from the cap's centre, even when
    the player picks its rim. A cap on the wall of an edge-to-edge pitch is only about 33 px from
    the screen edge (430 px wide), too close to pull it fully outwards. **Edge zoom:** when the
@@ -244,8 +245,8 @@ scroll; under the pitch one row holds the status, a hint while it helps (how to 
 player has shot, the kick-off limit) and the shots left. The SVG shows a dark green pitch with
 white lines and faint stripes; round caps with a rim and a contact shadow, one team blue and the
 other orange, with different marks so colour isn't the only cue; a white ball with dark detail; a
-glow on the picked cap; an arrow that changes colour with the strength; a dashed path that marks
-the first hit; a short celebration on the pitch after a goal. The art is our own (see the name
+glow on the picked cap; an arrow that changes colour with the strength; a dotted guide that fades
+with distance; a short celebration on the pitch after a goal. The art is our own (see the name
 note above).
 
 ## Formations
@@ -255,11 +256,10 @@ formation ([ADR 0023](../adr/0023-cap-football-formations.md)). Built in four pa
 [the engine](../plans/cap-football-formations.md),
 [public state per save](../plans/cap-football-formations-part-2.md),
 [the setup screen](../plans/cap-football-formations-part-3.md) and
-[switching it on](../plans/cap-football-formations-part-4.md). F3 (see
-[The pitch](#the-pitch)) only plays on in matches started before the switch, and leaves the
-code once none is left.
+[switching it on](../plans/cap-football-formations-part-4.md), which also removed F3, the single
+kick-off from before formations.
 
-- **Four formations:** Balanced 1–2–2 (deeper than F3, which goes), Attacking 1–1–3,
+- **Four formations:** Balanced 1–2–2 (deeper than the old F3), Attacking 1–1–3,
   Defensive 1–3–1 and Diamond 1–1–2–1. The keeper is fixed and the ±12 variation stays.
   Coordinates are in the ADR.
 - **Chosen in a lobby before each round:** a setup phase in the engine, as the fleet in Sink the
@@ -346,6 +346,31 @@ snapshot is public, which is always outside the setup.
 - **Balanced's strength:** it scores 44–46 points against each other formation, under 40 in
   Normal against Attacking and Defensive. Play tests decide whether it needs another nudge
   (ADR 0023).
+
+## Ball roll and lab comparisons
+
+**Rolling + Visual** is the default for both player-versus-player and bot matches.
+The development lab starts with this preset and restores it with **Restore defaults**.
+Original, Soft and Rolling are available only in the lab for comparison.
+
+Caps lose 0.7% of their speed plus 0.045 units per step. The ball has its own friction
+and braking settings. Below 2 units per step, the ball's constant braking term decreases
+linearly from 0.045 to 0.018 as it approaches rest. The first impact and fast travel
+retain the original parameters. The Mini App rotates the visible panels through the
+distance travelled divided by the ball radius, around an axis perpendicular to travel.
+This visual orientation stays local and has no effect on collisions or scoring.
+
+In the development lab, use **Demo shot** for a reproducible straight shot or take a
+shot by hand. Change the preset and press **Replay** to play from the saved starting
+positions with the same vector. The resulting position becomes the playable board.
+The table reports total simulation time and ball path length for each stock preset.
+
+| Preset           | Braking at speed / near rest | Animated panels |
+| ---------------- | ---------------------------- | --------------- |
+| Original         | 0.045 / 0.045                | No              |
+| Soft             | 0.030 / 0.030                | No              |
+| Rolling          | 0.045 / 0.018                | No              |
+| Rolling + Visual | 0.045 / 0.018                | Yes             |
 
 ## Implementation and validation
 

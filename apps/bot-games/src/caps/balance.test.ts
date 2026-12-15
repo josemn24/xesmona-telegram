@@ -130,7 +130,7 @@ it.runIf(process.env.CAPS_BALANCE === '1')(
 // Compare equal opponents separately from the difficulty ladder. Alternate the
 // opening seat and use a separate stream for layouts and bot tie breaks.
 it.runIf(process.env.CAPS_BALANCE === '1')(
-  'checks opening goals and reports first-player results across F3 layouts',
+  'checks opening goals and reports first-player results across Balanced layouts',
   () => {
     for (const level of ['easy', 'normal', 'hard'] as const) {
       const layouts = seeded(12730071);

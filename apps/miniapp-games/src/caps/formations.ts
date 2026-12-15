@@ -8,20 +8,15 @@ import {
   type Point,
 } from '@xesmona/games/caps';
 
-/** Each card's name, shape and one line about its strengths, in `FORMATION_IDS` order. */
-export const FORMATION_TEXT: Record<FormationId, { name: string; shape: string; line: string }> = {
-  balanced: {
-    name: 'Balanced',
-    shape: '1–2–2',
-    line: 'Two at the back, two up front. Solid default.',
-  },
-  attacking: { name: 'Attacking', shape: '1–1–3', line: 'Three forwards to press high.' },
-  defensive: {
-    name: 'Defensive',
-    shape: '1–3–1',
-    line: 'A wall of three to protect the goal.',
-  },
-  diamond: { name: 'Diamond', shape: '1–1–2–1', line: 'Wide wings, one back, one striker.' },
+/**
+ * Each card's name and shape, in `FORMATION_IDS` order. No description: the drawn pitch and the
+ * shape already say what a formation is.
+ */
+export const FORMATION_TEXT: Record<FormationId, { name: string; shape: string }> = {
+  balanced: { name: 'Balanced', shape: '1–2–2' },
+  attacking: { name: 'Attacking', shape: '1–1–3' },
+  defensive: { name: 'Defensive', shape: '1–3–1' },
+  diamond: { name: 'Diamond', shape: '1–1–2–1' },
 };
 
 /** A formation's five caps as seat 0 lines up, with no kick-off variation: what its card draws. */

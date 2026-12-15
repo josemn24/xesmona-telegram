@@ -1,8 +1,10 @@
 // Only reachable in a Vite development build. No API calls, game writes or bot opponent. Each
 // team's formation is chosen here, and the formation setup screen can be shown without a server.
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   DEFAULTS,
+  HZ,
+  simulate,
   DEFAULT_FORMATION,
   FORMATION_IDS,
   applyMove,
@@ -15,7 +17,8 @@ import {
 } from '@xesmona/games/caps';
 import { checkReferences } from '@xesmona/games/caps/reference';
 import { open, playback, type Snapshot } from './playback';
-import { DEFAULT_PULL, DEFAULT_TOUCH, type Zoom } from './aim';
+import { DEFAULT_POWER, DEFAULT_PULL, DEFAULT_TOUCH, type PowerSettings, type Zoom } from './aim';
+import { aimError, guides, controls, drill, shooters, type GuideName } from './guideLab';
 import { MatchPitch } from './CapsScreen';
 import { FORMATION_TEXT } from './formations';
 import { kickoffHint } from './phase';
@@ -27,8 +30,8 @@ type Formations = [FormationId, FormationId];
 const BOTH_DEFAULT: Formations = [DEFAULT_FORMATION, DEFAULT_FORMATION];
 
 /** A round placed as a real one is: the engine's setup, then each team's formation (ADR 0023). */
-function placed(tuning: Tuning, [blue, orange]: Formations): State {
-  let state = initialState(0, tuning, undefined, true);
+function placed(tuning: Tuning, [blue, orange]: Formations, seed?: number): State {
+  let state = initialState(0, tuning, seed, true);
   for (const [seat, formation] of [
     [1, orange],
     [0, blue],
@@ -59,18 +62,94 @@ function start(tuning: Tuning, formations: Formations = BOTH_DEFAULT): Snapshot 
 }
 const settings = [
   ['speed', 'Shot speed', 10, 35, 1],
-  ['friction', 'Friction', 0.002, 0.02, 0.001],
+  ['friction', 'Cap friction', 0.002, 0.02, 0.001],
+  ['ballFriction', 'Ball friction', 0.002, 0.02, 0.001],
+  ['ballBrake', 'Ball braking', 0.01, 0.07, 0.001],
+  ['ballEndBrake', 'Ball braking near rest', 0.005, 0.07, 0.001],
   ['bounce', 'Bounce', 0.3, 1, 0.05],
   ['ballMass', 'Ball mass', 0.3, 1, 0.05],
   ['pull', 'Full pull (px)', 32, 110, 1],
   ['touch', 'Pick radius (px)', 18, 36, 1],
 ] as const;
 const defaults = { ...DEFAULTS, pull: DEFAULT_PULL, touch: DEFAULT_TOUCH };
+const presets = {
+  Original: { ...defaults, ballEndBrake: 0.045 },
+  Soft: { ...defaults, ballBrake: 0.03, ballEndBrake: 0.03 },
+  Rolling: defaults,
+  'Rolling + Visual': defaults,
+};
+type Preset = keyof typeof presets;
+const DEFAULT_PRESET: Preset = 'Rolling + Visual';
 const team = ['Blue', 'Orange'];
 const SETUP_VIEWS = ['choose', 'waiting', 'watching'] as const;
+interface Trial {
+  before: Snapshot;
+  move: Move;
+}
+
+function Comparison({ trial }: { trial: Trial }) {
+  const rows = useMemo(() => {
+    const {
+      before: { state },
+      move,
+    } = trial;
+    return Object.entries(presets).map(([name, settings]) => {
+      let previous = state.ball;
+      let distance = 0;
+      const result = simulate(state, { ...move, seat: state.turn }, settings, ({ ball }) => {
+        distance += Math.hypot(ball.x - previous.x, ball.y - previous.y);
+        previous = ball;
+      });
+      return (
+        <tr key={name}>
+          <td>{name}</td>
+          <td className="text-right">{(result.steps / HZ).toFixed(2)} s</td>
+          <td className="text-right">
+            {Math.round(distance)}
+            {result.goal !== null ? ' · Goal' : ''}
+          </td>
+        </tr>
+      );
+    });
+  }, [trial]);
+  return (
+    <table className="w-full text-left text-sm tabular-nums">
+      <caption className="mb-1 text-left text-xs text-tg-hint">
+        Last shot with each preset · ball travel in pitch units
+      </caption>
+      <thead>
+        <tr>
+          <th>Preset</th>
+          <th className="text-right">Shot time</th>
+          <th className="text-right">Ball travel</th>
+        </tr>
+      </thead>
+      <tbody>{rows}</tbody>
+    </table>
+  );
+}
+
 export default function Lab() {
-  const [view, dispatch] = useReducer(playback, defaults, (settings) => open(start(settings)));
+  const [view, dispatch] = useReducer(playback, defaults, (settings) => {
+    const first = start(settings);
+    return open({ ...first, state: { ...first.state, ...drill, shots: 2, isKickoff: false } });
+  });
   const [tuning, setTuning] = useState(defaults);
+  const [guideName, setGuideName] = useState<GuideName>('Progressive');
+  const [guide, setGuide] = useState(guides.Progressive);
+  const [scores, setScores] = useState<
+    Record<string, { hits: number; shots: number; error: number }>
+  >({});
+  const custom = guide !== guides[guideName];
+  function chooseGuide(name: GuideName) {
+    setGuideName(name);
+    setGuide(guides[name]);
+  }
+  const [variant, setVariant] = useState<PowerSettings['variant']>(DEFAULT_POWER.variant);
+  const [fixed, setFixed] = useState(DEFAULT_POWER.fixed);
+  const [buzz, setBuzz] = useState(DEFAULT_POWER.buzz);
+  const [preset, setPreset] = useState<Preset>(DEFAULT_PRESET);
+  const [last, setLast] = useState<Trial | null>(null);
   const [formations, setFormations] = useState(BOTH_DEFAULT);
   // The setup screen shown without a server, to iterate on its design.
   const [setupView, setSetupView] = useState<(typeof SETUP_VIEWS)[number] | null>(null);
@@ -96,6 +175,24 @@ export default function Lab() {
   function shoot(move: Move) {
     const value = applyMove(shown.state, turn, move, tuning);
     if (value.ok) {
+      const shooter = shooters.get(move.cap);
+      if (shown.state.caps === drill.caps && shooter && !custom) {
+        const key = guideName + shooter;
+        const { ball } = value.state;
+        const hit = ball.x !== drill.ball.x || ball.y !== drill.ball.y;
+        setScores((old) => {
+          const prev = old[key] ?? { hits: 0, shots: 0, error: 0 };
+          return {
+            ...old,
+            [key]: {
+              hits: prev.hits + Number(hit),
+              shots: prev.shots + 1,
+              error: prev.error + aimError(move),
+            },
+          };
+        });
+      }
+      setLast({ before: shown, move });
       tap();
       dispatch({
         type: 'confirmed',
@@ -103,11 +200,49 @@ export default function Lab() {
       });
     }
   }
+  function replay(demo = false) {
+    let source = last;
+    if (demo) {
+      const before = start(tuning);
+      setFormations(BOTH_DEFAULT);
+      before.state = initialState(0, tuning, 12345);
+      before.state.caps[0] = { x: 300, y: 680 };
+      before.state.isKickoff = false;
+      before.state.shots = 2;
+      source = { before, move: { cap: 0, dx: 0, dy: -320 } };
+    }
+    if (!source) return;
+    const before = { ...source.before, round: shown.round + 1, version: shown.version + 1 };
+    const value = applyMove(before.state, before.state.turn, source.move, tuning);
+    if (!value.ok) return;
+    setLast(source);
+    dispatch({ type: 'refresh', snapshot: before });
+    dispatch({
+      type: 'confirmed',
+      snapshot: { ...before, version: before.version + 1, state: value.state },
+    });
+    window.scrollTo(0, 0);
+  }
   function reset(next = tuning, lineup = formations) {
+    setLast(null);
     dispatch({
       type: 'refresh',
       snapshot: { ...start(next, lineup), round: shown.round + 1, version: shown.version + 1 },
     });
+  }
+  function practice(kickoff: boolean, guideDrill = false) {
+    const next = placed(tuning, formations, 12345);
+    setLast(null);
+    dispatch({
+      type: 'refresh',
+      snapshot: {
+        ...shown,
+        round: shown.round + 1,
+        version: shown.version + 1,
+        state: { ...next, ...(guideDrill && drill), isKickoff: kickoff, shots: kickoff ? 0 : 2 },
+      },
+    });
+    window.scrollTo(0, 0);
   }
   function formation(seat: 0 | 1, id: FormationId) {
     const lineup: Formations = seat === 0 ? [id, formations[1]] : [formations[0], id];
@@ -116,6 +251,27 @@ export default function Lab() {
   }
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <fieldset disabled={busy || !!setupView} className="flex items-center gap-2 text-sm">
+        <select
+          aria-label="Aim guide"
+          className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
+          value={guideName}
+          onChange={(e) => chooseGuide(e.target.value as GuideName)}
+        >
+          {Object.keys(guides).map((name) => (
+            <option key={name} value={name}>
+              {name}
+              {custom && guideName === name ? ' *' : ''}
+            </option>
+          ))}
+        </select>
+        <button
+          className="rounded-xl bg-tg-button px-3 py-2 text-tg-button-text"
+          onClick={() => practice(false, true)}
+        >
+          Reset drill
+        </button>
+      </fieldset>
       <header className="flex items-center justify-between gap-3 text-sm font-semibold">
         <span className="flex items-center gap-2">
           <i className="size-3 rounded-full" style={{ background: colours[0] }} />
@@ -146,6 +302,14 @@ export default function Lab() {
           />
         ) : (
           <MatchPitch
+            key={shown.round}
+            guide={guide}
+            powerSettings={{
+              variant,
+              fixed: variant !== 'original' && fixed,
+              buzz: variant !== 'original' && buzz,
+            }}
+            rolling={preset === DEFAULT_PRESET}
             view={view}
             dispatch={dispatch}
             flipped={flipped}
@@ -165,8 +329,119 @@ export default function Lab() {
         </span>
       </div>
       <p className="text-tg-hint text-xs">
-        Pull back a cap and release. Return to the cap to cancel.
+        {shown.state.caps === drill.caps
+          ? 'Aim with the blue cap by the centre spot (Near) or the blue keeper (Far). Reset the drill before each shot.'
+          : 'Reset drill to compare the same two shots, or keep playing.'}
       </p>
+      <section className="rounded-2xl bg-tg-surface p-3 text-sm">
+        <div className="flex justify-between font-semibold">
+          Ball moved / shots · mean error
+          <button className="text-xs underline" onClick={() => setScores({})}>
+            Clear results
+          </button>
+        </div>
+        <table className="mt-2 w-full text-left tabular-nums">
+          <thead>
+            <tr>
+              <th>Guide</th>
+              <th>Near</th>
+              <th>Far</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.keys(guides).map((name) => (
+              <tr
+                key={name}
+                className={name === guideName && !custom ? 'font-bold' : 'text-tg-hint'}
+              >
+                <td>{name}</td>
+                {Array.from(shooters.values(), (side) => {
+                  const score = scores[name + side];
+                  return (
+                    <td key={side}>
+                      {score
+                        ? score.hits +
+                          ' / ' +
+                          score.shots +
+                          ' · ' +
+                          (score.error / score.shots).toFixed(1) +
+                          '°'
+                        : '—'}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-2 text-xs text-tg-hint">
+          Aim through the centre of the ball. A smaller angle means better aim. Only the first shot
+          after reset counts. Replays and custom guides are excluded.
+        </p>
+      </section>
+      <details className="rounded-2xl bg-tg-surface p-3 text-sm">
+        <summary>Guide settings</summary>
+        <fieldset disabled={busy}>
+          {controls.map(([key, label, max, step]) => (
+            <label key={key} className="mt-3 flex flex-wrap justify-between">
+              {label}
+              <span>{guide[key]}</span>
+              <input
+                className="w-full"
+                type="range"
+                min={0}
+                max={max}
+                step={step}
+                value={guide[key]}
+                onChange={(e) => setGuide({ ...guide, [key]: Number(e.target.value) })}
+              />
+            </label>
+          ))}
+          <button onClick={() => chooseGuide(guideName)}>Restore guide</button>
+        </fieldset>
+      </details>
+      <fieldset disabled={busy || !!setupView} className="flex flex-col gap-2 text-sm">
+        <div className="flex gap-2">
+          <select
+            aria-label="Power guide"
+            className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
+            value={variant}
+            onChange={(e) => setVariant(e.target.value as PowerSettings['variant'])}
+          >
+            <option value="original">Original · bar</option>
+            <option value="minimal">A · Arrow only</option>
+            <option value="live">B · Live %</option>
+            <option value="context">C · Limit only</option>
+          </select>
+          <select
+            aria-label="Pull scale"
+            className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
+            value={variant !== 'original' && fixed ? 'fixed' : 'adapted'}
+            disabled={variant === 'original'}
+            onChange={(e) => setFixed(e.target.value === 'fixed')}
+          >
+            <option value="fixed">Fixed pull</option>
+            <option value="adapted">Adapted pull</option>
+          </select>
+        </div>
+        <div className="flex items-center gap-2 text-xs">
+          <button className="flex-1 rounded-xl bg-tg-surface py-2" onClick={() => practice(true)}>
+            Kick-off · 47%
+          </button>
+          <button className="flex-1 rounded-xl bg-tg-surface py-2" onClick={() => practice(false)}>
+            Normal · 100%
+          </button>
+          <label className="flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={variant !== 'original' && buzz}
+              disabled={variant === 'original'}
+              onChange={(e) => setBuzz(e.target.checked)}
+            />
+            Limit buzz
+          </label>
+        </div>
+      </fieldset>
       <div className="flex gap-2 text-sm font-medium">
         <button
           className="flex-1 rounded-xl bg-tg-surface py-2.5"
@@ -215,6 +490,33 @@ export default function Lab() {
           </select>
         </label>
       </div>
+      <fieldset disabled={busy || !!setupView} className="flex items-center gap-2 text-sm">
+        <select
+          aria-label="Physics preset"
+          className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
+          value={preset}
+          onChange={(e) => {
+            const id = e.target.value as Preset;
+            setPreset(id);
+            setTuning(presets[id]);
+          }}
+        >
+          {Object.keys(presets).map((id) => (
+            <option key={id}>{id}</option>
+          ))}
+        </select>
+        <button className="rounded-xl bg-tg-surface p-2" onClick={() => replay(true)}>
+          Demo shot
+        </button>
+        <button
+          disabled={!last}
+          className="rounded-xl bg-tg-button p-2 text-tg-button-text disabled:opacity-40"
+          onClick={() => replay()}
+        >
+          Replay
+        </button>
+      </fieldset>
+      {last && !busy && <Comparison trial={last} />}
       <details className="rounded-2xl bg-tg-surface p-3 text-sm">
         <summary className="font-semibold">Cap Football · Development</summary>
         <fieldset disabled={busy}>
@@ -239,6 +541,11 @@ export default function Lab() {
           <button
             className="mt-3 rounded-xl bg-tg-surface px-3 py-2"
             onClick={() => {
+              chooseGuide('Progressive');
+              setVariant(DEFAULT_POWER.variant);
+              setFixed(DEFAULT_POWER.fixed);
+              setBuzz(DEFAULT_POWER.buzz);
+              setPreset(DEFAULT_PRESET);
               setTuning(defaults);
               reset(defaults);
             }}

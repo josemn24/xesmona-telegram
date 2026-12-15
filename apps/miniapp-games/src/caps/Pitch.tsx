@@ -1,4 +1,6 @@
-import { memo, useRef, useState, type PointerEvent } from 'react';
+import { panels, type Skin } from './roll';
+import { guideGeometry, type GuideSettings } from './guide';
+import { memo, useId, useRef, useState, type PointerEvent } from 'react';
 import {
   BALL,
   CAP,
@@ -16,6 +18,9 @@ import {
 import type { Seat } from '@xesmona/games';
 import {
   aim,
+  powerLabel,
+  type PowerSettings,
+  DEFAULT_POWER,
   DEFAULT_PULL,
   DEFAULT_TOUCH,
   EDGE_GUTTER,
@@ -24,6 +29,7 @@ import {
   pick,
   type Zoom,
 } from './aim';
+import { tap } from '../telegram';
 import './pitch.css';
 
 export const colours = ['#3099ff', '#ff8a36'] as const;
@@ -159,25 +165,32 @@ export const Token = memo(function Token({ seat }: { seat: Seat }) {
   );
 });
 
-const Football = memo(function Football() {
+const Football = memo(function Football({ skin }: { skin: Skin | undefined }) {
   return (
     <>
       <circle cy="3" r={BALL + 1} fill="#001b21" opacity=".52" />
       <circle r={BALL} fill="url(#leather)" stroke="#122432" strokeWidth="1.6" />
-      <path d="M0 -7L7 -2L4 6H-4L-7 -2Z" fill="#17283c" />
-      {[0, 72, 144, 216, 288].map((a) => (
-        <path
-          key={a}
-          transform={`rotate(${a})`}
-          fill="#162435"
-          d="M-.7 -6V-13L-5 -16Q0 -18 5 -16L.7 -13V-6Z"
-        />
-      ))}
+      {skin ? (
+        <path d={panels(skin)} fill="#17283c" />
+      ) : (
+        <>
+          <path d="M0 -7L7 -2L4 6H-4L-7 -2Z" fill="#17283c" />
+          {[0, 72, 144, 216, 288].map((a) => (
+            <path
+              key={a}
+              transform={`rotate(${a})`}
+              fill="#162435"
+              d="M-.7 -6V-13L-5 -16Q0 -18 5 -16L.7 -13V-6Z"
+            />
+          ))}
+        </>
+      )}
     </>
   );
 });
 
 function Guide({
+  settings,
   board,
   index,
   move,
@@ -187,36 +200,61 @@ function Guide({
   index: number;
   move: Move;
   limit: number;
+  settings: GuideSettings | undefined;
 }) {
   const origin = board.caps[index]!;
-  const end = firstContact(board, index, move);
+  const id = useId();
+  const contact = firstContact(board, index, move);
+  const { end, opacity, circleOpacity, gradient } = guideGeometry(origin, contact, settings);
   const ratio = Math.hypot(move.dx, move.dy) / limit;
   const angle = (Math.atan2(move.dy, move.dx) * 180) / Math.PI;
   const colour = ratio > 0.84 ? '#ffad4b' : ratio > 0.46 ? '#ffed69' : '#acffce';
   const size = 18 + ratio * 86;
   return (
     <g>
-      <line
-        x1={origin.x}
-        y1={origin.y}
-        x2={end.x}
-        y2={end.y}
-        stroke="white"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeDasharray="1 13"
-      />
-      <circle
-        cx={end.x}
-        cy={end.y}
-        r={CAP}
-        fill="white"
-        fillOpacity=".08"
-        stroke="white"
-        strokeWidth="2"
-        strokeDasharray="5 6"
-        opacity=".72"
-      />
+      {opacity > 0 && (
+        <>
+          {gradient && (
+            <defs>
+              <linearGradient
+                id={id}
+                gradientUnits="userSpaceOnUse"
+                x1={origin.x}
+                y1={origin.y}
+                x2={gradient.end.x}
+                y2={gradient.end.y}
+              >
+                <stop offset={gradient.start} stopColor="white" />
+                <stop offset={1} stopColor="white" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+          )}
+          <line
+            x1={origin.x}
+            y1={origin.y}
+            x2={end.x}
+            y2={end.y}
+            stroke={gradient ? `url(#${id})` : 'white'}
+            opacity={opacity}
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeDasharray="1 13"
+          />
+        </>
+      )}
+      {circleOpacity > 0 && (
+        <circle
+          cx={contact.x}
+          cy={contact.y}
+          r={CAP}
+          fill="white"
+          fillOpacity=".08"
+          stroke="white"
+          strokeWidth="2"
+          strokeDasharray="5 6"
+          opacity={circleOpacity}
+        />
+      )}
       <g transform={`translate(${origin.x} ${origin.y}) rotate(${angle})`}>
         <path
           d={`M35 -5h${size}v-10l20 15-20 15V5H35Z`}
@@ -230,7 +268,46 @@ function Guide({
   );
 }
 
+function PowerBadge({
+  origin,
+  move,
+  label,
+  flipped,
+}: {
+  origin: Point;
+  move: Move;
+  label: string;
+  flipped: boolean;
+}) {
+  // Put the badge beside the shot axis, away from both the arrow and the finger.
+  const length = Math.hypot(move.dx, move.dy);
+  const x = (-move.dy / length) * 117,
+    y = (move.dx / length) * 117;
+  const side = (300 - origin.x) * x + (500 - origin.y) * y >= 0 ? 1 : -1;
+  const cx = Math.max(54, Math.min(546, origin.x + side * x));
+  const cy = Math.max(0, Math.min(1000, origin.y + side * y));
+  return (
+    <g transform={`translate(${cx} ${cy}) rotate(${flipped ? 180 : 0})`}>
+      <rect
+        x="-43"
+        y="-20"
+        width="86"
+        height="40"
+        rx="20"
+        fill="#062c29"
+        stroke="#a8f4dc"
+        strokeWidth="2"
+      />
+      <text textAnchor="middle" y="8" fill="white" fontSize="23" fontWeight="700">
+        {label}
+      </text>
+    </g>
+  );
+}
+
 interface Drag {
+  capped: boolean;
+  notified: boolean;
   id: number;
   cap: number;
   /** Where the pointer touched down, in CSS pixels on screen. */
@@ -240,6 +317,9 @@ interface Drag {
   move: Move | null;
 }
 interface Props {
+  guide?: GuideSettings | undefined;
+  powerSettings?: PowerSettings | undefined;
+  skin?: Skin | undefined;
   board: Position;
   flipped: boolean;
   player: Seat | null;
@@ -254,6 +334,9 @@ interface Props {
 }
 
 export function Pitch({
+  guide,
+  powerSettings = DEFAULT_POWER,
+  skin,
   board,
   flipped,
   player,
@@ -270,6 +353,8 @@ export function Pitch({
   const [preview, setPreview] = useState<Drag | null>(null);
   const [zoom, setZoom] = useState<Zoom | null>(null);
   const drag = preview?.board === board && preview.seat === player ? preview : null;
+  const { variant, fixed, buzz } = powerSettings;
+  const label = drag?.move && powerLabel(variant, drag.move, limit, drag.capped);
   const index = drag ? drag.cap + drag.seat * TEAM : -1;
 
   // Rereads the rectangle each time: during an edge zoom it is the transformed one.
@@ -304,7 +389,16 @@ export function Pitch({
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     const screen = { x: e.clientX, y: e.clientY };
-    active.current = { id: e.pointerId, cap, screen, seat: player, board, move: null };
+    active.current = {
+      id: e.pointerId,
+      cap,
+      screen,
+      seat: player,
+      board,
+      move: null,
+      capped: false,
+      notified: false,
+    };
     setPreview(active.current);
     setZoomTo(zoomFor(board.caps[cap + TEAM * player]!, scale));
   }
@@ -319,7 +413,7 @@ export function Pitch({
     if (!current || current.id !== e.pointerId) return;
     if (current.board !== board || current.seat !== player || !onShoot) return cancel(e);
     const { p, scale } = at(e);
-    const move = aim(
+    const shot = aim(
       current.cap,
       board.caps[current.cap + TEAM * player]!,
       Math.hypot(e.clientX - current.screen.x, e.clientY - current.screen.y),
@@ -327,9 +421,15 @@ export function Pitch({
       scale,
       pull,
       limit,
+      fixed,
     );
+    const move = shot?.move ?? null;
     if (!release) {
-      setPreview({ ...current, move });
+      if (shot?.capped && limit < MAX_SHOT && !current.notified && buzz) {
+        tap();
+        active.current = { ...current, notified: true };
+      }
+      setPreview({ ...current, move, capped: !!shot?.capped });
       return;
     }
     cancel(e);
@@ -363,7 +463,15 @@ export function Pitch({
       >
         <Field />
         <g transform={flipped ? 'rotate(180 300 500)' : undefined}>
-          {drag?.move && <Guide board={board} index={index} move={drag.move} limit={limit} />}
+          {drag?.move && (
+            <Guide
+              settings={guide}
+              board={board}
+              index={index}
+              move={drag.move}
+              limit={variant === 'original' ? limit : MAX_SHOT}
+            />
+          )}
           {board.caps.map(({ x, y }, i) => {
             const seat = i < TEAM ? 0 : 1;
             return (
@@ -389,8 +497,16 @@ export function Pitch({
             );
           })}
           <g transform={`translate(${board.ball.x} ${board.ball.y})`}>
-            <Football />
+            <Football skin={skin} />
           </g>
+          {label && drag?.move && (
+            <PowerBadge
+              origin={board.caps[index]!}
+              move={drag.move}
+              label={label}
+              flipped={flipped}
+            />
+          )}
         </g>
       </svg>
       {goal !== null && (
@@ -400,7 +516,7 @@ export function Pitch({
       )}
       {drag && (
         <div
-          className="caps-power"
+          className={variant === 'original' ? 'caps-power' : 'sr-only'}
           role="meter"
           aria-label="Shot power"
           aria-valuenow={drag.move ? Math.round(Math.hypot(drag.move.dx, drag.move.dy) / 10) : 0}

@@ -119,13 +119,15 @@ export function animate(shot: Clip['shot'], tuning: Tuning = DEFAULTS, bot = fal
   };
 }
 
+export function frameIndex(run: ReturnType<typeof animate>, ms: number) {
+  return Math.min(run.frames.length - 1, Math.floor((Math.max(0, ms - run.delay) * HZ) / 1000));
+}
 export function sample(run: ReturnType<typeof animate>, target: State, ms: number) {
   if (ms < run.delay)
     return { position: run.frames[0]!, highlight: run.cap, crossed: false, done: false };
   if (ms < run.duration) {
     return {
-      position:
-        run.frames[Math.min(run.frames.length - 1, Math.floor(((ms - run.delay) * HZ) / 1000))]!,
+      position: run.frames[frameIndex(run, ms)]!,
       crossed: false,
       done: false,
     };

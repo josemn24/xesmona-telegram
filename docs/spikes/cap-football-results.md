@@ -2,6 +2,32 @@
 
 ## Difficulty balance
 
+**2026-12-15 · Balanced mirror, after F3 was removed (ADR 0023, part 4).** The same benchmark
+and seeds as below; a round without setup now places Balanced for both teams. Every pairing is
+within its target.
+
+| Higher vs lower | Start    | Games | Wins | Draws | Losses | Points per 100 |
+| --------------- | -------- | ----: | ---: | ----: | -----: | -------------: |
+| Normal vs Easy  | Kick-off |   600 |  440 |     4 |    156 |          73.67 |
+| Normal vs Easy  | Mid-game |   600 |  425 |     8 |    167 |          71.50 |
+| Hard vs Normal  | Kick-off |   600 |  463 |     1 |    136 |          77.25 |
+| Hard vs Normal  | Mid-game |   600 |  433 |     1 |    166 |          72.25 |
+| Hard vs Easy    | Kick-off |   300 |  274 |     1 |     25 |          91.50 |
+| Hard vs Easy    | Mid-game |   300 |  274 |     0 |     26 |          91.33 |
+
+No own goals and no goals directly from a kick-off in the 3,000 cross-level games. Hard took
+2.95 ms at the median and 6.65 ms at the 95th percentile on this machine.
+
+| Match            | Games | Opener wins | Draws | Kick-offs | Mean shots |
+| ---------------- | ----: | ----------: | ----: | --------: | ---------: |
+| Easy vs Easy     |   500 |         239 |    16 |     1,221 |      32.12 |
+| Normal vs Normal |   500 |         250 |     1 |     1,239 |      23.80 |
+| Hard vs Hard     |   100 |          44 |     0 |       246 |      15.14 |
+
+No direct goals in the 2,706 equal-level kick-offs. Against F3 (below), Hard is clearly
+stronger against Easy (91 against 84–86 points) and every game is longer: the deeper Balanced
+defence concedes less.
+
 **2026-12-14 · F3 with the updated [bot profiles](../games/cap-football.md#bot).**
 Run the [seeded benchmark](../../apps/bot-games/src/caps/balance.test.ts) separately
 from the fast suite with local dependencies installed.

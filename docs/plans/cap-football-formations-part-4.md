@@ -1,10 +1,10 @@
 # Plan: Cap Football formations, part 4 (switching the setup on)
 
-Status: A–C built on `feature/caps-formations` (2026-12-14), after
+Status: A–C and E built on `feature/caps-formations` (2026-12-14/15), after
 [the engine](cap-football-formations.md), [public state per save](cap-football-formations-part-2.md)
 and [the setup screen](cap-football-formations-part-3.md). `pnpm check` passes with the
-database tests against the local Supabase. Next: the release and the play tests (D), then
-removing F3 (E). See "Results".
+database tests against the local Supabase. E came before the release: see "Results". Next: the
+release and the play tests (D).
 
 ## Context
 
@@ -120,18 +120,16 @@ Play tests on phones (ADR 0023, point 8: "a few matches per formation"):
 - Vs bot at each level, a few rounds, rematches included.
 - The setup itself: the cards on a small phone, the waiting line, the reveal at the kick-off,
   the last choice preselected in the next round, a group reminder while someone hasn't chosen.
-- An F3 match started before the deploy plays to its end.
 
 Record the results in `docs/spikes/cap-football-results.md`, with anything that felt unfair.
 If a formation is clearly too strong or weak in people's hands, retune it as in the Balanced
 retune and run `CAPS_BALANCE=1` again before changing coordinates.
 
-## E. Remove F3 (later)
+## E. Remove F3
 
-At least 7 days after the release, when idle matches have expired (ADR 0010).
+Planned for at least 7 days after the release, so idle F3 matches could expire (ADR 0010). Done
+before it instead: Cap Football had never been released, so no F3 match exists.
 
-- Check first, in production: no Cap Football game with status `playing` or `waiting` lacks
-  `formations` in its state. If any remains, wait for it to finish or expire.
 - Engine: `'f3'` leaves `Layout` and `FORMATIONS`, `normalise` and its legacy test go, and
   `kickoff()` goes. `initialState(…, setup = false)`, used by tests and the old difficulty
   series, places Balanced for both teams.
@@ -166,10 +164,17 @@ At least 7 days after the release, when idle matches have expired (ADR 0010).
   `public, max-age=31536000, immutable` for files under `assets/`. Checked by
   `static.test.ts` and with `curl` against the running server.
 
+- **E.** `'f3'`, `Layout`, `normalise()` and `kickoff()` are gone; a round without setup places
+  the Balanced mirror. Tests that used F3 moved to Balanced, except the bot's hand-built scenes
+  in `ai.test.ts`: they place only some pieces, so their former board is pinned to keep testing
+  the same shots. `'f3'` is still refused, now as an unknown id. The difficulty series on the
+  Balanced mirror meets every target (73.67, 71.50, 77.25, 72.25; Hard vs Easy 91.50 and 91.33),
+  recorded in the [results](../spikes/cap-football-results.md#difficulty-balance).
+
 ## Done when
 
 - [x] A–C committed, and `pnpm check` passes.
 - [ ] The pull request is open.
 - [ ] Deployed in order, and the play tests in D recorded.
 - [ ] ADR 0023 accepted.
-- [ ] F3 removed after the 7-day check (E).
+- [x] F3 removed (E), before the release, since no F3 match exists.

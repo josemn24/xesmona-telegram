@@ -170,10 +170,9 @@ Two properties of the game make the choice harder than in Sink the Fleet:
   unchanged.
 - `realtime.db.test.ts` keeps its rule (the list holds the engines without `viewFor`). A new
   test checks that a Cap Football save carries the state only after setup.
-- Cap Football's state gains the formations, the starting seat and a setup phase. A match in
-  progress when this ships has no formations: the engine treats it as F3 for both teams until
-  it ends. The F3 layout stays in the code for that, and leaves once those games are finished
-  or expired (7 days, ADR 0010).
+- Cap Football's state gains the formations, the starting seat and a setup phase. F3 was to
+  stay in the code until matches started before formations had ended; since Cap Football was
+  never released before them, none exists, and part 4 removed F3 before the release.
 - `golden.json` doesn't change: its reference board is frozen apart from match formations.
   The kick-off tests and the F3 measurements are replaced by the formation tests in point 8.
 - Competitive mode (ADR 0019) needs nothing extra: the initial state waits on both seats, so
