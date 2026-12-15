@@ -37,3 +37,26 @@ describe('BOT_<ID>_ADMIN_URL', () => {
     expect(() => read({ BOT_GAMES_ADMIN_URL: 'not a url' })).toThrow(/ADMIN_URL/);
   });
 });
+
+describe('BOT_<ID>_ANNOUNCED', () => {
+  it('is left out when unset or empty', () => {
+    expect(read({}).ANNOUNCED).toBeUndefined();
+    expect(read({ BOT_GAMES_ANNOUNCED: '' }).ANNOUNCED).toBeUndefined();
+  });
+
+  it('parses commands with spaces and capitals, once each, in order', () => {
+    expect(read({ BOT_GAMES_ANNOUNCED: 'rps' }).ANNOUNCED).toEqual(['rps']);
+    expect(read({ BOT_GAMES_ANNOUNCED: ' rps, Three ,rps,four' }).ANNOUNCED).toEqual([
+      'rps',
+      'three',
+      'four',
+    ]);
+  });
+
+  it.each(['/rps', 'rps,,three', 'rps,', 'rock paper', 'a'.repeat(33)])(
+    'fails at start on %j',
+    (value) => {
+      expect(() => read({ BOT_GAMES_ANNOUNCED: value })).toThrow(/ANNOUNCED/);
+    },
+  );
+});

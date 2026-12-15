@@ -25,12 +25,20 @@ function harness(config: Partial<BotEnv> = {}) {
     const result = { message_id: 1, date: 0, chat: PRIVATE, text: 'sent' };
     return { ok: true, result } as unknown as Awaited<ReturnType<typeof _prev>>;
   });
-  const db = { from: () => ({ upsert: async () => ({ error: null }) }) } as unknown as Db;
+  // `rpc` records the games created; it returns none, so posting an invitation stops there.
+  const rpcs: { name: string; args: Record<string, unknown> }[] = [];
+  const db = {
+    from: () => ({ upsert: async () => ({ error: null }) }),
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      rpcs.push({ name, args });
+      return { data: null, error: null };
+    },
+  } as unknown as Db;
   gamesBot.setup(bot, { TOKEN: '123:test', MINIAPP_URL, ...config }, { db });
   const payloads = (method: string) =>
     calls.filter((c) => c.method === method).map((c) => c.payload);
   const sent = () => payloads('sendMessage');
-  return { bot, sent, payloads };
+  return { bot, sent, payloads, rpcs };
 }
 
 let updateId = 1;
@@ -187,8 +195,8 @@ describe('inline results', () => {
     }) as Update;
 
   /** The titles of the inline answer to `text`. */
-  async function titles(text: string) {
-    const { bot, payloads } = harness();
+  async function titles(text: string, config: Partial<BotEnv> = {}) {
+    const { bot, payloads } = harness(config);
     await bot.handleUpdate(query(text));
     const [answer] = payloads('answerInlineQuery');
     return (answer?.results as { title: string }[]).map((r) => r.title);
@@ -206,5 +214,61 @@ describe('inline results', () => {
 
   it('offers every game when the text matches none', async () => {
     expect(await titles('chess')).toHaveLength(8);
+  });
+
+  describe('with some games announced', () => {
+    const ANNOUNCED = ['rps', 'three'];
+
+    it('offers only the announced games, for any text that matches none', async () => {
+      for (const text of ['', 'chess', 'wall', 'flee']) {
+        expect(await titles(text, { ANNOUNCED })).toEqual(['Tic-tac-toe', 'Rock, paper, scissors']);
+      }
+    });
+
+    it('offers a game that is not announced when the text is exactly its command', async () => {
+      expect(await titles('fleet', { ANNOUNCED })).toEqual(['Sink the Fleet']);
+      expect(await titles(' /Walls ', { ANNOUNCED })).toEqual(['Walls']);
+      expect(await titles('wallsrace', { ANNOUNCED })).toEqual(['Wall Race']);
+    });
+  });
+});
+
+describe('games not announced (ADR 0025)', () => {
+  const ANNOUNCED = ['rps'];
+  const HIDDEN = ['/three', '/four', '/walls', '/wallsrace', '/boxes', '/fleet', '/caps'];
+  const mentionsHidden = (text: string) =>
+    HIDDEN.some((command) => new RegExp(`${command}\\b`).test(text));
+
+  it('stay out of /start, /help and the group welcome', async () => {
+    const { bot, sent } = harness({ ANNOUNCED });
+    await bot.handleUpdate(message(PRIVATE, '/start'));
+    await bot.handleUpdate(message(GROUP, '/help'));
+    await bot.handleUpdate(membership(GROUP, 'left', 'member'));
+    const texts = sent().map((p) => String(p.text));
+    expect(texts).toHaveLength(3);
+    for (const text of texts) {
+      expect(text).toContain('/rps');
+      expect(mentionsHidden(text)).toBe(false);
+      expect(text).not.toContain('turn reminders');
+      expect(text).not.toContain("I'll tell players");
+    }
+  });
+
+  it('name only announced Mini App games in the turn reminders line', async () => {
+    const { bot, sent } = harness({ ANNOUNCED: ['rps', 'fleet'] });
+    await bot.handleUpdate(message(PRIVATE, '/start'));
+    expect(String(sent()[0]?.text)).toContain('start a game with its command (/fleet)');
+  });
+
+  it('are still played by their command', async () => {
+    const { bot, rpcs } = harness({ ANNOUNCED });
+    // The stubbed database creates no game, so the handler fails after asking for one.
+    await bot.handleUpdate(message(GROUP, '/fleet')).catch(() => undefined);
+    expect(rpcs).toEqual([
+      expect.objectContaining({
+        name: 'create_game',
+        args: expect.objectContaining({ p_game_type: 'fleet' }),
+      }),
+    ]);
   });
 });

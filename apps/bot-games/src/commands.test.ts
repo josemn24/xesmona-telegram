@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { availableGames } from './catalog';
+import { announcedGames, availableGames } from './catalog';
 import { botCommands, syncCommands } from './commands';
 
 const MINIAPP_URL = 'https://t.me/test_bot/games';
@@ -35,6 +35,29 @@ describe('commands menu', () => {
     }
     expect(names(inPrivate)).not.toContain('play');
     expect(names(inPrivate)).not.toContain('ping');
+  });
+
+  it('lists only the announced games, in the catalog order', () => {
+    const commands = botCommands(announcedGames({ MINIAPP_URL, ANNOUNCED: ['four', 'rps'] }));
+    expect(names(commands.private)).toEqual(['start', 'help', 'four', 'rps']);
+    expect(names(commands.groups)).toEqual(['four', 'rps', 'help']);
+  });
+
+  it('lists every game when nothing is announced', () => {
+    expect(announcedGames({ MINIAPP_URL })).toEqual(availableGames({ MINIAPP_URL }));
+  });
+
+  it('leaves out an announced Mini App game when there is no Mini App', () => {
+    const games = announcedGames({ MINIAPP_URL: undefined, ANNOUNCED: ['rps', 'walls'] });
+    expect(games.map((game) => game.command)).toEqual(['rps']);
+  });
+
+  it('refuses an announced command that is not a game, aliases included', () => {
+    for (const command of ['chess', 'play']) {
+      expect(() => announcedGames({ MINIAPP_URL, ANNOUNCED: ['rps', command] })).toThrow(
+        new RegExp(`unknown games \\(${command}\\)`),
+      );
+    }
   });
 
   it('publishes one list for private chats and one for groups', async () => {

@@ -1,10 +1,15 @@
 import { defineBot } from '@xesmona/contracts';
 import { InlineKeyboard } from 'grammy';
 import { gamesApi } from './api';
-import { CHAT_GAMES, availableGames, gameViews } from './catalog';
+import { CHAT_GAMES, announcedGames, gameViews } from './catalog';
 import { syncCommands } from './commands';
 import { startClockTicker, tickClocks } from './games/clock';
-import { inlineResults, matchesInlineQuery, registerInvitations } from './games/invitations';
+import {
+  inlineResults,
+  isCommandQuery,
+  matchesInlineQuery,
+  registerInvitations,
+} from './games/invitations';
 import { startWorker } from './games/render';
 import { processNotices } from './notices/worker';
 import { displayName } from './games/model';
@@ -21,7 +26,9 @@ export const gamesBot = defineBot({
   id: 'games',
   description: 'Xesmona multiplayer games',
   setup(bot, config, { db }) {
-    const available = availableGames(config);
+    // The games shown in public (ADR 0025). Every game in CHAT_GAMES keeps its command and
+    // callbacks below: one that isn't announced is still played by whoever sends its command.
+    const announced = announcedGames(config);
 
     bot.command('start', async (ctx) => {
       const keyboard = new InlineKeyboard();
@@ -31,19 +38,19 @@ export const gamesBot = defineBot({
       if (ctx.chat.type === 'private') {
         keyboard.url('➕ Add to group', `https://t.me/${ctx.me.username}?startgroup=true`);
       }
-      await ctx.reply(startText(available, ctx.me.username), {
+      await ctx.reply(startText(announced, ctx.me.username), {
         ...(keyboard.inline_keyboard.flat().length > 0 && { reply_markup: keyboard }),
       });
     });
 
-    bot.command('help', (ctx) => ctx.reply(helpText(available, ctx.me.username)));
+    bot.command('help', (ctx) => ctx.reply(helpText(announced, ctx.me.username)));
 
     // Added to a group (not a change of rights once in it): say how to start a game.
     bot.chatType(['group', 'supergroup']).on('my_chat_member', async (ctx) => {
       const { old_chat_member: before, new_chat_member: after } = ctx.myChatMember;
       const wasOut = before.status === 'left' || before.status === 'kicked';
       const isIn = after.status === 'member' || after.status === 'administrator';
-      if (wasOut && isIn) await ctx.reply(groupWelcomeText(available));
+      if (wasOut && isIn) await ctx.reply(groupWelcomeText(announced));
     });
 
     bot.command('ping', (ctx) => ctx.reply('pong 🏓'));
@@ -59,14 +66,20 @@ export const gamesBot = defineBot({
     });
 
     // One inline answer for every game: Telegram uses the first answer only. The text typed
-    // after @bot filters the games; when it matches none, every game is offered rather than an
-    // empty list.
+    // after @bot filters the announced games; when it matches none, every announced game is
+    // offered rather than an empty list. A game that isn't announced shows up only when the text
+    // is exactly its command, like sending the command (ADR 0025).
     bot.on('inline_query', async (ctx) => {
       await upsertUser(db, ctx.from);
       const name = displayName(ctx.from);
-      const matching = CHAT_GAMES.filter((game) => matchesInlineQuery(game, ctx.inlineQuery.query));
+      const { query } = ctx.inlineQuery;
+      const matching = CHAT_GAMES.filter(
+        (game) =>
+          (announced.includes(game) && matchesInlineQuery(game, query)) ||
+          isCommandQuery(game, query),
+      );
       await ctx.answerInlineQuery(
-        (matching.length > 0 ? matching : CHAT_GAMES).flatMap((game) =>
+        (matching.length > 0 ? matching : announced).flatMap((game) =>
           inlineResults(game, config.MINIAPP_URL, name, ctx.from.id, ctx.inlineQuery.chat_type),
         ),
         // Buttons carry the sender's id, so results can't be shared between users.
@@ -97,7 +110,7 @@ export const gamesBot = defineBot({
     const jobs = miniAppUrl ? [() => processNotices(bot.api, db, { games, miniAppUrl })] : [];
     // The commands menu, published on every start (it is cheap and idempotent). A failure only
     // leaves the previous menu: log it without the error object, which may hold the token.
-    syncCommands(bot.api, availableGames(config)).catch((error: unknown) => {
+    syncCommands(bot.api, announcedGames(config)).catch((error: unknown) => {
       const reason = error instanceof Error ? error.message : String(error);
       console.error(`[bot:games] setMyCommands failed: ${reason}`);
     });
