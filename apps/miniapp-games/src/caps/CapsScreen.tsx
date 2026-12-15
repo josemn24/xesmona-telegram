@@ -1,3 +1,4 @@
+import { initialSkin, rotations, type Skin } from './roll';
 import { useEffect, useMemo, useReducer, useState, type Dispatch } from 'react';
 import {
   caps,
@@ -21,6 +22,7 @@ import { deviceStorage, lastFormation, rememberFormation } from './formations';
 import { Pitch, colours } from './Pitch';
 import {
   animate,
+  frameIndex,
   open,
   playback,
   sample,
@@ -39,6 +41,8 @@ const feedback: GameFeedback<CapsView> = {
 };
 
 interface RunningProps {
+  skin: Skin | undefined;
+  onRest: (skin: Skin) => void;
   clip: Clip;
   dispatch: Dispatch<Action>;
   flipped: boolean;
@@ -47,9 +51,10 @@ interface RunningProps {
 
 // Keyed by round and shot. HTTP acknowledgements update the target, but they
 // must never restart the timeline or postpone the goal.
-function Running({ clip, dispatch, flipped, tuning }: RunningProps) {
+function Running({ skin, onRest, clip, dispatch, flipped, tuning }: RunningProps) {
   const { shot, bot } = clip;
   const run = useMemo(() => animate(shot, tuning, bot), [shot, tuning, bot]);
+  const skins = useMemo(() => skin && rotations(run.frames, skin), [run, skin]);
   const [elapsed, setElapsed] = useState(0);
   const target = clip.target.state;
   const shown = sample(run, target, elapsed);
@@ -70,10 +75,14 @@ function Running({ clip, dispatch, flipped, tuning }: RunningProps) {
     return () => cancelAnimationFrame(id);
   }, [run, dispatch, shot]);
   useEffect(() => {
-    if (shown.done) dispatch({ type: 'complete', shot });
-  }, [shown.done, dispatch, shot]);
+    if (shown.done) {
+      onRest(run.goal === null ? (skins?.at(-1) ?? initialSkin) : initialSkin);
+      dispatch({ type: 'complete', shot });
+    }
+  }, [shown.done, dispatch, shot, onRest, run.goal, skins]);
   return (
     <Pitch
+      skin={skins?.[frameIndex(run, elapsed)]}
       player={null}
       flipped={flipped}
       board={shown.position}
@@ -91,6 +100,7 @@ export function MatchPitch({
   flipped,
   play,
   tuning = DEFAULTS,
+  rolling = true,
   pull,
   touch,
   onZoom,
@@ -100,15 +110,19 @@ export function MatchPitch({
   flipped: boolean;
   play: ((m: Move) => void) | undefined;
   tuning?: Tuning;
+  rolling?: boolean;
   pull?: number;
   touch?: number;
   onZoom?: (zoom: Zoom | null) => void;
 }) {
+  const [skin, setSkin] = useState(initialSkin);
   const active = view.queue[0];
   const state = view.shown.state;
   return active ? (
     <Running
       key={`${active.target.round}-${active.target.state.shots}`}
+      skin={rolling ? skin : undefined}
+      onRest={setSkin}
       clip={active}
       dispatch={dispatch}
       flipped={flipped}
@@ -116,6 +130,7 @@ export function MatchPitch({
     />
   ) : (
     <Pitch
+      skin={rolling ? skin : undefined}
       board={state}
       limit={maxShot(state)}
       flipped={flipped}

@@ -338,6 +338,31 @@ snapshot is public, which is always outside the setup.
   Normal against Attacking and Defensive. Play tests decide whether it needs another nudge
   (ADR 0023).
 
+## Ball roll and lab comparisons
+
+**Rolling + Visual** is the default for both player-versus-player and bot matches.
+The development lab starts with this preset and restores it with **Restore defaults**.
+Original, Soft and Rolling are available only in the lab for comparison.
+
+Caps lose 0.7% of their speed plus 0.045 units per step. The ball has its own friction
+and braking settings. Below 2 units per step, the ball's constant braking term decreases
+linearly from 0.045 to 0.018 as it approaches rest. The first impact and fast travel
+retain the original parameters. The Mini App rotates the visible panels through the
+distance travelled divided by the ball radius, around an axis perpendicular to travel.
+This visual orientation stays local and has no effect on collisions or scoring.
+
+In the development lab, use **Demo shot** for a reproducible straight shot or take a
+shot by hand. Change the preset and press **Replay** to play from the saved starting
+positions with the same vector. The resulting position becomes the playable board.
+The table reports total simulation time and ball path length for each stock preset.
+
+| Preset           | Braking at speed / near rest | Animated panels |
+| ---------------- | ---------------------------- | --------------- |
+| Original         | 0.045 / 0.045                | No              |
+| Soft             | 0.030 / 0.030                | No              |
+| Rolling          | 0.045 / 0.018                | No              |
+| Rolling + Visual | 0.045 / 0.018                | Yes             |
+
 ## Implementation and validation
 
 - [Physics and rules](../../packages/games/src/caps/) are exported as `@xesmona/games/caps`.

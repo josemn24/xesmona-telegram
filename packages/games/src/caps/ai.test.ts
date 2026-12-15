@@ -177,7 +177,7 @@ describe('Cap Football bot', () => {
   it('can score via a side wall after a glancing contact', () => {
     const state = play(
       { ...initialState(0), ...referenceBoard(), shots: 2, isKickoff: false },
-      { cap: 4, dx: -193, dy: -282 },
+      { cap: 4, dx: -193, dy: -285 },
     );
     const move = chooseShot(state, 1, 'hard', () => 0.5);
     const path: number[] = [];

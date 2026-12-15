@@ -1,3 +1,4 @@
+import { panels, type Skin } from './roll';
 import { memo, useRef, useState, type PointerEvent } from 'react';
 import {
   BALL,
@@ -159,20 +160,26 @@ export const Token = memo(function Token({ seat }: { seat: Seat }) {
   );
 });
 
-const Football = memo(function Football() {
+const Football = memo(function Football({ skin }: { skin: Skin | undefined }) {
   return (
     <>
       <circle cy="3" r={BALL + 1} fill="#001b21" opacity=".52" />
       <circle r={BALL} fill="url(#leather)" stroke="#122432" strokeWidth="1.6" />
-      <path d="M0 -7L7 -2L4 6H-4L-7 -2Z" fill="#17283c" />
-      {[0, 72, 144, 216, 288].map((a) => (
-        <path
-          key={a}
-          transform={`rotate(${a})`}
-          fill="#162435"
-          d="M-.7 -6V-13L-5 -16Q0 -18 5 -16L.7 -13V-6Z"
-        />
-      ))}
+      {skin ? (
+        <path d={panels(skin)} fill="#17283c" />
+      ) : (
+        <>
+          <path d="M0 -7L7 -2L4 6H-4L-7 -2Z" fill="#17283c" />
+          {[0, 72, 144, 216, 288].map((a) => (
+            <path
+              key={a}
+              transform={`rotate(${a})`}
+              fill="#162435"
+              d="M-.7 -6V-13L-5 -16Q0 -18 5 -16L.7 -13V-6Z"
+            />
+          ))}
+        </>
+      )}
     </>
   );
 });
@@ -240,6 +247,7 @@ interface Drag {
   move: Move | null;
 }
 interface Props {
+  skin?: Skin | undefined;
   board: Position;
   flipped: boolean;
   player: Seat | null;
@@ -254,6 +262,7 @@ interface Props {
 }
 
 export function Pitch({
+  skin,
   board,
   flipped,
   player,
@@ -389,7 +398,7 @@ export function Pitch({
             );
           })}
           <g transform={`translate(${board.ball.x} ${board.ball.y})`}>
-            <Football />
+            <Football skin={skin} />
           </g>
         </g>
       </svg>

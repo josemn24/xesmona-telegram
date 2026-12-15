@@ -43,6 +43,9 @@ export interface Simulation {
 export const DEFAULTS = {
   speed: 21,
   friction: 0.007,
+  ballFriction: 0.007,
+  ballBrake: 0.045,
+  ballEndBrake: 0.018,
   bounce: 0.8,
   ballMass: 0.6,
 };
@@ -265,7 +268,14 @@ export function simulate(
     for (const p of discs) {
       const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
       if (!speed) continue;
-      const scale = Math.max(0, 1 - tuning.friction - 0.045 / speed);
+      // Blend into a lighter rolling resistance below 2 units/step. A positive
+      // floor still brings the ball to rest in finite time.
+      const brake =
+        p === ball
+          ? tuning.ballBrake + (tuning.ballEndBrake - tuning.ballBrake) * Math.max(0, 1 - speed / 2)
+          : 0.045;
+      const friction = p === ball ? tuning.ballFriction : tuning.friction;
+      const scale = Math.max(0, 1 - friction - brake / speed);
       p.vx *= scale;
       p.vy *= scale;
       if (scale > 0) rolling = true;

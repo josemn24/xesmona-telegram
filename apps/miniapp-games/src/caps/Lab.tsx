@@ -1,8 +1,10 @@
 // Only reachable in a Vite development build. No API calls, game writes or bot opponent. Each
 // team's formation is chosen here, and the formation setup screen can be shown without a server.
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   DEFAULTS,
+  HZ,
+  simulate,
   DEFAULT_FORMATION,
   FORMATION_IDS,
   applyMove,
@@ -59,18 +61,78 @@ function start(tuning: Tuning, formations: Formations = BOTH_DEFAULT): Snapshot 
 }
 const settings = [
   ['speed', 'Shot speed', 10, 35, 1],
-  ['friction', 'Friction', 0.002, 0.02, 0.001],
+  ['friction', 'Cap friction', 0.002, 0.02, 0.001],
+  ['ballFriction', 'Ball friction', 0.002, 0.02, 0.001],
+  ['ballBrake', 'Ball braking', 0.01, 0.07, 0.001],
+  ['ballEndBrake', 'Ball braking near rest', 0.005, 0.07, 0.001],
   ['bounce', 'Bounce', 0.3, 1, 0.05],
   ['ballMass', 'Ball mass', 0.3, 1, 0.05],
   ['pull', 'Full pull (px)', 32, 110, 1],
   ['touch', 'Pick radius (px)', 18, 36, 1],
 ] as const;
 const defaults = { ...DEFAULTS, pull: DEFAULT_PULL, touch: DEFAULT_TOUCH };
+const presets = {
+  Original: { ...defaults, ballEndBrake: 0.045 },
+  Soft: { ...defaults, ballBrake: 0.03, ballEndBrake: 0.03 },
+  Rolling: defaults,
+  'Rolling + Visual': defaults,
+};
+type Preset = keyof typeof presets;
+const DEFAULT_PRESET: Preset = 'Rolling + Visual';
 const team = ['Blue', 'Orange'];
 const SETUP_VIEWS = ['choose', 'waiting', 'watching'] as const;
+interface Trial {
+  before: Snapshot;
+  move: Move;
+}
+
+function Comparison({ trial }: { trial: Trial }) {
+  const rows = useMemo(() => {
+    const {
+      before: { state },
+      move,
+    } = trial;
+    return Object.entries(presets).map(([name, settings]) => {
+      let previous = state.ball;
+      let distance = 0;
+      const result = simulate(state, { ...move, seat: state.turn }, settings, ({ ball }) => {
+        distance += Math.hypot(ball.x - previous.x, ball.y - previous.y);
+        previous = ball;
+      });
+      return (
+        <tr key={name}>
+          <td>{name}</td>
+          <td className="text-right">{(result.steps / HZ).toFixed(2)} s</td>
+          <td className="text-right">
+            {Math.round(distance)}
+            {result.goal !== null ? ' · Goal' : ''}
+          </td>
+        </tr>
+      );
+    });
+  }, [trial]);
+  return (
+    <table className="w-full text-left text-sm tabular-nums">
+      <caption className="mb-1 text-left text-xs text-tg-hint">
+        Last shot with each preset · ball travel in pitch units
+      </caption>
+      <thead>
+        <tr>
+          <th>Preset</th>
+          <th className="text-right">Shot time</th>
+          <th className="text-right">Ball travel</th>
+        </tr>
+      </thead>
+      <tbody>{rows}</tbody>
+    </table>
+  );
+}
+
 export default function Lab() {
   const [view, dispatch] = useReducer(playback, defaults, (settings) => open(start(settings)));
   const [tuning, setTuning] = useState(defaults);
+  const [preset, setPreset] = useState<Preset>(DEFAULT_PRESET);
+  const [last, setLast] = useState<Trial | null>(null);
   const [formations, setFormations] = useState(BOTH_DEFAULT);
   // The setup screen shown without a server, to iterate on its design.
   const [setupView, setSetupView] = useState<(typeof SETUP_VIEWS)[number] | null>(null);
@@ -96,6 +158,7 @@ export default function Lab() {
   function shoot(move: Move) {
     const value = applyMove(shown.state, turn, move, tuning);
     if (value.ok) {
+      setLast({ before: shown, move });
       tap();
       dispatch({
         type: 'confirmed',
@@ -103,7 +166,31 @@ export default function Lab() {
       });
     }
   }
+  function replay(demo = false) {
+    let source = last;
+    if (demo) {
+      const before = start(tuning);
+      setFormations(BOTH_DEFAULT);
+      before.state = initialState(0, tuning, 12345);
+      before.state.caps[0] = { x: 300, y: 680 };
+      before.state.isKickoff = false;
+      before.state.shots = 2;
+      source = { before, move: { cap: 0, dx: 0, dy: -320 } };
+    }
+    if (!source) return;
+    const before = { ...source.before, round: shown.round + 1, version: shown.version + 1 };
+    const value = applyMove(before.state, before.state.turn, source.move, tuning);
+    if (!value.ok) return;
+    setLast(source);
+    dispatch({ type: 'refresh', snapshot: before });
+    dispatch({
+      type: 'confirmed',
+      snapshot: { ...before, version: before.version + 1, state: value.state },
+    });
+    window.scrollTo(0, 0);
+  }
   function reset(next = tuning, lineup = formations) {
+    setLast(null);
     dispatch({
       type: 'refresh',
       snapshot: { ...start(next, lineup), round: shown.round + 1, version: shown.version + 1 },
@@ -116,6 +203,32 @@ export default function Lab() {
   }
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <fieldset disabled={busy || !!setupView} className="flex items-center gap-2 text-sm">
+        <select
+          aria-label="Physics preset"
+          className="min-w-0 flex-1 rounded-xl bg-tg-surface p-2"
+          value={preset}
+          onChange={(e) => {
+            const id = e.target.value as Preset;
+            setPreset(id);
+            setTuning(presets[id]);
+          }}
+        >
+          {Object.keys(presets).map((id) => (
+            <option key={id}>{id}</option>
+          ))}
+        </select>
+        <button className="rounded-xl bg-tg-surface p-2" onClick={() => replay(true)}>
+          Demo shot
+        </button>
+        <button
+          disabled={!last}
+          className="rounded-xl bg-tg-button p-2 text-tg-button-text disabled:opacity-40"
+          onClick={() => replay()}
+        >
+          Replay
+        </button>
+      </fieldset>
       <header className="flex items-center justify-between gap-3 text-sm font-semibold">
         <span className="flex items-center gap-2">
           <i className="size-3 rounded-full" style={{ background: colours[0] }} />
@@ -146,6 +259,8 @@ export default function Lab() {
           />
         ) : (
           <MatchPitch
+            key={shown.round}
+            rolling={preset === DEFAULT_PRESET}
             view={view}
             dispatch={dispatch}
             flipped={flipped}
@@ -215,6 +330,7 @@ export default function Lab() {
           </select>
         </label>
       </div>
+      {last && !busy && <Comparison trial={last} />}
       <details className="rounded-2xl bg-tg-surface p-3 text-sm">
         <summary className="font-semibold">Cap Football · Development</summary>
         <fieldset disabled={busy}>
@@ -239,6 +355,7 @@ export default function Lab() {
           <button
             className="mt-3 rounded-xl bg-tg-surface px-3 py-2"
             onClick={() => {
+              setPreset(DEFAULT_PRESET);
               setTuning(defaults);
               reset(defaults);
             }}

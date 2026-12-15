@@ -2,6 +2,7 @@ import source from './physics.ts?raw';
 import { describe, expect, it } from 'vitest';
 import {
   BALL,
+  DEFAULTS,
   CAP,
   HEIGHT,
   MAX_SHOT,
@@ -35,6 +36,19 @@ function valid(p: Position) {
   return true;
 }
 describe('ADR 0022', () => {
+  it('extends the slow roll without changing the initial strike or the caps', () => {
+    const { before, shot } = examples.find((e) => e.name === 'head on')!;
+    const original: Position[] = [],
+      rolling: Position[] = [];
+    const a = simulate(before, shot, { ...DEFAULTS, ballEndBrake: 0.045 }, (p) => original.push(p));
+    const b = simulate(before, shot, DEFAULTS, (p) => rolling.push(p));
+    expect(rolling.slice(0, 60)).toEqual(original.slice(0, 60));
+    expect(b.end.caps).toEqual(a.end.caps);
+    expect(b.steps - a.steps).toBeGreaterThan(12);
+    expect(b.steps - a.steps).toBeLessThan(30);
+    expect(a.end.ball.y - b.end.ball.y).toBeGreaterThan(0);
+    expect(a.end.ball.y - b.end.ball.y).toBeLessThan(BALL);
+  });
   it('only uses reproducible arithmetic', () => {
     expect(source).not.toContain('**');
     for (const [, method] of source.matchAll(/Math\.(\w+)/g))
