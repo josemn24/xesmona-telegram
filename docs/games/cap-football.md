@@ -79,22 +79,14 @@ line, so it can still touch that ball (32 + 18 = 50, the sum of the radii, is th
 reaches). When the engine rounds the positions at rest, it never moves the ball to or past the
 goal threshold (ADR 0022).
 
-**Kick-off formation F3 (1–2–2).** Before formations (see [Formations](#formations)) every
-match started from F3; it now plays on only in matches started before then. Seat 0 starts from
-the following base coordinates.
-
-| Pieces    | Base centres           | Variation    |
-| --------- | ---------------------- | ------------ |
-| Ball      | (300, 500)             | Fixed        |
-| Keeper    | (300, 928)             | Fixed        |
-| Defenders | (205, 790), (395, 790) | ±12 per axis |
-| Forwards  | (120, 645), (480, 645) | ±12 per axis |
-
-At each restart the engine draws four integer offsets from −12 through +12 for the left
-forward and left defender. It reflects each partner across the centre line at x = 300,
-then rotates the whole team 180° for seat 1. The narrower defence and wider forwards
-reduce immediate counterattacks. Varying the positions makes a memorised opening less
-reliable. See the [kick-off measurements](../spikes/cap-football-results.md#f3-kick-offs).
+**Kick-off.** Each team starts in the formation its player chose (see
+[Formations](#formations)): the ball at (300, 500), the keeper fixed at (300, 928) for seat 0,
+the other four pieces from the formation's base coordinates in ADR 0023. At each restart the
+engine draws four integer offsets from −12 through +12 from the round's seed, moves one piece of
+each pair by them and reflects its partner across the centre line at x = 300, then rotates the
+whole team 180° for seat 1. Varying the positions makes a memorised opening less reliable.
+Before formations every match started from one 1–2–2 called F3, now gone; its measurements are
+in the [results](../spikes/cap-football-results.md#f3-kick-offs).
 
 Masses, friction, bounciness and the strongest shot are **tuning values**: the first numbers are
 guesses, and play tests on phones decide them (as the competitive presets were tuned).
@@ -255,11 +247,10 @@ formation ([ADR 0023](../adr/0023-cap-football-formations.md)). Built in four pa
 [the engine](../plans/cap-football-formations.md),
 [public state per save](../plans/cap-football-formations-part-2.md),
 [the setup screen](../plans/cap-football-formations-part-3.md) and
-[switching it on](../plans/cap-football-formations-part-4.md). F3 (see
-[The pitch](#the-pitch)) only plays on in matches started before the switch, and leaves the
-code once none is left.
+[switching it on](../plans/cap-football-formations-part-4.md), which also removed F3, the single
+kick-off from before formations.
 
-- **Four formations:** Balanced 1–2–2 (deeper than F3, which goes), Attacking 1–1–3,
+- **Four formations:** Balanced 1–2–2 (deeper than the old F3), Attacking 1–1–3,
   Defensive 1–3–1 and Diamond 1–1–2–1. The keeper is fixed and the ±12 variation stays.
   Coordinates are in the ADR.
 - **Chosen in a lobby before each round:** a setup phase in the engine, as the fleet in Sink the
