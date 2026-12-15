@@ -58,7 +58,11 @@ export function statusText<State extends TurnState>(
     if (snapshot.result === 'draw' || outcome === 'draw') return 'Draw! 🤝';
     const winner = snapshot.winnerSeat ?? outcome?.winner ?? null;
     if (winner === null) return 'Game over';
-    const onTime = snapshot.clock?.endReason === 'flag';
+    // Won on time (ADR 0019); not where running out of time only gave a goal (ADR 0024): that
+    // match was won on goals, as the "TIME!" banner before it showed.
+    const onTime =
+      snapshot.clock?.endReason === 'flag' &&
+      snapshot.clock.timeControl.timeoutBonusMs === undefined;
     if (winner === snapshot.you) return onTime ? 'You win on time! 🎉' : 'You win! 🎉';
     const player = snapshot.players.find((p) => p.seat === winner);
     if (player?.kind === 'bot') return 'The bot wins! 🤖';
