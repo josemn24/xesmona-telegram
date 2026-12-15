@@ -21,8 +21,8 @@ Per-game rules, bots and ideas live in [games/](games/README.md); this is the su
 | Rock, paper, scissors | Chat: inline keyboard     | First game with simultaneous, hidden moves (ADR 0014).                                                                                |
 | Dots and boxes        | Mini App                  | First game with extra turns (ADR 0015).                                                                                               |
 | Sink the Fleet        | Mini App                  | First game with hidden information in the Mini App: clients get per-seat views (ADR 0016).                                            |
-| Cap Football          | Mini App                  | Physics and continuous moves. Casual games against a friend or the bot (ADR 0022).                                                    |
-| Dice                  | Mini App                  | Dice game with its own name and design (not "Barricade", a registered trademark).                                                     |
+| Cap Football          | Mini App                  | Physics and continuous moves, against a friend or the bot (ADR 0022), with formations and competitive mode (ADR 0023, 0024).          |
+| Dice (planned)        | Mini App                  | Dice game with its own name and design (not "Barricade", a registered trademark). Not built yet: Phase 6.                             |
 
 **Walls** (own name and design; don't use "Quoridor", a registered trademark): 9×9 board; each
 player moves their pawn to the opposite side or places two-square walls to slow down the
@@ -159,9 +159,9 @@ a player's turn in a Mini App game and they aren't watching (designed 2026-12-07
 [plans/turn-notifications.md](plans/turn-notifications.md)). Competitive mode: an optional
 mode for two-player Mini App games started by command in a group, with a chess clock per
 player (one preset per game), a 2-minute "Ready" lobby and a loss on time; casual games stay
-the default (designed and built 2026-12-09, checked in Telegram with the test bot; presets
-Four in a row, Dots and boxes and Sink the Fleet 2+2, Walls and Wall Race 3+2; not in
-production yet,
+the default (designed and built 2026-12-09, checked in Telegram with the test bot, in production;
+presets Four in a row, Dots and boxes and Sink the Fleet 2+2, Walls and Wall Race 3+2, Cap
+Football 2+3,
 [ADR 0019](adr/0019-competitive-mode.md), plan in
 [plans/competitive-mode.md](plans/competitive-mode.md)). Admin metrics: a private Mini App,
 opened with `/admin` from the games bot and limited to the Telegram ids in
@@ -178,10 +178,11 @@ still to do,
 [ADR 0021](adr/0021-friends-tournament-site.md), plan in
 [plans/friends-tournament.md](plans/friends-tournament.md)).
 
-[Cap Football](games/cap-football.md) supports casual matches against a person or the bot at
-three levels. It uses
+[Cap Football](games/cap-football.md) is in production: casual matches against a person or the
+bot at three levels, formations ([ADR 0023](adr/0023-cap-football-formations.md)) and
+competitive mode ([ADR 0024](adr/0024-cap-football-competitive-mode.md)). It uses
 the same physics on the server and in the Mini App ([ADR 0022](adr/0022-deterministic-physics.md)).
 [Validation](spikes/cap-football-results.md) includes balance checks and tracks testing on
-iPhone and Mac. Competitive mode is deferred.
+iPhone and Mac.
 
 **Backlog:** chess.

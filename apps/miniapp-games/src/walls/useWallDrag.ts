@@ -1,11 +1,12 @@
 // Dragging a wall from the tray onto the board with pointer events (touch and mouse alike), as
 // tried in the drag spike (docs/spikes/walls-drag-results.md): pointer capture on the piece,
 // a ghost aimed 40 px above the pointer and snapped to the nearest anchor, haptics on each new
-// anchor and on the drop.
+// anchor and on the drop. Which events start, move and end a drag is in drag.ts.
 import type { Seat } from '@xesmona/games';
 import type { Move, Orientation, State, WallsVariant } from '@xesmona/games/walls';
 import { hapticFeedback } from '@tma.js/sdk-react';
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { isDragPointer, reduceDrag, type DragAction } from './drag';
 import type { Geometry, Point, WallPosition } from './geometry';
 import { dropResult } from './placement';
 
@@ -79,32 +80,40 @@ export function useWallDrag({ variant, geometry, state, seat, enabled, onPlace }
     dragRef.current = next;
     setDrag(next);
   };
+  const dispatch = (action: DragAction<Drag>) => update(reduceDrag(dragRef.current, action));
+
+  // A disabled tray has no handlers, so a drag still open would never see its end: drop it.
+  useEffect(() => {
+    if (enabled || !dragRef.current) return;
+    dragRef.current = reduceDrag(dragRef.current, { type: 'disable' });
+    setDrag(dragRef.current);
+  }, [enabled]);
 
   const onPointerDown = (orientation: Orientation) => (event: ReactPointerEvent<HTMLElement>) => {
-    if (!enabled || seat === null || dragRef.current) return;
+    // A drag still open here lost its end (drag.ts): this press replaces it.
+    if (!enabled || seat === null) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     setNotice(undefined);
-    update({
-      orientation,
-      pointerId: event.pointerId,
-      ...at(event.clientX, event.clientY),
+    dispatch({
+      type: 'down',
+      drag: { orientation, pointerId: event.pointerId, ...at(event.clientX, event.clientY) },
     });
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     const current = dragRef.current;
-    if (!current || event.pointerId !== current.pointerId) return;
-    const next = { ...current, ...at(event.clientX, event.clientY) };
-    if (next.at !== null && next.at !== current.at) haptic.tick();
-    update(next);
+    if (!current || !isDragPointer(current, event.pointerId)) return;
+    const changes = at(event.clientX, event.clientY);
+    if (changes.at !== null && changes.at !== current.at) haptic.tick();
+    dispatch({ type: 'move', pointerId: event.pointerId, changes });
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLElement>) => {
     const current = dragRef.current;
-    if (!current || event.pointerId !== current.pointerId || seat === null) return;
+    if (!current || !isDragPointer(current, event.pointerId) || seat === null) return;
     const dropped = at(event.clientX, event.clientY).at;
-    update(null);
+    dispatch({ type: 'end', pointerId: event.pointerId });
     const result = dropResult(state, seat, current.orientation, dropped, variant.rules);
     if ('notice' in result) {
       haptic.error();
@@ -118,9 +127,7 @@ export function useWallDrag({ variant, geometry, state, seat, enabled, onPlace }
   // pointercancel, or losing the capture mid-drag (it also fires after a normal pointerup,
   // when the drag is already over).
   const onCancel = (event: ReactPointerEvent<HTMLElement>) => {
-    const current = dragRef.current;
-    if (!current || event.pointerId !== current.pointerId) return;
-    update(null);
+    dispatch({ type: 'end', pointerId: event.pointerId });
   };
 
   const ghost: Ghost | null =

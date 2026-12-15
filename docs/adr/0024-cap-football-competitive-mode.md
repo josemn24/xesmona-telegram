@@ -1,8 +1,8 @@
 # ADR 0024: Competitive mode in Cap Football
 
-- Status: proposed (2026-12-15). Built on `feature/caps-competitive` (2026-12-15), not released:
-  released only after the device check of ADR 0022 (point 10) passes on phones and play tests
-  confirm the preset.
+- Status: proposed (2026-12-15). Built on `feature/caps-competitive` (2026-12-15); now in
+  production. Accepted once the device check of ADR 0022 (point 10) passes on phones and play
+  tests confirm the preset.
 - Builds on: ADR 0008 (rate limits), ADR 0010 (message renders), ADR 0017 (haptics), ADR 0019
   (competitive mode), ADR 0022 (deterministic physics), ADR 0023 (formations)
 - Plan: [plans/cap-football-competitive-mode.md](../plans/cap-football-competitive-mode.md)
