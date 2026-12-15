@@ -57,8 +57,15 @@ export const playAgainHint = (game: Described) => `Start another with /${game.co
 
 export const wonOnTimeText = (winner: string) => `⏱ ${winner} won on time.`;
 
+/**
+ * The competitive invitation's rule where running out of time gives the opponent a goal
+ * (ADR 0024), so players know it before they join. Only Cap Football's preset has a bonus.
+ */
+export const timeoutRuleLine = (bonusMs: number) =>
+  `Out of time: a goal for the opponent, then +${bonusMs / 1000} s each.`;
+
 /** Where running out of time gives the opponent a goal (ADR 0024), and that goal decided it. */
-export const decidedOnTimeText = '⏱ The deciding goal came on time.';
+export const decidedOnTimeText = '⏱ The deciding goal came from a timeout.';
 
 export const cancelledText = (game: Described) =>
   `Not started: a player wasn't ready. ${playAgainHint(game)}`;
@@ -76,6 +83,9 @@ export const invitationText = (
 ) =>
   `${player} wants to play ${game.name}. Who's in?` +
   (clock ? `\n${competitiveLine(formatTimeControl(clock.timeControl))}` : '') +
+  (clock?.timeControl.timeoutBonusMs === undefined
+    ? ''
+    : `\n${timeoutRuleLine(clock.timeControl.timeoutBonusMs)}`) +
   (withBot(game) ? '\n\nOr play against the bot.' : '');
 
 export const levelText = (game: Described, player: string) =>

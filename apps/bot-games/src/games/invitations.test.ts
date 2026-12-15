@@ -539,6 +539,22 @@ describe('competitive mode (ADR 0019)', () => {
     expect(setup.text).toContain('Waiting for both players to choose their formations · 2 min');
     expect(setup.text).toContain('⏱ Competitive · 2+3');
 
+    // The invitation states the rule before anyone joins; other presets have none.
+    const invited = caps(
+      gameFor(capsGame, {
+        status: 'waiting',
+        mode: null,
+        players: [ADA],
+        message: GROUP,
+        clock: clock({ timeControl }),
+      }),
+    );
+    expect(invited.text).toContain(
+      '⏱ Competitive · 2+3\nOut of time: a goal for the opponent, then +30 s each.',
+    );
+    const walled = walls(gameFor(wallsGame, { status: 'waiting', mode: null, clock: clock() }));
+    expect(walled.text).not.toContain('Out of time');
+
     const start = capsGame.engine.initialState(0) as unknown as { score: [number, number] };
     const decided = caps(
       competitive(capsGame, {
@@ -551,7 +567,7 @@ describe('competitive mode (ADR 0019)', () => {
     );
     expect(decided.text).toContain('Ben wins! 🎉');
     expect(decided.text).toMatch(
-      /\n\n⏱ The deciding goal came on time\.\nStart another with \/caps\.$/,
+      /\n\n⏱ The deciding goal came from a timeout\.\nStart another with \/caps\.$/,
     );
     expect(decided.text).not.toContain('won on time');
   });

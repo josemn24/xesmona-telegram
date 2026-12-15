@@ -141,11 +141,12 @@ own. ADR 0019's division holds: the database measures time and the server decide
 
 ### 6. In the chat
 
-As ADR 0019: the invitation shows "⏱ Competitive · 2+3", and the message is edited at the
+As ADR 0019: the invitation shows "⏱ Competitive · 2+3", followed by the rule ("Out of time: a
+goal for the opponent, then +30 s each."), and the message is edited at the
 lobby, at the start and at the end, never per shot or per timeout (ADR 0008). The lobby line
 names the formations ("Waiting for both players to choose their formations"). The end message
 gives the score and the winner as usual and, when the deciding goal came from a timeout, says so
-("⏱ The deciding goal came on time.") instead of ADR 0019's "won on time".
+("⏱ The deciding goal came from a timeout.") instead of ADR 0019's "won on time".
 
 ## Alternatives considered
 

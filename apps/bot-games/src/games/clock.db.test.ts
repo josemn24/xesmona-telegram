@@ -1180,6 +1180,16 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
       });
     });
 
+    it('leaves timeouts past its time budget to the next tick', async () => {
+      const late = await outOfTime((await kickedOff()).id);
+      // A spent budget: the tick applies nothing, and the next one picks the timeout up.
+      const spent = await tickClocks(db, engineFor, console, { budgetMs: 0 });
+      expect(spent.timedOut).toBe(0);
+      expect(await row(late.id)).toMatchObject({ version: late.version });
+      expect((await tickClocks(db, engineFor)).timedOut).toBeGreaterThanOrEqual(1);
+      expect(await row(late.id)).toMatchObject({ version: late.version + 1 });
+    });
+
     it('finishes the match with a timeout goal that decides it', async () => {
       const game = await kickedOff();
       // Seat 1 already has a goal: seat 0 running out gives it the second.

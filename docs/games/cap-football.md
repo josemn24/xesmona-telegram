@@ -302,7 +302,7 @@ rules of its own:
 - **Running out of time gives the opponent a goal,** not the match. The pieces go back to the
   kick-off formation, the player who ran out kicks off (47% power), and both clocks gain
   30 seconds. It is not a shot. If it is the opponent's second goal, they win, and the chat
-  says "The deciding goal came on time". The Mini App shows a "TIME!" banner over the pitch,
+  says "The deciding goal came from a timeout". The Mini App shows a "TIME!" banner over the pitch,
   then the walk back, and a player can't shoot before their own clock starts. The server
   applies a timeout for a late shot, a viewer's flag call or the clock tick, whichever comes
   first; the database checks the time (`timeout_competitive_game`).

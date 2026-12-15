@@ -76,6 +76,22 @@ export function clockStartsInMs(
 }
 
 /**
+ * Milliseconds until `seat`'s clock shows zero, counting any wait before it starts; null when it
+ * isn't the clock to run. 0 once it shows zero: the server hasn't answered yet (ADR 0024).
+ */
+export function clockEndsInMs(
+  clock: ClockSnapshot | null,
+  seat: Seat | null,
+  clientNowMs: number,
+  skewMs: number,
+): number | null {
+  if (clock === null || seat === null || clock.runningSeat !== seat || clock.since === null) {
+    return null;
+  }
+  return Math.max(0, clock.since + clock.ms[seat] - serverNow(clientNowMs, skewMs));
+}
+
+/**
  * The running clock shows zero: time for the Mini App to ask the server to end the game on time.
  * The server decides with its own clock; this only says when asking makes sense.
  */

@@ -22,12 +22,21 @@ import type { PresentationEvent } from '../games/useGame';
 export type Snapshot = GameSnapshot<CapsView>;
 /** What a clip plays to reach `target`: a shot, or a timeout (ADR 0024). */
 export type Clip = { target: Snapshot; shot: LastShot | LastTimeout; bot: boolean };
-export type Playback = { shown: Snapshot; queue: Clip[]; recovering: boolean };
+export type Playback = {
+  shown: Snapshot;
+  queue: Clip[];
+  recovering: boolean;
+  /**
+   * The last snapshot the server sent, never a prediction: a late shot's timeout (ADR 0024)
+   * starts from it, even after the predicted shot has scored or finished on screen.
+   */
+  base: Snapshot;
+};
 export type Action =
   PresentationEvent<CapsView> | { type: 'crossed' | 'complete'; shot: Clip['shot'] };
 
 export function open(shown: Snapshot): Playback {
-  return { shown, queue: [], recovering: false };
+  return { shown, queue: [], recovering: false, base: shown };
 }
 
 function samePosition(a: Position, b: Position) {
@@ -68,7 +77,15 @@ function timesOut(base: Snapshot, next: Snapshot, last: LastTimeout) {
 
 /** Follow shots rather than versions: confirmations and metadata changes aren't new shots. */
 export function playback(current: Playback, event: Action): Playback {
-  const { shown, queue } = current;
+  const next = follow(current, event);
+  if (next === current) return current;
+  // Only the server's snapshots are a base: a prediction or a clip's step keeps the last one.
+  const base = 'shot' in event || event.type === 'prediction' ? current.base : event.snapshot;
+  return next.base === base ? next : { ...next, base };
+}
+
+function follow(current: Playback, event: Action): Playback {
+  const { shown, queue, base } = current;
   if ('shot' in event) {
     const active = queue[0];
     if (!active || active.shot !== event.shot) return current;
@@ -76,6 +93,7 @@ export function playback(current: Playback, event: Action): Playback {
       shown: active.target,
       queue: event.type === 'crossed' ? queue : queue.slice(1),
       recovering: false,
+      base,
     };
   }
   const next = event.snapshot;
@@ -113,14 +131,13 @@ export function playback(current: Playback, event: Action): Playback {
     if (isTimeout(a.last) && next.version === tail.version && queue.length) {
       const updated = queue.slice();
       updated[updated.length - 1] = { ...queue.at(-1)!, target: next };
-      return { shown, queue: updated, recovering: false };
+      return { shown, queue: updated, recovering: false, base };
     }
     const clip = { target: next, shot: last, bot: false };
     if (timesOut(tail, next, last)) return { ...current, queue: [...queue, clip] };
-    // A shot that came too late was never saved: its animation gives way to the timeout.
-    if (queue.length && timesOut(shown, next, last)) {
-      return { shown, queue: [clip], recovering: false };
-    }
+    // A shot that came too late was never saved: its prediction gives way to the timeout,
+    // whether it is still rolling, has scored or has finished on screen.
+    if (timesOut(base, next, last)) return { shown: base, queue: [clip], recovering: false, base };
     return open(next);
   }
   if (b.shots === a.shots) {
@@ -128,7 +145,7 @@ export function playback(current: Playback, event: Action): Playback {
     // Keep the clip identity and timeline when a real response replaces a prediction.
     const updated = queue.slice();
     updated[updated.length - 1] = { ...queue.at(-1)!, target: next };
-    return { shown: shown === tail ? next : shown, queue: updated, recovering: false };
+    return { shown: shown === tail ? next : shown, queue: updated, recovering: false, base };
   }
   const shot = b.last;
   if (!shot || b.shots !== a.shots + 1 || shot.seat !== a.turn || !samePosition(a, shot.before))

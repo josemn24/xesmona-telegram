@@ -196,6 +196,12 @@ p_result, p_winner_seat, p_running_seat, p_clock_delay_ms, p_state_public)`**:
 - **A late shot shows the timeout, not the shot:** the shot was never saved.
 - **The chat's setup lobby line is per game** (`ChatGame.setupLobby`): it said "place their
   fleets" for any setup lobby, so E's "the lobby texts are generic" was wrong.
+- **After an external review (2026-12-15):** a late shot's timeout replaces its prediction even
+  once the predicted goal is on screen (the playback keeps the server's last snapshot as its
+  base); a player can't shoot once their own clock shows zero ("Time's up…" until the server
+  answers); each tick spends at most 2 s on timeouts, so a burst can't stretch the gap between
+  ticks into a false outage; the end text says "came from a timeout" ("on time" read as
+  "punctually"), and the invitation states the rule.
 - **The Lab's Timeout button** gives the timeout to the player about to shoot, so two clicks end
   the match.
 

@@ -324,6 +324,43 @@ describe('timeouts (ADR 0024)', () => {
     expect(next.queue[0]?.target).toBe(after);
   });
 
+  it('replaces a late winning shot whether it is rolling, has scored or has finished', () => {
+    // 1–1, and Ada's shot would win; it reached the server after her time ran out.
+    const before = snapshot({ ...attack.state, score: [1, 1] });
+    const win = step(before, finish);
+    const predicted = playback(open(before), {
+      type: 'prediction',
+      snapshot: { ...win, version: before.version },
+    });
+    const shot = predicted.queue[0]!.shot;
+    const crossed = playback(predicted, { type: 'crossed', shot });
+    expect(crossed.shown.state.score).toEqual([2, 1]);
+    const finished = playback(crossed, { type: 'complete', shot });
+    expect(finished.queue).toEqual([]);
+
+    const after = timedOut(before);
+    expect(after.state.score).toEqual([1, 2]);
+    for (const [moment, view] of [
+      ['rolling', predicted],
+      ['scored', crossed],
+      ['finished', finished],
+    ] as const) {
+      const next = playback(view, { type: 'confirmed', snapshot: after });
+      // The board goes back to the server's position and score, then plays the timeout.
+      expect(next.shown, moment).toBe(before);
+      expect(
+        next.queue.map((clip) => clip.target),
+        moment,
+      ).toEqual([after]);
+      expect(next.queue[0]?.shot, moment).toBe(after.state.last);
+      const done = playback(playback(next, { type: 'crossed', shot: next.queue[0]!.shot }), {
+        type: 'complete',
+        shot: next.queue[0]!.shot,
+      });
+      expect(done.shown, moment).toBe(after);
+    }
+  });
+
   it('queues a timeout after a shot still playing', () => {
     const shot = playback(open(initial), { type: 'confirmed', snapshot: first });
     const after = timedOut(first);

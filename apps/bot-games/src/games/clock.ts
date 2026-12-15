@@ -20,17 +20,28 @@ export interface TickReport extends Omit<TickCounts, 'timeoutsDue'> {
 export type EngineFor = (type: string) => GameEngine<TurnState, unknown, string> | undefined;
 
 /**
- * One tick: `clock_tick()`, then each timeout it lists, one at a time (ADR 0024). A timeout that
- * fails is logged and skipped: the next tick lists it again while its time is still up.
+ * How long one tick may spend on timeouts. Ticks never overlap, and a gap of over 5 s between
+ * them reads as an outage that gives every competitive game time back (`compensate_clock_gap`),
+ * so a burst of timeouts must not hold the next tick back that long.
+ */
+export const TIMEOUT_BUDGET_MS = 2_000;
+
+/**
+ * One tick: `clock_tick()`, then each timeout it lists, one at a time (ADR 0024), within
+ * `budgetMs`. A timeout left over or that fails waits for the next tick, which lists it again
+ * while its time is still up.
  */
 export async function tickClocks(
   db: Parameters<typeof clockTick>[0],
   engineFor: EngineFor,
   log: Pick<Console, 'error'> = console,
+  { budgetMs = TIMEOUT_BUDGET_MS, now = Date.now }: { budgetMs?: number; now?: () => number } = {},
 ): Promise<TickReport> {
   const { timeoutsDue, ...counts } = await clockTick(db);
+  const deadline = now() + budgetMs;
   let timedOut = 0;
   for (const id of timeoutsDue) {
+    if (now() >= deadline) break;
     try {
       const game = await loadGame(db, id);
       const engine = game && engineFor(game.gameType);

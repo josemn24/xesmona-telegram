@@ -1,6 +1,7 @@
 import type { ClockSnapshot } from '@xesmona/games/clock';
 import { describe, expect, it } from 'vitest';
 import {
+  clockEndsInMs,
   clockStartsInMs,
   clockTone,
   formatClock,
@@ -74,6 +75,24 @@ describe('the start countdown', () => {
     const replay = clock({ since: NOW + 2_500, pause: 'replay' });
     expect(startCountdown(replay, NOW, 0)).toBe(0);
     expect(startCountdown({ ...replay, pause: 'start' }, NOW, 0)).toBe(3);
+  });
+});
+
+describe('clockEndsInMs', () => {
+  it('counts to zero on the running seat, the wait before it starts included', () => {
+    const replay = clock({ since: NOW + 2_500, pause: 'replay', ms: [10_000, 300_000] });
+    expect(clockEndsInMs(replay, 0, NOW, 0)).toBe(12_500);
+    expect(clockEndsInMs(replay, 0, NOW + 2_500 + 4_000, 0)).toBe(6_000);
+    expect(clockEndsInMs(replay, 0, NOW, 500)).toBe(12_000);
+    // At zero, until the server answers.
+    expect(clockEndsInMs(replay, 0, NOW + 20_000, 0)).toBe(0);
+  });
+
+  it('is null for the other seat, a spectator, a stopped clock or a casual game', () => {
+    expect(clockEndsInMs(clock(), 1, NOW, 0)).toBeNull();
+    expect(clockEndsInMs(clock(), null, NOW, 0)).toBeNull();
+    expect(clockEndsInMs(clock({ since: null, runningSeat: null }), 0, NOW, 0)).toBeNull();
+    expect(clockEndsInMs(null, 0, NOW, 0)).toBeNull();
   });
 });
 
