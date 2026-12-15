@@ -21,6 +21,7 @@ import {
 } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { caps, initialState as capsRound, type State as CapsState } from '@xesmona/games/caps';
+import type { TimeControl } from '@xesmona/games/clock';
 import { ticTacToe } from '@xesmona/games/tic-tac-toe';
 import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
 import { signInitData } from '@xesmona/telegram-auth/testing';
@@ -691,6 +692,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
     async function competitive<S>(
       engine: { type: string; initialState(starting: 0): S },
       status: 'lobby' | 'playing' = 'lobby',
+      timeControl: TimeControl = TC,
     ): Promise<Game<S>> {
       const invitation = await createGame<S>(db, {
         statePublic: false,
@@ -705,7 +707,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       created.push(invitation.id);
       await attachMessage(db, invitation.id, GROUP_ID, messageId++);
       const attached = await findGame<S>(db, engine.type, invitation.id);
-      const timed = attached && (await setTimeControl(db, attached, ADA.id, TC));
+      const timed = attached && (await setTimeControl(db, attached, ADA.id, timeControl));
       const joined = timed && (await joinGame(db, timed, BEN, timed.state, false, status));
       if (!joined) throw new Error('not joined');
       return joined;
@@ -842,6 +844,57 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toMatchObject({ status: 'playing', clock: null });
       expect((await post(`/four-in-a-row/${randomUUID()}/flag`, ADA)).status).toBe(404);
+    });
+
+    it('applies a Cap Football timeout for a flag or a late shot (ADR 0024)', async () => {
+      const BONUS = 30_000;
+      const game = await competitive(caps, 'playing', { ...TC, timeoutBonusMs: BONUS });
+      let version = game.version;
+      for (const user of [ADA, BEN]) {
+        const res = await app.request(`/caps/${game.id}/moves`, {
+          method: 'POST',
+          headers: { ...auth(user), 'content-type': 'application/json' },
+          body: JSON.stringify({ version, move: { formation: 'balanced' } }),
+        });
+        expect(res.status).toBe(200);
+        version = ((await res.json()) as GameSnapshot<CapsState>).version;
+      }
+      await shift(game.id, 'clock_since', -COUNTDOWN_MS);
+      await shift(game.id, 'clock_since', -(TC.baseMs + 1_000));
+
+      const flagged = await post(`/caps/${game.id}/flag`, CY);
+      expect(flagged.status).toBe(200);
+      const after = (await flagged.json()) as GameSnapshot<CapsState>;
+      expect(after).toMatchObject({
+        status: 'playing',
+        version: version + 1,
+        state: { score: [0, 1], timeouts: [0, 1], turn: 0 },
+        clock: { ms: [BONUS, TC.baseMs + BONUS], runningSeat: 0, pause: 'replay' },
+      });
+      // Time is left again: a second flag changes nothing.
+      const again = (await (
+        await post(`/caps/${game.id}/flag`, CY)
+      ).json()) as GameSnapshot<CapsState>;
+      expect(again.version).toBe(after.version);
+
+      // Ada lets the new 30 s run out too, then shoots.
+      await shift(game.id, 'clock_since', -(BONUS + 3_000));
+      const late = await app.request(`/caps/${game.id}/moves`, {
+        method: 'POST',
+        headers: { ...auth(ADA), 'content-type': 'application/json' },
+        body: JSON.stringify({ version: after.version, move: { cap: 4, dx: 0, dy: -400 } }),
+      });
+      expect(late.status).toBe(409);
+      expect(await late.json()).toMatchObject({
+        code: 'timed_out',
+        game: {
+          status: 'finished',
+          winnerSeat: 1,
+          you: 0,
+          state: { score: [0, 2] },
+          clock: { endReason: 'flag' },
+        },
+      });
     });
 
     it("plays Sink the Fleet's setup as its lobby", async () => {

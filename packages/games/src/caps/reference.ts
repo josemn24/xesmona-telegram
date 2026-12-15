@@ -4,6 +4,9 @@ import { examples } from './fixtures';
 import golden from './golden.json';
 import { simulate } from './physics';
 
+// The recorded shots, for tests that compare the Mini App's replay with the server.
+export { examples };
+
 export function checkReferences() {
   return examples.map(({ name, before, shot }) => {
     const { end, steps, goal, goalStep } = simulate(before, shot);

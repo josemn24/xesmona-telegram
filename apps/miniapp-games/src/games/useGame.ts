@@ -212,8 +212,9 @@ export function useGame<
         accept(await api<GameSnapshot<View>>(`${path}/moves`, { method: 'POST', body }));
       } catch (error) {
         // The move came after the time ran out: the answer is the game ended on time (ADR 0019),
-        // whose own end haptic says so.
-        if (error instanceof ApiError && error.code === 'flagged') {
+        // whose own end haptic says so, or the game after the timeout where that is a rule of
+        // the game (ADR 0024), which the screen plays in place of the move.
+        if (error instanceof ApiError && (error.code === 'flagged' || error.code === 'timed_out')) {
           accept((error.body as FlaggedResponse).game as GameSnapshot<View>);
           return;
         }

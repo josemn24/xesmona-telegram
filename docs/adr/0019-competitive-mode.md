@@ -1,6 +1,7 @@
 # ADR 0019: Competitive mode with chess clocks
 
-- Status: accepted (2026-12-09); revised the same day after two reviews of the plan
+- Status: accepted (2026-12-09); revised the same day after two reviews of the plan; amended
+  for Cap Football by [ADR 0024](0024-cap-football-competitive-mode.md) (proposed)
 - Builds on: ADR 0005 (play vs bot), ADR 0007 (opening Mini Apps), ADR 0008 (rate limits),
   ADR 0009 (Mini App sessions and Realtime), ADR 0010 (render queue and expiry), ADR 0014
   (simultaneous moves), ADR 0015 (extra turns), ADR 0016 (per-seat views), ADR 0018 (turn
@@ -162,7 +163,9 @@ the client a source of timing, which we refuse.
 
 **Timeout is always a loss**, even when the other player could no longer win. None of the
 current games has a "can't win any more" state that is cheap and certain to detect; chess would
-revisit this (insufficient material).
+revisit this (insufficient material). _Amended by [ADR 0024](0024-cap-football-competitive-mode.md):_
+a game whose time control has `timeoutBonusMs` and whose engine defines `timeout` turns a timeout
+into a goal for the opponent instead (Cap Football).
 
 **No pauses.** Hiding the Mini App, losing the connection or closing Telegram doesn't stop the
 clock. That's the point of the mode, and the lobby makes it clear before anyone commits.
@@ -214,7 +217,10 @@ outage is never charged for it. Only the server measures the gap.
   setup is really over. No game-specific checks in SQL.
 
 Engines don't change: the clock is not a game rule, it lives in the server and the database.
-`awaitingSeats` is the only engine function the clock reads.
+`awaitingSeats` is the only engine function the clock reads. _Amended by
+[ADR 0024](0024-cap-football-competitive-mode.md):_ two optional, pure engine hooks,
+`clockDelayMs` (the next clock waits for a replay) and `timeout` (a timeout as a game rule). Engines
+without them keep the rules above.
 
 ### 8. In the chat
 

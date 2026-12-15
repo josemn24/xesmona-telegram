@@ -13,4 +13,5 @@ export const fleetGame: ChatGame<State> = {
   play: { miniApp: true, view: gameView },
   noticePhrase: (state, seats) =>
     isReady(state) ? undefined : `place your fleet${seats.length > 1 ? 's' : ''}`,
+  setupLobby: 'place their fleets',
 };

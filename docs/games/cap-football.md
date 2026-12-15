@@ -2,7 +2,8 @@
 
 - **Status** — Casual matches against another player (2026-12-13) or the [bot](#bot)
   (2026-12-14). See [validation](../spikes/cap-football-results.md).
-  [Competitive mode](#competitive-mode) is deferred. [Formations](#formations) are built and
+  [Competitive mode](#competitive-mode) is built (ADR 0024, proposed) and not yet released.
+  [Formations](#formations) are built and
   switched on (ADR 0023, proposed until the play tests on phones pass), not yet released.
 - **Where:** invited to in the chat, played in the Mini App (a vertical pitch, animated).
 - **Name:** "Cap Football" is a working name. Check it before release and keep it generic. Don't
@@ -13,7 +14,8 @@
   replay), [ADR 0005](../adr/0005-play-vs-bot.md) (vs bot),
   [ADR 0007](../adr/0007-opening-mini-apps-from-chats.md) and
   [ADR 0009](../adr/0009-mini-app-sessions-and-realtime.md) (Mini App),
-  [ADR 0019](../adr/0019-competitive-mode.md) (competitive mode, later version),
+  [ADR 0019](../adr/0019-competitive-mode.md) and
+  [ADR 0024](../adr/0024-cap-football-competitive-mode.md) (competitive mode, proposed),
   [ADR 0023](../adr/0023-cap-football-formations.md) (formations, proposed)
 
 ## Rules
@@ -283,18 +285,30 @@ kick-off from before formations.
 
 ## Competitive mode
 
-Not in the first version: `caps` has no entry in `TIME_CONTROLS`, so invitations don't offer
-it (ADR 0019). When it comes:
+Built from [ADR 0024](../adr/0024-cap-football-competitive-mode.md) (proposed) and
+[its plan](../plans/cap-football-competitive-mode.md); not released until the checks below pass.
+Its preset is in `TIME_CONTROLS`, so group invitations offer it. It follows ADR 0019 with these
+rules of its own:
 
-Started by `/caps` in a group, the creator can switch the invitation to competitive mode.
-Proposed preset: **2+3** (2 minutes plus 3 seconds per shot), since aiming takes a few seconds
-and a game has at most 60 shots. The opponent's clock starts when the shot is saved, while their
-Mini App is still replaying it, and a replay can last up to the step cap (about 10 s,
-ADR 0022). So the server adds the shot's replay time to the next player's clock: it knows it
-exactly, from the number of steps the simulation ran, plus the goal celebration when the shot
-scored. Both are deterministic, so the clock agrees with what the players see. The preset is
-tuned in play tests, like the others. With formations (ADR 0023), the formation setup is the
-lobby (ADR 0019, section 7).
+- **Who and where:** two people, a game started by `/caps` in a group, switched to competitive
+  by its creator before anyone joins. Not vs bot, no rematch, no turn notices during play.
+- **Lobby:** the formation setup. Choosing a formation is being ready; both must choose within
+  2 minutes or the game is cancelled. The clocks start after a 3-second countdown.
+- **Preset 2+3:** 2 minutes plus 3 seconds per shot. A match still ends at 2 goals or after
+  60 shots; a level score after 60 shots is a draw.
+- **Replays are free:** the next clock starts only once the replay of the last shot is over,
+  including the goal celebration and the walk back to the formation. The server knows the exact
+  length from the deterministic simulation (ADR 0022).
+- **Running out of time gives the opponent a goal,** not the match. The pieces go back to the
+  kick-off formation, the player who ran out kicks off (47% power), and both clocks gain
+  30 seconds. It is not a shot. If it is the opponent's second goal, they win, and the chat
+  says "The deciding goal came from a timeout". The Mini App shows a "TIME!" banner over the pitch,
+  then the walk back, and a player can't shoot before their own clock starts. The server
+  applies a timeout for a late shot, a viewer's flag call or the clock tick, whichever comes
+  first; the database checks the time (`timeout_competitive_game`).
+- **Before release:** the device check of the physics (ADR 0022) must pass, since a replay of a
+  different length on a phone would cost or give its player time. The preset and the 30-second
+  bonus are tuned in play tests.
 
 ## Bot
 

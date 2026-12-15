@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database, Db, Json } from '@xesmona/contracts';
 import { BOT_LEVELS, BOT_LEVEL_NAMES, type BotLevel } from '@xesmona/games';
 import { gameIdFromHex, type GameSnapshot } from '@xesmona/games/api';
-import { applyMove, type State } from '@xesmona/games/caps';
+import { applyMove, type LastShot, type State } from '@xesmona/games/caps';
 import { signInitData } from '@xesmona/telegram-auth/testing';
 import { Bot } from 'grammy';
 import type { Update, UserFromGetMe } from 'grammy/types';
@@ -120,7 +120,12 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       invite = results[0]!;
     }
     const buttons = invite.reply_markup.inline_keyboard.flat();
-    expect(buttons.map((b) => b.text)).toEqual(['✋ Join', '🤖 Play vs bot']);
+    // Only a group invitation offers the competitive mode (ADR 0024).
+    expect(buttons.map((b) => b.text)).toEqual(
+      source === 'group'
+        ? ['✋ Join', '🤖 Play vs bot', '⏱ Competitive']
+        : ['✋ Join', '🤖 Play vs bot'],
+    );
     const join = buttons[0]!.callback_data;
     const open = () => {
       const link = calls.get('editMessageText')!.reply_markup.inline_keyboard[0]![0]!.url;
@@ -283,7 +288,7 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       .select('version, seat, move')
       .eq('game_id', id)
       .order('version');
-    const { cap, dx, dy } = saved.state.last!;
+    const { cap, dx, dy } = saved.state.last as LastShot;
     expect(history).toEqual([
       { version: start.version + 1, seat: 0, move: formation },
       { version: start.version + 2, seat: 1, move: { formation: kickoff.state.formations[1] } },

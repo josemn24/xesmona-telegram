@@ -25,11 +25,24 @@ export const TIME_CONTROLS: Readonly<Record<string, TimeControl>> = {
   walls: preset(3, 2),
   'wall-race': preset(3, 2),
   fleet: preset(2, 2),
+  // Running out of time gives the opponent a goal and both players 30 s more (ADR 0024).
+  caps: { ...preset(2, 3), timeoutBonusMs: 30 * SECOND },
 };
 
 /** The game type's preset, or undefined when it has no competitive mode. */
 export function timeControlFor(type: string): TimeControl | undefined {
   return Object.hasOwn(TIME_CONTROLS, type) ? TIME_CONTROLS[type] : undefined;
+}
+
+/**
+ * Whether running out of time is a rule of the game (ADR 0024) rather than a loss (ADR 0019):
+ * the preset has `timeoutBonusMs` and the engine defines `timeout`.
+ */
+export function timeoutRuleFor(
+  engine: { timeout?: unknown },
+  timeControl: TimeControl | null | undefined,
+): boolean {
+  return timeControl?.timeoutBonusMs !== undefined && engine.timeout !== undefined;
 }
 
 /** `base+increment`, minutes and seconds: "5+3", for the chat and the Mini App. */

@@ -2,12 +2,14 @@
 // game changes once per turn (ADR 0005). The engine decides; the store makes sure only one
 // change per version is saved. Callers check the version first: how they answer a stale one
 // differs (the chat also queues a redraw). In a competitive game the save also runs the clock
-// (ADR 0019): this says who moved and whose clock runs next, the database measures the time.
+// (ADR 0019): this says who moved, whose clock runs next and how long it waits for the move's
+// replay (ADR 0024); the database measures the time. Where running out of time is a rule of the
+// game (ADR 0024), this also applies the timeout, which the database can't compute.
 import type { Db } from '@xesmona/contracts';
 import { other, statePublic, type GameEngine, type Seat, type TurnState } from '@xesmona/games';
 import { runningSeatAfter } from '@xesmona/games/clock';
 import type { Game, SavedMove } from './model';
-import { RefusedError, saveGame, type SaveInput } from './store';
+import { findGame, RefusedError, saveGame, timeoutGame, type SaveInput } from './store';
 
 /** Most bot moves saved after one human move (ADR 0015). */
 export const MAX_BOT_MOVES = 100;
@@ -18,27 +20,37 @@ export type TurnError =
   | 'invalid_move'
   | 'not_your_turn'
   | 'stale'
-  // Competitive mode (ADR 0019): a move during the start countdown, a setup move after its
-  // lobby's deadline, and a move that came after the mover's time ran out.
+  // Competitive mode (ADR 0019): a move during the start countdown (or, ADR 0024, a replay), a
+  // setup move after its lobby's deadline, and a move that came after the mover's time ran out:
+  // the game ended on time, or, where a timeout is a rule of the game, the timeout was applied.
   | 'not_started'
   | 'not_in_lobby'
-  | 'flagged';
+  | 'flagged'
+  | 'timed_out';
 
 /** `reason` is the engine's own error, when its `applyMove` refused the move. */
 type Refusal<MoveError extends string> = {
   ok: false;
-  error: Exclude<TurnError, 'flagged'>;
+  error: Exclude<TurnError, 'flagged' | 'timed_out'>;
   reason?: MoveError;
 };
 
-/** The move came after the mover's time ran out: it wasn't saved, and `game` ended on time. */
-type Flagged<State> = { ok: false; error: 'flagged'; reason?: undefined; game: Game<State> };
+/**
+ * The move came after the mover's time ran out, and wasn't saved: `game` ended on time
+ * (`flagged`), or is the game after the timeout (`timed_out`, ADR 0024).
+ */
+type TooLate<State> = {
+  ok: false;
+  error: 'flagged' | 'timed_out';
+  reason?: undefined;
+  game: Game<State>;
+};
 
 export type NextTurn<State, MoveError extends string> =
   { ok: true; save: SaveInput<State> } | Refusal<MoveError>;
 
 export type TurnResult<State, MoveError extends string> =
-  { ok: true; game: Game<State> } | Refusal<MoveError> | Flagged<State>;
+  { ok: true; game: Game<State> } | Refusal<MoveError> | TooLate<State>;
 
 /** The status and result to save for a state. */
 export function outcomeFields<State extends TurnState>(
@@ -100,8 +112,12 @@ export function nextTurn<State extends TurnState, Move, MoveError extends string
   }
 
   // A competitive game charges the mover's clock and starts the clock of the seat it now waits
-  // on (ADR 0019). Casual saves leave both out, as before.
-  const clock = game.clock && { mover: seat, runningSeat: runningSeatAfter(engine, state) };
+  // on (ADR 0019), once the move's replay is over (ADR 0024). Casual saves leave them out.
+  const clock = game.clock && {
+    mover: seat,
+    runningSeat: runningSeatAfter(engine, state),
+    clockDelayMs: engine.clockDelayMs?.(state) ?? 0,
+  };
 
   return {
     ok: true,
@@ -149,9 +165,21 @@ export async function playTurn<State extends TurnState, Move, MoveError extends 
   try {
     saved = await saveGame(db, game, next.save);
   } catch (error) {
-    // A competitive game refuses a move during its start countdown, and a setup move after its
-    // lobby's deadline (ADR 0019). A move is never a rematch, so `no_rematch` is a bug.
-    if (error instanceof RefusedError && error.code !== 'no_rematch') {
+    // Too late where a timeout is a rule of the game (ADR 0024): the move isn't saved, and the
+    // timeout is applied instead. Another call may have applied it first: then the fresh game.
+    if (error instanceof RefusedError && error.code === 'time_up') {
+      const after =
+        (await applyTimeout(db, engine, game)) ??
+        (await findGame<State>(db, game.gameType, game.id)) ??
+        game;
+      return { ok: false, error: 'timed_out', game: after };
+    }
+    // A competitive game refuses a move during its start countdown or a replay, and a setup move
+    // after its lobby's deadline (ADR 0019). A move is never a rematch, so `no_rematch` is a bug.
+    if (
+      error instanceof RefusedError &&
+      (error.code === 'not_started' || error.code === 'not_in_lobby')
+    ) {
       return { ok: false, error: error.code };
     }
     throw error;
@@ -161,4 +189,36 @@ export async function playTurn<State extends TurnState, Move, MoveError extends 
   // Only a move that came too late ends a game on time from here: it wasn't saved (ADR 0019).
   if (saved.clock?.endReason === 'flag') return { ok: false, error: 'flagged', game: saved };
   return { ok: true, game: saved };
+}
+
+/**
+ * Applies a timeout where running out of time is a rule of the game (ADR 0024): the engine's
+ * state after the seat whose clock runs ran out, saved with the clocks only if the database's
+ * clock says its time is up. The result is saved only for the version `game` holds. Undefined
+ * when nothing was applied: no clock runs, the engine has no `timeout` or refuses it, the time
+ * isn't up, or another call got there first. Callers check `timeoutRuleFor` first.
+ */
+export async function applyTimeout<State extends TurnState, Move, MoveError extends string>(
+  db: Db,
+  engine: GameEngine<State, Move, MoveError>,
+  game: Game<State>,
+): Promise<Game<State> | undefined> {
+  const seat = game.clock?.runningSeat;
+  if (!engine.timeout || seat === undefined || seat === null || game.status !== 'playing') {
+    return undefined;
+  }
+  const next = engine.timeout(game.state, seat);
+  if (!next.ok) {
+    console.warn(`[games] ${engine.type} refused a timeout of game ${game.id}: ${next.reason}`);
+    return undefined;
+  }
+  const state = next.state;
+  return timeoutGame(db, game, {
+    seat,
+    state,
+    statePublic: statePublic(engine, state),
+    ...outcomeFields(engine, state),
+    runningSeat: runningSeatAfter(engine, state),
+    clockDelayMs: engine.clockDelayMs?.(state) ?? 0,
+  });
 }

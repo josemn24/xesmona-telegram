@@ -8,8 +8,10 @@ import {
   skewSample,
   TIME_CONTROLS,
   timeControlFor,
+  timeoutRuleFor,
   type ClockSnapshot,
 } from './clock';
+import { caps } from './caps/index';
 import { LINES_OF_BOX } from './dots-and-boxes/engine';
 import { dotsAndBoxes } from './dots-and-boxes/index';
 import type { Seat } from './engine';
@@ -32,14 +34,14 @@ function seeded(seed: number): () => number {
 
 describe('time controls', () => {
   it('has a preset for every Mini App game and none for the games played in the chat', () => {
-    for (const engine of [fourInARow, dotsAndBoxes, walls, wallRace, fleet]) {
+    for (const engine of [fourInARow, dotsAndBoxes, walls, wallRace, fleet, caps]) {
       expect(timeControlFor(engine.type), engine.type).toBeDefined();
     }
     for (const engine of [ticTacToe, rockPaperScissors]) {
       expect(timeControlFor(engine.type), engine.type).toBeUndefined();
     }
     expect(timeControlFor('toString')).toBeUndefined();
-    expect(Object.keys(TIME_CONTROLS)).toHaveLength(5);
+    expect(Object.keys(TIME_CONTROLS)).toHaveLength(6);
   });
 
   it('writes them as minutes+seconds', () => {
@@ -47,6 +49,51 @@ describe('time controls', () => {
     expect(
       TIME_CONTROLS['four-in-a-row'] && formatTimeControl(TIME_CONTROLS['four-in-a-row']),
     ).toBe('2+2');
+    expect(TIME_CONTROLS.caps && formatTimeControl(TIME_CONTROLS.caps)).toBe('2+3');
+  });
+});
+
+describe('timeoutRuleFor', () => {
+  const plain = { baseMs: 120_000, incrementMs: 3_000 };
+  const bonus = { ...plain, timeoutBonusMs: 30_000 };
+
+  it('needs both the preset and the engine (ADR 0024)', () => {
+    expect(timeoutRuleFor(caps, bonus)).toBe(true);
+    expect(timeoutRuleFor(caps, plain)).toBe(false);
+    expect(timeoutRuleFor(caps, null)).toBe(false);
+    expect(timeoutRuleFor(walls, bonus)).toBe(false);
+  });
+
+  it('is only Cap Football, so every other game still loses on time', () => {
+    const engines = [
+      fourInARow,
+      dotsAndBoxes,
+      walls,
+      wallRace,
+      fleet,
+      ticTacToe,
+      rockPaperScissors,
+    ];
+    for (const engine of engines) {
+      expect('timeout' in engine, engine.type).toBe(false);
+      expect('clockDelayMs' in engine, engine.type).toBe(false);
+    }
+    expect(caps.timeout).toBeDefined();
+    expect(caps.clockDelayMs).toBeDefined();
+  });
+
+  it("is in Cap Football's preset, with 30 s, and only in presets of engines that have it", () => {
+    expect(TIME_CONTROLS.caps?.timeoutBonusMs).toBe(30_000);
+    expect(timeoutRuleFor(caps, timeControlFor(caps.type))).toBe(true);
+    // A bonus on an engine without `timeout` would make the database wait for a server that
+    // can't apply it (ADR 0024).
+    const engines = new Map(
+      [fourInARow, dotsAndBoxes, walls, wallRace, fleet, caps].map((e) => [e.type, e]),
+    );
+    for (const [type, preset] of Object.entries(TIME_CONTROLS)) {
+      if (preset.timeoutBonusMs === undefined) continue;
+      expect(engines.get(type) && 'timeout' in engines.get(type)!, type).toBe(true);
+    }
   });
 });
 
@@ -117,6 +164,7 @@ describe('remainingMs', () => {
     ms: [120_000, 90_000],
     runningSeat,
     since: runningSeat === null ? null : start,
+    pause: null,
     lobby: null,
     endReason: null,
   });

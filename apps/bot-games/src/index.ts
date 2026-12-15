@@ -3,12 +3,12 @@ import { InlineKeyboard } from 'grammy';
 import { gamesApi } from './api';
 import { CHAT_GAMES, availableGames, gameViews } from './catalog';
 import { syncCommands } from './commands';
-import { startClockTicker } from './games/clock';
+import { startClockTicker, tickClocks } from './games/clock';
 import { inlineResults, matchesInlineQuery, registerInvitations } from './games/invitations';
 import { startWorker } from './games/render';
 import { processNotices } from './notices/worker';
 import { displayName } from './games/model';
-import { clockTick, upsertUser } from './games/store';
+import { upsertUser } from './games/store';
 import {
   ADMIN_PANEL_TEXT,
   PRIVATE_FALLBACK_TEXT,
@@ -90,6 +90,7 @@ export const gamesBot = defineBot({
   start: (bot, config, { db }) => {
     const miniAppUrl = config.MINIAPP_URL;
     // Turn notices in groups (ADR 0018) for the Mini App games; they need its link.
+    const engines = new Map(CHAT_GAMES.map((game) => [game.engine.type, game.engine]));
     const games = new Map(
       CHAT_GAMES.filter((game) => game.play.miniApp).map((game) => [game.engine.type, game]),
     );
@@ -103,7 +104,8 @@ export const gamesBot = defineBot({
     const stops = [
       startWorker(bot.api, db, gameViews(config), { jobs }),
       // Competitive clocks (ADR 0019), on a timer of their own: a slow render can't delay a flag.
-      startClockTicker(() => clockTick(db)),
+      // Timeouts that are a rule of the game (ADR 0024) need the engine of their type.
+      startClockTicker(() => tickClocks(db, (type) => engines.get(type))),
     ];
     return async () => {
       await Promise.all(stops.map((stop) => stop()));

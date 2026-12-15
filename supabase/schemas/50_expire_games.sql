@@ -23,7 +23,7 @@ begin
     update public.games
     set status = 'expired', version = version + 1, updated_at = now(),
       end_reason = case when time_control is not null then 'expired' end,
-      clock_seat = null, clock_since = null, lobby_deadline = null
+      clock_seat = null, clock_since = null, clock_pause = null, lobby_deadline = null
     where (status = 'waiting' and updated_at < now() - p_waiting)
       or (status = 'playing' and updated_at < now() - p_idle)
     returning id

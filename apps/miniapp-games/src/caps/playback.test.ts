@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { initialState, applyMove, type State } from '@xesmona/games/caps';
+import { initialState, applyMove, replayMs, timeout, type State } from '@xesmona/games/caps';
+import { examples } from '@xesmona/games/caps/reference';
 import { animate, celebrationMs, open, playback, resetMs, sample, type Snapshot } from './playback';
 
 function snapshot(state: State, version = state.shots): Snapshot {
@@ -257,5 +258,118 @@ describe('Cap Football against the bot', () => {
     expect(
       playback(predict(), { type: 'confirmed', snapshot: second }).queue.map((c) => c.bot),
     ).toEqual([false, false]);
+  });
+});
+
+describe('replay length', () => {
+  // The server starts the next clock after `replayMs` (ADR 0024): the animation must end then.
+  it('ends exactly when the server starts the next clock', () => {
+    const target = initialState(0);
+    for (const { name, before, shot } of examples) {
+      const run = animate({ ...shot, before });
+      const total = replayMs({ ...shot, before });
+      expect(total, name).toBe(run.duration + (run.goal === null ? 0 : celebrationMs + resetMs));
+      // The clock delay is rounded up (`clockDelayMs`), so floating point never ends it early.
+      expect(sample(run, target, Math.ceil(total)).done, name).toBe(true);
+      expect(sample(run, target, total - 1).done, name).toBe(false);
+    }
+  });
+});
+
+describe('timeouts (ADR 0024)', () => {
+  function timedOut(s: Snapshot, version = s.version + 1) {
+    const next = timeout(s.state, s.state.turn);
+    if (!next.ok) throw Error(next.reason);
+    return { ...snapshot(next.state), version };
+  }
+
+  it('plays the timeout as a clip, then shows its state', () => {
+    const after = timedOut(first);
+    const view = playback(open(first), { type: 'confirmed', snapshot: after });
+    expect(view.shown).toBe(first);
+    const clip = view.queue[0];
+    expect(clip?.target).toBe(after);
+    if (!clip) throw Error('no clip');
+    const run = animate(clip.shot);
+    expect(run).toMatchObject({ duration: 0, goal: 0, timeout: true });
+    // The banner at once, then the walk back to the kick-off, as long as the server waits.
+    expect(sample(run, after.state, 0)).toMatchObject({ crossed: true, done: false });
+    expect(sample(run, after.state, replayMs(clip.shot))).toMatchObject({ done: true });
+    expect(replayMs(clip.shot)).toBe(celebrationMs + resetMs);
+
+    const crossed = playback(view, { type: 'crossed', shot: clip.shot });
+    expect(crossed.shown.state.score).toEqual([1, 0]);
+    expect(playback(crossed, { type: 'complete', shot: clip.shot })).toMatchObject({
+      shown: after,
+      queue: [],
+    });
+  });
+
+  it('keeps the clip when the HTTP answer follows the broadcast', () => {
+    const after = timedOut(first);
+    const view = playback(open(first), { type: 'confirmed', snapshot: after });
+    const again = playback(view, { type: 'confirmed', snapshot: { ...after } });
+    expect(again.queue).toHaveLength(1);
+    expect(again.queue[0]?.shot).toBe(view.queue[0]?.shot);
+  });
+
+  it('replaces a late predicted shot with the timeout', () => {
+    // Ada shoots after her time ran out: the server answers with the timeout instead.
+    const view = predict();
+    expect(view.queue).toHaveLength(1);
+    const after = timedOut(initial, initial.version + 1);
+    const next = playback(view, { type: 'confirmed', snapshot: after });
+    expect(next.shown).toBe(initial);
+    expect(next.queue).toHaveLength(1);
+    expect(next.queue[0]?.target).toBe(after);
+  });
+
+  it('replaces a late winning shot whether it is rolling, has scored or has finished', () => {
+    // 1–1, and Ada's shot would win; it reached the server after her time ran out.
+    const before = snapshot({ ...attack.state, score: [1, 1] });
+    const win = step(before, finish);
+    const predicted = playback(open(before), {
+      type: 'prediction',
+      snapshot: { ...win, version: before.version },
+    });
+    const shot = predicted.queue[0]!.shot;
+    const crossed = playback(predicted, { type: 'crossed', shot });
+    expect(crossed.shown.state.score).toEqual([2, 1]);
+    const finished = playback(crossed, { type: 'complete', shot });
+    expect(finished.queue).toEqual([]);
+
+    const after = timedOut(before);
+    expect(after.state.score).toEqual([1, 2]);
+    for (const [moment, view] of [
+      ['rolling', predicted],
+      ['scored', crossed],
+      ['finished', finished],
+    ] as const) {
+      const next = playback(view, { type: 'confirmed', snapshot: after });
+      // The board goes back to the server's position and score, then plays the timeout.
+      expect(next.shown, moment).toBe(before);
+      expect(
+        next.queue.map((clip) => clip.target),
+        moment,
+      ).toEqual([after]);
+      expect(next.queue[0]?.shot, moment).toBe(after.state.last);
+      const done = playback(playback(next, { type: 'crossed', shot: next.queue[0]!.shot }), {
+        type: 'complete',
+        shot: next.queue[0]!.shot,
+      });
+      expect(done.shown, moment).toBe(after);
+    }
+  });
+
+  it('queues a timeout after a shot still playing', () => {
+    const shot = playback(open(initial), { type: 'confirmed', snapshot: first });
+    const after = timedOut(first);
+    const view = playback(shot, { type: 'confirmed', snapshot: after });
+    expect(view.queue.map((clip) => clip.target)).toEqual([first, after]);
+  });
+
+  it("jumps to a timeout it can't follow", () => {
+    const after = timedOut(second);
+    expect(playback(open(initial), { type: 'confirmed', snapshot: after })).toEqual(open(after));
   });
 });

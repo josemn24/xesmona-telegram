@@ -22,6 +22,7 @@ import {
   simulate,
 } from './index';
 import { chooseMove } from './ai';
+import type { LastShot } from './engine';
 import type { Seat } from '../engine';
 
 // ADR 0023, seat 0: keeper, then pieces 1–4 in engine order.
@@ -169,7 +170,8 @@ describe('Cap Football formations (ADR 0023)', () => {
             state.turn,
             chooseMove(state, state.turn, 'normal', rngs[state.turn]!),
           );
-        const last = state.last!;
+        // Shots only: these matches have no clock, so no timeouts.
+        const last = state.last as LastShot;
         // The final shot and a sum of the positions it was taken from.
         const before = [...last.before.caps, last.before.ball].reduce(
           (sum, p, n) => sum + (n + 1) * (p.x * 1009 + p.y),

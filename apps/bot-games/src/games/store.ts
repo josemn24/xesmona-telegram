@@ -39,13 +39,25 @@ function toMessage(row: GameRow): MessageRef | null {
   return null;
 }
 
-/** `games.time_control` as stored, `{ base_ms, increment_ms }`: a check constraint keeps it so. */
+/**
+ * `games.time_control` as stored, `{ base_ms, increment_ms }` and an optional `timeout_bonus_ms`
+ * (ADR 0024): a check constraint keeps it so.
+ */
 function toTimeControl(json: Json): TimeControl {
-  const value = json as { base_ms?: unknown; increment_ms?: unknown } | null;
+  const value = json as {
+    base_ms?: unknown;
+    increment_ms?: unknown;
+    timeout_bonus_ms?: unknown;
+  } | null;
   if (typeof value?.base_ms !== 'number' || typeof value.increment_ms !== 'number') {
     throw new Error(`[games] malformed time_control: ${JSON.stringify(json)}`);
   }
-  return { baseMs: value.base_ms, incrementMs: value.increment_ms };
+  const bonus = value.timeout_bonus_ms;
+  return {
+    baseMs: value.base_ms,
+    incrementMs: value.increment_ms,
+    ...(typeof bonus === 'number' && { timeoutBonusMs: bonus }),
+  };
 }
 
 /**
@@ -62,6 +74,7 @@ function toClock(row: GameRow): ClockSnapshot | null {
     ms: [row.clock_ms_0 ?? timeControl.baseMs, row.clock_ms_1 ?? timeControl.baseMs],
     runningSeat: row.clock_seat as Seat | null,
     since: row.clock_since === null ? null : Date.parse(row.clock_since),
+    pause: row.clock_pause as ClockSnapshot['pause'],
     lobby:
       row.lobby_deadline === null
         ? null
@@ -96,7 +109,7 @@ function fail(action: string, error: { message: string }): never {
 }
 
 /** Why the database refused a change to a competitive game, one the player can be told about. */
-export type Refusal = 'not_started' | 'not_in_lobby' | 'no_rematch';
+export type Refusal = 'not_started' | 'not_in_lobby' | 'no_rematch' | 'time_up';
 
 /**
  * The SQLSTATEs of class `XC` that are refusals (70_competitive.sql). `XC004` isn't one: it's a
@@ -106,6 +119,7 @@ const REFUSALS: ReadonlyMap<string, Refusal> = new Map([
   ['XC001', 'not_started'],
   ['XC002', 'not_in_lobby'],
   ['XC003', 'no_rematch'],
+  ['XC005', 'time_up'],
 ]);
 
 /** The database refused a change to a competitive game (ADR 0019); `code` says why. */
@@ -322,6 +336,11 @@ export interface SaveInput<State> {
   mover?: Seat;
   /** The seat whose clock runs after the save, in a competitive game (`runningSeatAfter`). */
   runningSeat?: Seat | null;
+  /**
+   * How long after the save that clock waits for the move's replay, in a competitive game
+   * (`GameEngine.clockDelayMs`, ADR 0024). 0 when left out.
+   */
+  clockDelayMs?: number;
 }
 
 /**
@@ -329,8 +348,10 @@ export interface SaveInput<State> {
  *
  * A competitive game (ADR 0019) also runs its clock. A move that came after the mover's time ran
  * out isn't saved: the game comes back finished on time (`clock.endReason === 'flag'`). Throws a
- * `RefusedError` for a move during the start countdown (`not_started`), a setup move after its
- * lobby's deadline (`not_in_lobby`) or a rematch (`no_rematch`).
+ * `RefusedError` for a move during the start countdown or a replay (`not_started`), a setup move
+ * after its lobby's deadline (`not_in_lobby`), a rematch (`no_rematch`), or a move that came after
+ * the mover's time ran out where a timeout is a rule of the game (`time_up`, ADR 0024): the
+ * caller then applies the timeout (`timeoutGame`).
  */
 export async function saveGame<State>(
   db: Db,
@@ -349,6 +370,7 @@ export async function saveGame<State>(
     ...(input.winnerSeat !== undefined && { p_winner_seat: input.winnerSeat }),
     ...(input.mover !== undefined && { p_mover: input.mover }),
     ...(typeof input.runningSeat === 'number' && { p_running_seat: input.runningSeat }),
+    ...(input.clockDelayMs && { p_clock_delay_ms: input.clockDelayMs }),
   });
   if (error) refuseOrFail('saveGame', error);
   return data?.id ? toGame<State>(data, game.players) : undefined;
@@ -374,6 +396,9 @@ export async function setTimeControl<State>(
       p_time_control: asJson({
         base_ms: timeControl.baseMs,
         increment_ms: timeControl.incrementMs,
+        ...(timeControl.timeoutBonusMs !== undefined && {
+          timeout_bonus_ms: timeControl.timeoutBonusMs,
+        }),
       }),
     }),
   });
@@ -414,6 +439,49 @@ export async function flagGame<State>(db: Db, game: Game<State>): Promise<Game<S
   return data?.id ? toGame<State>(data, game.players) : undefined;
 }
 
+/** What the server computed for a timeout, to save (ADR 0024). */
+export interface TimeoutInput<State> {
+  /** The seat that ran out of time: the one whose clock runs. */
+  seat: Seat;
+  /** `GameEngine.timeout`'s state. */
+  state: State;
+  statePublic: boolean;
+  status: 'playing' | 'finished';
+  result?: 'win' | 'draw';
+  winnerSeat?: Seat;
+  /** The seat whose clock runs next (`runningSeatAfter`); null once the game is over. */
+  runningSeat: Seat | null;
+  /** How long that clock waits for the timeout's replay (`GameEngine.clockDelayMs`). */
+  clockDelayMs: number;
+}
+
+/**
+ * Saves a timeout where running out of time is a rule of the game (ADR 0024), if `input.seat`'s
+ * clock is really at zero by the database's clock: both clocks gain the bonus. Undefined when
+ * there's nothing to do: the time isn't up, or the game changed since `game` was read (another
+ * call applied it first).
+ */
+export async function timeoutGame<State>(
+  db: Db,
+  game: Game<State>,
+  input: TimeoutInput<State>,
+): Promise<Game<State> | undefined> {
+  const { data, error } = await db.rpc('timeout_competitive_game', {
+    p_game_id: game.id,
+    p_expected_version: game.version,
+    p_seat: input.seat,
+    p_state: asJson(input.state),
+    p_state_public: input.statePublic,
+    p_status: input.status,
+    ...(input.result && { p_result: input.result }),
+    ...(input.winnerSeat !== undefined && { p_winner_seat: input.winnerSeat }),
+    ...(input.runningSeat !== null && { p_running_seat: input.runningSeat }),
+    p_clock_delay_ms: input.clockDelayMs,
+  });
+  if (error) fail('timeoutGame', error);
+  return data?.id ? toGame<State>(data, game.players) : undefined;
+}
+
 /** What one `clockTick` did. */
 export interface TickCounts {
   /** Games ended on time. */
@@ -422,21 +490,29 @@ export interface TickCounts {
   cancelled: number;
   /** Games whose clocks moved forward after an outage of the server. */
   shifted: number;
+  /**
+   * Games out of time where a timeout is a rule of the game (ADR 0024): the database leaves them
+   * to the server, which applies each timeout.
+   */
+  timeoutsDue: string[];
 }
 
 /**
  * One tick of the clocks, run every second by the server: compensates an outage, records the
- * tick, ends on time the games out of time and cancels the lobbies past their deadline.
+ * tick, ends on time the games out of time and cancels the lobbies past their deadline. Lists
+ * the timeouts the server must apply itself (ADR 0024).
  */
 export async function clockTick(db: Db): Promise<TickCounts> {
   const { data, error } = await db.rpc('clock_tick');
   if (error) fail('clockTick', error);
-  const counts = (data ?? {}) as Partial<Record<keyof TickCounts, unknown>>;
+  const counts = (data ?? {}) as Partial<Record<keyof TickCounts | 'timeouts_due', unknown>>;
   const count = (value: unknown) => (typeof value === 'number' ? value : 0);
+  const due = counts.timeouts_due;
   return {
     flagged: count(counts.flagged),
     cancelled: count(counts.cancelled),
     shifted: count(counts.shifted),
+    timeoutsDue: Array.isArray(due) ? due.filter((id) => typeof id === 'string') : [],
   };
 }
 

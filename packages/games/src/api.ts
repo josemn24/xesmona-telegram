@@ -21,6 +21,11 @@ export interface SnapshotPlayer {
 export interface TimeControl {
   baseMs: number;
   incrementMs: number;
+  /**
+   * Only for a game whose engine has `timeout`: running out of time is a rule of the game, not a
+   * loss, and both clocks gain this much (ADR 0024). Absent for every other preset.
+   */
+  timeoutBonusMs?: number;
 }
 
 /**
@@ -40,8 +45,16 @@ export interface ClockSnapshot {
   ms: [number, number];
   /** The seat whose clock runs, or null (lobby, game over). */
   runningSeat: Seat | null;
-  /** When `runningSeat`'s clock started; ahead of now during the 3 s start countdown. */
+  /**
+   * When `runningSeat`'s clock started; ahead of now during the 3 s start countdown and, in Cap
+   * Football, the replay of the last move (ADR 0024).
+   */
   since: number | null;
+  /**
+   * Why `since` was last set ahead: `'start'` for the start countdown, `'replay'` for the replay
+   * of the last move. Meaningful only while `since` is ahead; null when it wasn't set ahead.
+   */
+  pause: 'start' | 'replay' | null;
   /** The lobby before the clocks start: who is ready, and when it is cancelled. */
   lobby: { ready: Seat[]; deadline: number } | null;
   endReason: EndReason | null;
@@ -109,9 +122,11 @@ export type ApiErrorCode =
   | 'not_your_turn'
   | 'realtime_unavailable'
   // Competitive mode (ADR 0019): a move during the start countdown, a move that came after the
-  // time ran out, and "Ready" outside a lobby (or a setup move after its deadline).
+  // time ran out, and "Ready" outside a lobby (or a setup move after its deadline). Where running
+  // out of time is a rule of the game, a late move gets `timed_out` instead (ADR 0024).
   | 'not_started'
   | 'flagged'
+  | 'timed_out'
   | 'not_in_lobby'
   // The admin metrics (ADR 0020): the user isn't in BOT_<ID>_ADMIN_IDS.
   | 'not_admin';
@@ -171,10 +186,11 @@ export interface AdminMetrics {
 
 /**
  * 409 for a move that came after the mover's time ran out (ADR 0019): it wasn't saved, and
- * `game` is the game ended on time, so the client can show the end at once.
+ * `game` is the game ended on time (`flagged`) or, where running out of time is a rule of the
+ * game, the game after the timeout (`timed_out`, ADR 0024), so the client can show it at once.
  */
 export interface FlaggedResponse {
-  code: 'flagged';
+  code: 'flagged' | 'timed_out';
   game: GameSnapshot<unknown>;
 }
 

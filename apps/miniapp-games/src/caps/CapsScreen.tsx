@@ -7,11 +7,14 @@ import {
   maxShot,
   DEFAULTS,
   isSetup,
+  isTimeout,
   type CapsView,
   type Tuning,
   type Move,
 } from '@xesmona/games/caps';
-import type { GameLookup } from '@xesmona/games/api';
+import { other, type Seat } from '@xesmona/games';
+import type { ClockSnapshot, GameLookup } from '@xesmona/games/api';
+import { clockEndsInMs, clockStartsInMs } from '../games/clock/logic';
 import type { GameFeedback } from '../games/feedback';
 import { SESSION_EXPIRED } from '../games/errors';
 import { GameShell } from '../games/GameShell';
@@ -89,6 +92,7 @@ function Running({ skin, onRest, clip, dispatch, flipped, tuning }: RunningProps
       board={shown.position}
       highlight={shown.highlight}
       goal={shown.crossed ? run.goal : null}
+      banner={run.timeout ? 'time' : 'goal'}
     />
   );
 }
@@ -125,7 +129,8 @@ export function MatchPitch({
   const state = view.shown.state;
   return active ? (
     <Running
-      key={`${active.target.round}-${active.target.state.shots}`}
+      // A timeout (ADR 0024) doesn't change `shots`: it counts as a clip of its own.
+      key={`${active.target.round}-${active.target.state.shots}-${timeoutCount(active.target)}`}
       skin={rolling ? skin : undefined}
       onRest={setSkin}
       clip={active}
@@ -150,17 +155,53 @@ export function MatchPitch({
   );
 }
 
+const timeoutCount = ({ state }: Snapshot) =>
+  (state.timeouts?.[0] ?? 0) + (state.timeouts?.[1] ?? 0);
+
+/**
+ * Where `seat`'s own clock stands in a competitive game: `waiting` for the start countdown or the
+ * replay of the last move (ADR 0024), `running`, or `out` once it shows zero and the server has
+ * yet to apply the timeout. Only `running` may shoot: a shot at zero would be refused, and its
+ * prediction would show a goal that doesn't count. Re-renders when the stage changes; a new
+ * snapshot (the timeout, or a server that still had time) starts over.
+ */
+function useOwnClock(clock: ClockSnapshot | null, seat: Seat | null, skewMs: () => number) {
+  // The run this seat's clock is on; null when it isn't the one to run.
+  const run =
+    clock && seat !== null && clock.runningSeat === seat && clock.since !== null
+      ? `${clock.since}:${clock.ms[seat]}`
+      : null;
+  const [stage, setStage] = useState<{ run: string; stage: 'running' | 'out' } | null>(null);
+  useEffect(() => {
+    if (run === null) return;
+    const now = Date.now();
+    const skew = skewMs();
+    const startsIn = clockStartsInMs(clock, seat, now, skew);
+    const endsIn = clockEndsInMs(clock, seat, now, skew) ?? 0;
+    const timers = [
+      setTimeout(() => setStage({ run, stage: 'running' }), startsIn),
+      setTimeout(() => setStage({ run, stage: 'out' }), endsIn),
+    ];
+    return () => timers.forEach(clearTimeout);
+  }, [clock, seat, run, skewMs]);
+  if (run === null) return 'running';
+  return stage?.run === run ? stage.stage : 'waiting';
+}
+
 export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
   const initial = snapshot as Snapshot;
   const [view, dispatch] = useReducer(playback, initial, open);
   const { shown, recovering, queue } = view;
-  const { outcome, notice, channel, sending, play, refresh } = useGame(
-    caps,
-    initial,
-    undefined,
-    feedback,
-    { shown, onUpdate: dispatch },
-  );
+  const {
+    snapshot: latest,
+    outcome,
+    notice,
+    channel,
+    sending,
+    play,
+    refresh,
+    clock: clockControls,
+  } = useGame(caps, initial, undefined, feedback, { shown, onUpdate: dispatch });
   // The pitch takes the whole phone screen while the match is open.
   useEffect(() => {
     enterFullscreen();
@@ -174,7 +215,11 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
   useEffect(() => {
     if (mine) rememberFormation(deviceStorage(), mine);
   }, [mine]);
-  const ready = !phase && !recovering && !sending && !queue.length && isMyTurn(shown, outcome);
+  // The clocks are the latest game's: the board may still be playing the shot that stopped one.
+  const ownClock = useOwnClock(latest.clock, me, clockControls.skewMs);
+  const myTurn = !phase && !recovering && !sending && !queue.length && isMyTurn(shown, outcome);
+  const ready = myTurn && ownClock === 'running';
+  const active = queue[0];
   const status = recovering
     ? 'Syncing the match…'
     : phase === 'choose'
@@ -183,11 +228,15 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
         ? `Waiting for ${me === null ? '…' : playerName(shown, me === 0 ? 1 : 0)} to choose…`
         : phase === 'watching'
           ? 'The players are choosing formations · watching'
-          : queue.length && !outcome
-            ? queue[0]?.bot
-              ? 'Bot’s shot…'
-              : 'Shot in play…'
-            : undefined;
+          : myTurn && ownClock === 'out'
+            ? 'Time’s up…' // Until the server applies the timeout.
+            : active && isTimeout(active.shot)
+              ? `Time! A goal for ${playerName(shown, other(active.shot.seat))}`
+              : active && !outcome
+                ? active.bot
+                  ? 'Bot’s shot…'
+                  : 'Shot in play…'
+                : undefined;
   // How to shoot until each player has taken a shot, the opponent's formation until the first
   // shot, and the kick-off cap on power whenever it applies.
   const hint = footerHint(shown, outcome, ready);
@@ -204,6 +253,9 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
       channel={channel}
       notice={recovering || notice === SESSION_EXPIRED ? notice : undefined}
       seatColor={(seat) => colours[seat]}
+      clock={clockControls}
+      clockSnapshot={latest.clock}
+      lobbyText="The clocks start once both formations are chosen"
       immersive
       footer={(line) =>
         phase === 'choose' && !recovering ? null : recovering ? (

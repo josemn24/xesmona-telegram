@@ -1,16 +1,21 @@
 -- Competitive mode: chess clocks, the "Ready" lobby and losses on time (ADR 0019).
 -- Only the database measures time: every clock calculation that decides a game uses `now()` in
 -- the transaction that changes it, and no function takes a time from its caller. The server
--- decides the rules (which seat is awaited after a move) and passes them in.
+-- decides the rules (which seat is awaited after a move, how long its replay lasts, the state
+-- after a timeout) and passes them in: a duration, never a time (ADR 0024).
 --
 -- Errors of these paths carry their own SQLSTATE, class `XC`, which the server maps by code,
 -- never by message text. Not the `P0` class: PostgREST answers P0 codes other than P0001 with
 -- HTTP 500.
---   XC001  not_started   a move during the 3 s countdown before the first clock starts
+--   XC001  not_started   a move during the 3 s countdown before the first clock starts, or
+--                        during the replay of the last move (ADR 0024)
 --   XC002  not_in_lobby  "Ready" outside a ready lobby, or after its deadline; a setup move after
 --                        a setup lobby's deadline
 --   XC003  no_rematch    a rematch save of a competitive game: each one is its own agreement
 --   XC004  bad_call      a call the server should never make (missing mover, bad status)
+--   XC005  time_up       a move after the mover's time ran out in a game where a timeout is a
+--                        rule of the game (`timeout_bonus_ms`, ADR 0024): nothing is saved, and
+--                        the server applies the timeout (`timeout_competitive_game`)
 --
 -- Lock order: the clock heartbeat before any game. Every function that may compensate an outage
 -- (`compensate_clock_gap`, which locks the heartbeat and then every open competitive game) calls
@@ -56,13 +61,16 @@ as $$
     'timeControl', jsonb_build_object(
       'baseMs', (p_game.time_control ->> 'base_ms')::integer,
       'incrementMs', (p_game.time_control ->> 'increment_ms')::integer
-    ),
+    ) || case when p_game.time_control ? 'timeout_bonus_ms' then jsonb_build_object(
+      'timeoutBonusMs', (p_game.time_control ->> 'timeout_bonus_ms')::integer
+    ) else '{}'::jsonb end,
     'ms', jsonb_build_array(
       coalesce(p_game.clock_ms_0, (p_game.time_control ->> 'base_ms')::integer),
       coalesce(p_game.clock_ms_1, (p_game.time_control ->> 'base_ms')::integer)
     ),
     'runningSeat', p_game.clock_seat,
     'since', floor(extract(epoch from p_game.clock_since) * 1000)::bigint,
+    'pause', p_game.clock_pause,
     'lobby', case when p_game.lobby_deadline is not null then jsonb_build_object(
       'ready', to_jsonb(coalesce(p_game.lobby_ready, '{}'::smallint[])),
       'deadline', floor(extract(epoch from p_game.lobby_deadline) * 1000)::bigint
@@ -85,7 +93,7 @@ begin
   set status = 'finished', result = 'win', winner_seat = 1 - clock_seat,
     clock_ms_0 = case when clock_seat = 0 then 0 else clock_ms_0 end,
     clock_ms_1 = case when clock_seat = 1 then 0 else clock_ms_1 end,
-    clock_seat = null, clock_since = null, end_reason = 'flag',
+    clock_seat = null, clock_since = null, clock_pause = null, end_reason = 'flag',
     version = version + 1, updated_at = now()
   where id = p_game_id and status = 'playing' and clock_seat is not null
   returning * into v_game;
@@ -216,6 +224,7 @@ begin
     lobby_deadline = case when v_both then null else lobby_deadline end,
     clock_seat = case when v_both then p_running_seat end,
     clock_since = case when v_both then now() + v_countdown end,
+    clock_pause = case when v_both then 'start' end,
     version = version + 1, updated_at = now()
   where id = p_game_id
   returning * into v_game;
@@ -232,7 +241,10 @@ $$;
 --   stale one is retried (ADR 0014). `clock_tick()` cancels the game within a second.
 -- - In play, the mover is charged the time since `clock_since` and gets the increment. A mover
 --   whose time is up loses on time instead: the move isn't saved, and the finished game is
---   returned (`end_reason = 'flag'`).
+--   returned (`end_reason = 'flag'`). Where a timeout is a rule of the game (`timeout_bonus_ms`)
+--   it raises `time_up` instead, and the server applies the timeout (ADR 0024).
+-- - The next clock starts `p_clock_delay_ms` after the save, once the move's replay is over
+--   (ADR 0024); a move sent before then is refused as `not_started`.
 create function public.save_competitive_game(
   p_game_id uuid,
   p_expected_version integer,
@@ -244,7 +256,8 @@ create function public.save_competitive_game(
   p_winner_seat smallint,
   p_mover smallint,
   p_running_seat smallint,
-  p_state_public boolean
+  p_state_public boolean,
+  p_clock_delay_ms integer default 0
 )
 returns public.games
 language plpgsql
@@ -276,7 +289,9 @@ begin
     raise exception 'game % is competitive: no rematch', p_game_id using errcode = 'XC003';
   end if;
   if p_mover is null or p_mover not in (0, 1) or v_game.status <> 'playing'
-    or p_status not in ('playing', 'finished') then
+    or p_status not in ('playing', 'finished')
+    -- The longest replay: the 10 s step cap, a goal's celebration and the walk back.
+    or p_clock_delay_ms is null or p_clock_delay_ms < 0 or p_clock_delay_ms > 15000 then
     raise exception 'bad competitive save of game %', p_game_id using errcode = 'XC004';
   end if;
 
@@ -297,6 +312,7 @@ begin
       lobby_deadline = case when v_lobby_over or v_finished then null else lobby_deadline end,
       clock_seat = case when v_lobby_over then p_running_seat end,
       clock_since = case when v_lobby_over then now() + v_countdown end,
+      clock_pause = case when v_lobby_over then 'start' end,
       end_reason = case when v_finished then 'outcome' end
     where id = p_game_id
     returning * into v_game;
@@ -311,7 +327,11 @@ begin
     v_ms_1 := v_game.clock_ms_1;
     if v_game.clock_seat = p_mover then
       v_left := public.clock_left_ms(v_game, now());
-      -- The flag wins over a move that arrives late, whatever the move was.
+      -- The flag wins over a move that arrives late, whatever the move was. Where a timeout is
+      -- a rule of the game, the server applies it instead.
+      if v_left <= 0 and v_game.time_control ? 'timeout_bonus_ms' then
+        raise exception 'game %: the mover ran out of time', p_game_id using errcode = 'XC005';
+      end if;
       if v_left <= 0 then
         return public.flag_locked_game(p_game_id);
       end if;
@@ -331,7 +351,10 @@ begin
       round = p_round, version = version + v_count, updated_at = now(),
       clock_ms_0 = v_ms_0, clock_ms_1 = v_ms_1,
       clock_seat = case when not v_finished then p_running_seat end,
-      clock_since = case when not v_finished and p_running_seat is not null then now() end,
+      clock_since = case when not v_finished and p_running_seat is not null
+        then now() + p_clock_delay_ms * interval '1 millisecond' end,
+      clock_pause = case when not v_finished and p_running_seat is not null
+        and p_clock_delay_ms > 0 then 'replay' end,
       end_reason = case when v_finished then 'outcome' end
     where id = p_game_id
     returning * into v_game;
@@ -363,7 +386,9 @@ begin
   from public.games
   where id = p_game_id and status = 'playing' and clock_seat is not null
   for update skip locked;
-  if not found or public.clock_left_ms(v_game, now()) > 0 then
+  -- A game where a timeout is a rule of the game is the server's to end (ADR 0024).
+  if not found or v_game.time_control ? 'timeout_bonus_ms'
+    or public.clock_left_ms(v_game, now()) > 0 then
     return null;
   end if;
   return public.flag_locked_game(p_game_id);
@@ -374,8 +399,15 @@ $$;
 -- records the tick, ends on time every game whose clock reached zero and cancels every lobby past
 -- its deadline (an expired game with `end_reason = 'cancelled'`: no winner). Games being saved are
 -- skipped and looked at again on the next tick. Each change bumps `version`, so the Realtime and
--- render triggers tell the players and the chat.
-create function public.clock_tick(out flagged integer, out cancelled integer, out shifted integer)
+-- render triggers tell the players and the chat. Games where a timeout is a rule of the game
+-- (`timeout_bonus_ms`) aren't flagged: they come back in `timeouts_due`, and the server applies
+-- their timeout with `timeout_competitive_game` (ADR 0024).
+create function public.clock_tick(
+  out flagged integer,
+  out cancelled integer,
+  out shifted integer,
+  out timeouts_due uuid[]
+)
 language plpgsql
 set search_path = ''
 as $$
@@ -393,6 +425,7 @@ begin
     select g.id
     from public.games as g
     where g.clock_seat is not null and g.status = 'playing'
+      and not g.time_control ? 'timeout_bonus_ms'
       and public.clock_left_ms(g, now()) <= 0
     for update skip locked
   loop
@@ -408,10 +441,98 @@ begin
   )
   update public.games as g
   set status = 'expired', end_reason = 'cancelled', lobby_deadline = null,
-    clock_seat = null, clock_since = null, version = g.version + 1, updated_at = now()
+    clock_seat = null, clock_since = null, clock_pause = null,
+    version = g.version + 1, updated_at = now()
   from due
   where g.id = due.id;
   get diagnostics cancelled = row_count;
+
+  -- No lock: the server applies each one under the game's version.
+  select coalesce(array_agg(g.id order by g.id), '{}'::uuid[]) into timeouts_due
+  from public.games as g
+  where g.clock_seat is not null and g.status = 'playing'
+    and g.time_control ? 'timeout_bonus_ms'
+    and public.clock_left_ms(g, now()) <= 0;
+end;
+$$;
+
+-- `p_seat` ran out of time in a game where that is a rule of the game (ADR 0024): the server
+-- passes the engine's state after the timeout (`GameEngine.timeout`), whether it finishes the
+-- game, the seat to move next and how long its clock waits for the timeout's replay. Only when
+-- the game is at `p_expected_version`, in play, its time control has `timeout_bonus_ms`, and
+-- `p_seat`'s clock runs and is at zero by this transaction's `now()`; null otherwise, changing
+-- nothing (the time isn't up, or another call got there first).
+-- Both clocks gain the bonus: `p_seat` restarts from it and the other seat's time left grows by
+-- it. A timeout that finishes the game leaves `p_seat` at zero and ends it with
+-- `end_reason = 'flag'`. The timeout is recorded in `game_moves` as the server-only move
+-- `{ "timeout": true }`, so the history keeps one row per version.
+create function public.timeout_competitive_game(
+  p_game_id uuid,
+  p_expected_version integer,
+  p_seat smallint,
+  p_state jsonb,
+  p_status text,
+  p_result text default null,
+  p_winner_seat smallint default null,
+  p_running_seat smallint default null,
+  p_clock_delay_ms integer default 0,
+  p_state_public boolean default false
+)
+returns public.games
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_game public.games;
+  v_finished boolean := p_status = 'finished';
+  v_bonus integer;
+begin
+  if p_seat is null or p_seat not in (0, 1) or p_status not in ('playing', 'finished')
+    or (not v_finished and (p_running_seat is null or p_running_seat not in (0, 1)))
+    or p_clock_delay_ms is null or p_clock_delay_ms < 0 or p_clock_delay_ms > 15000 then
+    raise exception 'bad timeout of game %', p_game_id using errcode = 'XC004';
+  end if;
+
+  perform public.compensate_clock_gap();
+
+  select * into v_game
+  from public.games
+  where id = p_game_id and version = p_expected_version
+  for update;
+  if not found or v_game.status <> 'playing' or v_game.lobby_deadline is not null
+    or not v_game.time_control ? 'timeout_bonus_ms'
+    or v_game.clock_seat is distinct from p_seat
+    or public.clock_left_ms(v_game, now()) > 0 then
+    return null;
+  end if;
+  v_bonus := (v_game.time_control ->> 'timeout_bonus_ms')::integer;
+
+  update public.games
+  set state = p_state, state_public = coalesce(p_state_public, false), status = p_status,
+    result = p_result, winner_seat = p_winner_seat,
+    version = version + 1, updated_at = now(),
+    clock_ms_0 = case
+      when p_seat = 0 then case when v_finished then 0 else v_bonus end
+      when v_finished then clock_ms_0
+      else clock_ms_0 + v_bonus
+    end,
+    clock_ms_1 = case
+      when p_seat = 1 then case when v_finished then 0 else v_bonus end
+      when v_finished then clock_ms_1
+      else clock_ms_1 + v_bonus
+    end,
+    clock_seat = case when not v_finished then p_running_seat end,
+    clock_since = case when not v_finished
+      then now() + p_clock_delay_ms * interval '1 millisecond' end,
+    clock_pause = case when not v_finished and p_clock_delay_ms > 0 then 'replay' end,
+    end_reason = case when v_finished then 'flag' end
+  where id = p_game_id
+  returning * into v_game;
+
+  insert into public.game_moves (game_id, version, round, seat, move)
+  values (p_game_id, p_expected_version + 1, v_game.round, p_seat, '{"timeout": true}'::jsonb);
+
+  return v_game;
 end;
 $$;
 
@@ -426,3 +547,4 @@ revoke execute on function public.ready_game from public, anon, authenticated;
 revoke execute on function public.save_competitive_game from public, anon, authenticated;
 revoke execute on function public.flag_game from public, anon, authenticated;
 revoke execute on function public.clock_tick from public, anon, authenticated;
+revoke execute on function public.timeout_competitive_game from public, anon, authenticated;

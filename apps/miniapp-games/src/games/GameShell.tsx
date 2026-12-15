@@ -2,7 +2,7 @@
 // end actions. A competitive game (ADR 0019) adds its lobby, a clock in each player's card and
 // the start countdown.
 import { other, startingSeat, type Outcome, type Seat, type TurnState } from '@xesmona/games';
-import type { GameSnapshot } from '@xesmona/games/api';
+import type { ClockSnapshot, GameSnapshot } from '@xesmona/games/api';
 import { miniApp } from '@tma.js/sdk-react';
 import type { ReactNode } from 'react';
 import type { ChannelStatus } from '../realtime';
@@ -39,6 +39,13 @@ interface GameShellProps<State extends TurnState> {
   /** A competitive game's lobby and clocks (`useGame`'s `clock`). */
   clock?: ClockControls;
   /**
+   * The clocks to show, when `snapshot` lags the confirmed game (Cap Football plays a shot before
+   * showing its state, ADR 0024): the confirmed game's. `snapshot.clock` without it.
+   */
+  clockSnapshot?: ClockSnapshot | null;
+  /** The line over a setup lobby, before both players' first moves start the clocks. */
+  lobbyText?: string;
+  /**
    * A full-screen board (Cap Football): no page scroll, the board takes the height left and the
    * whole width, and the page clears Telegram's fullscreen safe areas.
    */
@@ -73,13 +80,15 @@ export function GameShell<State extends TurnState>({
   seatBelow,
   status,
   clock: controls,
+  clockSnapshot,
+  lobbyText = 'The clocks start once both fleets are placed',
   immersive = false,
   footer,
   children,
 }: GameShellProps<State>) {
   const starting = startingSeat(snapshot.mode ?? 'pvp', snapshot.round);
   const turn = snapshot.state.turn;
-  const clock = controls && snapshot.clock;
+  const clock = controls && (clockSnapshot === undefined ? snapshot.clock : clockSnapshot);
   const inReadyLobby = clock && snapshot.status === 'lobby';
   const inSetupLobby = clock && clock.lobby && snapshot.status === 'playing';
   const showClocks =
@@ -145,7 +154,7 @@ export function GameShell<State extends TurnState>({
 
       {inSetupLobby && controls && clock.lobby && (
         <p className="text-tg-hint text-center text-sm">
-          ⏱ The clocks start once both fleets are placed ·{' '}
+          ⏱ {lobbyText} ·{' '}
           <LobbyCountdown deadline={clock.lobby.deadline} skewMs={controls.skewMs} />
         </p>
       )}

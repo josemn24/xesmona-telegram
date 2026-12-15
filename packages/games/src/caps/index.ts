@@ -7,17 +7,20 @@ import {
   initialState,
   legalMoves,
   outcome,
+  timeout,
   type CapsMove,
   type MoveError,
   type State,
 } from './engine';
 import { FORMATION_IDS } from './formations';
 import { TEAM, type Tuning } from './physics';
+import { clockDelayMs } from './replay';
 import { isPublic, viewFor } from './view';
 
 export * from './physics';
 export * from './engine';
 export * from './formations';
+export * from './replay';
 export * from './view';
 
 const moveSchema = z.union([
@@ -53,4 +56,7 @@ export const caps = {
   // `state_public`, broadcasts carry the state again and clients predict shots (ADR 0023).
   viewFor,
   isPublic,
+  // Competitive mode (ADR 0024): replays use nobody's time, and a timeout is a goal.
+  clockDelayMs,
+  timeout,
 } satisfies GameEngine<State, CapsMove, MoveError>;

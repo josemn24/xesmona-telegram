@@ -1,4 +1,4 @@
-import { caps, initialState } from '@xesmona/games/caps';
+import { caps, initialState, type LastShot } from '@xesmona/games/caps';
 import { it, expect } from 'vitest';
 import { gameOf } from '../games/fixtures';
 import { nextTurn } from '../games/turns';
@@ -51,7 +51,7 @@ it('limits the bot reply after a human goal and replays the predicted formation'
   if (!prediction.ok) throw Error(prediction.reason);
   const result = nextTurn(caps, match, 0, move);
   if (!result.ok) throw Error(result.error);
-  const last = result.save.state.last!;
+  const last = result.save.state.last as LastShot;
   expect(result.save.state.score).toEqual([1, 0]);
   expect(last.before).toEqual({ caps: prediction.state.caps, ball: prediction.state.ball });
   expect(Math.hypot(last.dx, last.dy)).toBeLessThanOrEqual(470);
@@ -88,7 +88,7 @@ it('does not reply to a final human shot', () => {
     state: { score: [0, 1], shots: 60 },
   });
 });
-it('offers a human challenge and the bot in groups and inline, with no clock', () => {
+it('offers a human challenge, the bot and the competitive mode in groups; no clock inline', () => {
   expect(hasBot(capsGame)).toBe(true);
   const buttons = invitationKeyboard(
     capsGame,
@@ -98,6 +98,7 @@ it('offers a human challenge and the bot in groups and inline, with no clock', (
   expect(buttons).toEqual([
     expect.objectContaining({ callback_data: expect.stringMatching(/^cfj:/) }),
     expect.objectContaining({ callback_data: expect.stringMatching(/^cfb:/) }),
+    expect.objectContaining({ text: '⏱ Competitive' }),
   ]);
   const results = inlineResults(capsGame, link, 'Ada', 1);
   expect(results).toHaveLength(1);

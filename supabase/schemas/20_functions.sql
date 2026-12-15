@@ -167,7 +167,9 @@ $$;
 -- Optional arguments have `default null` so they can be left out (generated types need it).
 -- A competitive game (ADR 0019) also needs `p_mover`, the seat that moved, and
 -- `p_running_seat`, the seat awaited after the move (`runningSeatAfter`); its save also runs the
--- clock (save_competitive_game, 70_competitive.sql). Casual games ignore both.
+-- clock (save_competitive_game, 70_competitive.sql), and `p_clock_delay_ms`, how long after the
+-- save that clock waits for the replay of the move (`GameEngine.clockDelayMs`, ADR 0024). Casual
+-- games ignore all three.
 -- `p_state_public` is the engine's `isPublic(p_state)` (ADR 0023): every function that writes
 -- `state` takes it, so `games.state_public` always describes the stored state.
 create function public.save_game(
@@ -181,7 +183,8 @@ create function public.save_game(
   p_winner_seat smallint default null,
   p_mover smallint default null,
   p_running_seat smallint default null,
-  p_state_public boolean default false
+  p_state_public boolean default false,
+  p_clock_delay_ms integer default 0
 )
 returns public.games
 language plpgsql
@@ -201,7 +204,7 @@ begin
   if v_competitive then
     return public.save_competitive_game(
       p_game_id, p_expected_version, p_state, p_status, p_round, p_moves, p_result,
-      p_winner_seat, p_mover, p_running_seat, p_state_public
+      p_winner_seat, p_mover, p_running_seat, p_state_public, p_clock_delay_ms
     );
   end if;
 

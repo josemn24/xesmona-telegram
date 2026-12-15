@@ -14,14 +14,14 @@ import {
   type GameSnapshot,
   type MoveRequest,
 } from '@xesmona/games/api';
-import { runningSeatAfter } from '@xesmona/games/clock';
+import { runningSeatAfter, timeoutRuleFor } from '@xesmona/games/clock';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AuthEnv } from '../api/auth';
 import { clearPresence, touchPresence } from '../notices/store';
 import { humanSeat, type Game } from './model';
 import { findGame, flagGame, loadGame, readyGame, RefusedError } from './store';
-import { playTurn, retryStale, type TurnError } from './turns';
+import { applyTimeout, playTurn, retryStale, type TurnError } from './turns';
 
 const NOT_FOUND = { code: 'not_found' satisfies ApiErrorCode };
 
@@ -64,6 +64,7 @@ const TURN_ERROR_STATUS: Record<TurnError, ContentfulStatusCode> = {
   not_started: 409,
   not_in_lobby: 409,
   flagged: 409,
+  timed_out: 409,
 };
 
 /**
@@ -111,13 +112,14 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
       return 'stale' as const;
     });
     if (turn === 'stale') return c.json({ code: 'stale' satisfies ApiErrorCode }, 409);
-    // Too late: the game ended on time instead, and the client shows that end at once.
-    if (!turn.ok && turn.error === 'flagged') {
+    // Too late: the game ended on time instead, or the timeout was applied (ADR 0024), and the
+    // client shows that at once.
+    if (!turn.ok && (turn.error === 'flagged' || turn.error === 'timed_out')) {
       const body: FlaggedResponse = {
-        code: 'flagged',
+        code: turn.error,
         game: toSnapshot(turn.game, c.var.user.id, engine),
       };
-      return c.json(body, TURN_ERROR_STATUS.flagged);
+      return c.json(body, TURN_ERROR_STATUS[turn.error]);
     }
     if (!turn.ok) {
       return c.json({ code: turn.error satisfies ApiErrorCode }, TURN_ERROR_STATUS[turn.error]);
@@ -156,8 +158,9 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
   });
 
   // A Mini App showing a clock at zero asks the server to end the game on time (ADR 0019): any
-  // viewer may ask, spectators too, and the database acts only if the time is really up. The
-  // answer is the game as it is now, whether or not this call ended it.
+  // viewer may ask, spectators too, and the database acts only if the time is really up. Where
+  // running out of time is a rule of the game, the server applies the timeout instead
+  // (ADR 0024). The answer is the game as it is now, whether or not this call changed it.
   app.post('/:id/flag', async (c) => {
     const id = c.req.param('id');
     const game = await load(id);
@@ -166,9 +169,12 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
     if (game.clock?.runningSeat === undefined || game.clock.runningSeat === null) {
       return c.json(toSnapshot(game, c.var.user.id, engine));
     }
-    // Not ended by this call (time left, or a save under way that flags a late move itself):
+    // Not changed by this call (time left, or a save under way that handles a late move itself):
     // the game as it is now.
-    const current = (await flagGame(db, game)) ?? (await load(id)) ?? game;
+    const changed = timeoutRuleFor(engine, game.clock.timeControl)
+      ? await applyTimeout(db, engine, game)
+      : await flagGame(db, game);
+    const current = changed ?? (await load(id)) ?? game;
     return c.json(toSnapshot(current, c.var.user.id, engine));
   });
 
