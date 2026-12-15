@@ -2,8 +2,8 @@
 
 - **Status** — Casual matches against another player (2026-12-13) or the [bot](#bot)
   (2026-12-14). See [validation](../spikes/cap-football-results.md).
-  [Competitive mode](#competitive-mode) is deferred. [Formations](#formations) are designed
-  (ADR 0023, proposed) and not built.
+  [Competitive mode](#competitive-mode) is deferred. [Formations](#formations) are built and
+  switched on (ADR 0023, proposed until the play tests on phones pass), not yet released.
 - **Where:** invited to in the chat, played in the Mini App (a vertical pitch, animated).
 - **Name:** "Cap Football" is a working name. Check it before release and keep it generic. Don't
   use "Soccer Stars", "Finger Soccer", "Futchapas" or "Soccer Caps", or copy their art, or the

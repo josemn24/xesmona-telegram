@@ -71,7 +71,9 @@ export function Setup({ phase, seat, chosen, initial, sending, onConfirm }: Setu
           return (
             <label
               key={id}
-              className="bg-tg-surface has-focus-visible:outline-tg-link relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+              // The selected card: the team's colour around it and a check on its pitch; the
+              // others dim, back to full on hover or focus so they still read as choices.
+              className={`bg-tg-surface has-focus-visible:outline-tg-link relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border-2 transition-[border-color,opacity] duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${checked ? '' : 'opacity-70 hover:opacity-100 has-focus-visible:opacity-100'}`}
               style={{ borderColor: checked ? ring : 'transparent' }}
             >
               <input
@@ -82,17 +84,28 @@ export function Setup({ phase, seat, chosen, initial, sending, onConfirm }: Setu
                 onChange={() => setSelected(id)}
                 className="sr-only"
                 aria-label={`${text.name}, ${text.shape}`}
-                aria-describedby={`formation-${id}-line`}
               />
               <FormationPreview formation={id} seat={colourSeat} />
-              <span className="flex flex-col gap-0.5 px-2 py-1.5">
-                <span className="flex items-baseline justify-between gap-1">
-                  <span className="font-semibold">{text.name}</span>
-                  <span className="text-tg-hint text-xs tabular-nums">{text.shape}</span>
+              {checked && (
+                <span
+                  aria-hidden
+                  className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full text-white shadow-md"
+                  style={{ backgroundColor: ring }}
+                >
+                  <svg viewBox="0 0 16 16" className="size-3.5" fill="none">
+                    <path
+                      d="M3.5 8.5l3 3 6-7"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                 </span>
-                <span id={`formation-${id}-line`} className="text-tg-hint text-xs leading-snug">
-                  {text.line}
-                </span>
+              )}
+              <span className="flex items-baseline justify-between gap-1 px-2 py-1.5">
+                <span className="font-semibold">{text.name}</span>
+                <span className="text-tg-hint text-xs tabular-nums">{text.shape}</span>
               </span>
             </label>
           );

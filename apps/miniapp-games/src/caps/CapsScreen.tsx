@@ -156,9 +156,7 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
   const status = recovering
     ? 'Syncing the match…'
     : phase === 'choose'
-      ? sending
-        ? 'Sending your formation…'
-        : 'Choose your formation'
+      ? '' // No row: the cards and their button say it all (see `footer`).
       : phase === 'waiting'
         ? `Waiting for ${me === null ? '…' : playerName(shown, me === 0 ? 1 : 0)} to choose…`
         : phase === 'watching'
@@ -186,7 +184,7 @@ export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
       seatColor={(seat) => colours[seat]}
       immersive
       footer={(line) =>
-        recovering ? (
+        phase === 'choose' && !recovering ? null : recovering ? (
           <div className="flex flex-col items-center gap-2">
             <span className="font-semibold" aria-live="polite">
               {line}
