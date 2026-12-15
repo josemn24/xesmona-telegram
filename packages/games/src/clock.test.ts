@@ -8,8 +8,10 @@ import {
   skewSample,
   TIME_CONTROLS,
   timeControlFor,
+  timeoutRuleFor,
   type ClockSnapshot,
 } from './clock';
+import { caps } from './caps/index';
 import { LINES_OF_BOX } from './dots-and-boxes/engine';
 import { dotsAndBoxes } from './dots-and-boxes/index';
 import type { Seat } from './engine';
@@ -47,6 +49,42 @@ describe('time controls', () => {
     expect(
       TIME_CONTROLS['four-in-a-row'] && formatTimeControl(TIME_CONTROLS['four-in-a-row']),
     ).toBe('2+2');
+  });
+});
+
+describe('timeoutRuleFor', () => {
+  const plain = { baseMs: 120_000, incrementMs: 3_000 };
+  const bonus = { ...plain, timeoutBonusMs: 30_000 };
+
+  it('needs both the preset and the engine (ADR 0024)', () => {
+    expect(timeoutRuleFor(caps, bonus)).toBe(true);
+    expect(timeoutRuleFor(caps, plain)).toBe(false);
+    expect(timeoutRuleFor(caps, null)).toBe(false);
+    expect(timeoutRuleFor(walls, bonus)).toBe(false);
+  });
+
+  it('is only Cap Football, so every other game still loses on time', () => {
+    const engines = [
+      fourInARow,
+      dotsAndBoxes,
+      walls,
+      wallRace,
+      fleet,
+      ticTacToe,
+      rockPaperScissors,
+    ];
+    for (const engine of engines) {
+      expect('timeout' in engine, engine.type).toBe(false);
+      expect('clockDelayMs' in engine, engine.type).toBe(false);
+    }
+    expect(caps.timeout).toBeDefined();
+    expect(caps.clockDelayMs).toBeDefined();
+  });
+
+  it('is in no preset yet', () => {
+    for (const preset of Object.values(TIME_CONTROLS)) {
+      expect(preset.timeoutBonusMs).toBeUndefined();
+    }
   });
 });
 

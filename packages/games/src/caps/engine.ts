@@ -28,7 +28,24 @@ export interface State extends Position {
   score: [number, number];
   shots: number;
   turn: Seat;
-  last: (Shot & { before: Position }) | null;
+  /**
+   * Goals each seat got because the other ran out of time in a competitive game (ADR 0024),
+   * included in `score`. Absent in states saved before it: read it as `[0, 0]`.
+   */
+  timeouts?: [number, number];
+  /** What was saved last, for the replay: a shot, or a timeout (ADR 0024). */
+  last: LastShot | LastTimeout | null;
+}
+/** The last shot and the positions before it (ADR 0022). */
+export type LastShot = Shot & { before: Position };
+/** `seat` ran out of time with the pieces at `before`; the other seat scored (ADR 0024). */
+export interface LastTimeout {
+  seat: Seat;
+  timeout: true;
+  before: Position;
+}
+export function isTimeout(last: State['last']): last is LastTimeout {
+  return last !== null && 'timeout' in last;
 }
 /** Choosing a formation during the round's setup. */
 export interface FormationMove {
@@ -91,7 +108,14 @@ export function initialState(
   seed = 1 + Math.floor(Math.random() * (modulus - 1)),
   setup = false,
 ): State {
-  const round = { score: [0, 0] as [number, number], shots: 0, turn, starting: turn, last: null };
+  const round = {
+    score: [0, 0] as [number, number],
+    timeouts: [0, 0] as [number, number],
+    shots: 0,
+    turn,
+    starting: turn,
+    last: null,
+  };
   if (!setup) {
     const formations: [FormationId, FormationId] = [DEFAULT_FORMATION, DEFAULT_FORMATION];
     return { ...restart(seed, formations), formations, ...round };
@@ -171,6 +195,35 @@ export function applyMove(
       shots: state.shots + 1,
       score,
       last,
+    },
+  };
+}
+
+/**
+ * `seat`, the seat to shoot, ran out of time in a competitive game (ADR 0024): the other seat
+ * scores, and play goes on as after any goal. The pieces go back to the next kick-off formation
+ * and the seat that conceded, the one that ran out, kicks off. It isn't a shot: `shots` doesn't
+ * change. The clocks are the server's business, not the state's.
+ */
+export function timeout(state: State, seat: Seat): MoveResult<State, MoveError> {
+  if (outcome(state)) return { ok: false, reason: 'finished' };
+  if (isSetup(state)) return { ok: false, reason: 'not_ready' };
+  if (state.turn !== seat) return { ok: false, reason: 'not_your_turn' };
+  const scorer = other(seat);
+  const score: [number, number] = [...state.score];
+  const timeouts: [number, number] = [...(state.timeouts ?? [0, 0])];
+  score[scorer]++;
+  timeouts[scorer]++;
+  const formations = state.formations as [FormationId, FormationId];
+  return {
+    ok: true,
+    state: {
+      ...state,
+      ...restart(state.formationSeed, formations),
+      turn: seat,
+      score,
+      timeouts,
+      last: { seat, timeout: true, before: { caps: state.caps, ball: state.ball } },
     },
   };
 }

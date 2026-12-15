@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { initialState, applyMove, type State } from '@xesmona/games/caps';
+import { initialState, applyMove, replayMs, type State } from '@xesmona/games/caps';
+import { examples } from '@xesmona/games/caps/reference';
 import { animate, celebrationMs, open, playback, resetMs, sample, type Snapshot } from './playback';
 
 function snapshot(state: State, version = state.shots): Snapshot {
@@ -257,5 +258,20 @@ describe('Cap Football against the bot', () => {
     expect(
       playback(predict(), { type: 'confirmed', snapshot: second }).queue.map((c) => c.bot),
     ).toEqual([false, false]);
+  });
+});
+
+describe('replay length', () => {
+  // The server starts the next clock after `replayMs` (ADR 0024): the animation must end then.
+  it('ends exactly when the server starts the next clock', () => {
+    const target = initialState(0);
+    for (const { name, before, shot } of examples) {
+      const run = animate({ ...shot, before });
+      const total = replayMs({ ...shot, before });
+      expect(total, name).toBe(run.duration + (run.goal === null ? 0 : celebrationMs + resetMs));
+      // The clock delay is rounded up (`clockDelayMs`), so floating point never ends it early.
+      expect(sample(run, target, Math.ceil(total)).done, name).toBe(true);
+      expect(sample(run, target, total - 1).done, name).toBe(false);
+    }
   });
 });

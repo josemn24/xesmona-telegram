@@ -1,6 +1,6 @@
 # Plan: Cap Football's competitive mode
 
-Status: not started (2026-12-15). Builds what
+Status: A built on `feature/caps-competitive` (2026-12-15). Builds what
 [ADR 0024](../adr/0024-cap-football-competitive-mode.md) proposes, on top of the competitive
 mode of [ADR 0019](../adr/0019-competitive-mode.md) ([its plan](competitive-mode.md)).
 
@@ -52,7 +52,6 @@ F  Checks in the browser and on phones, tuning        (all)                     
      time.
 2. **Clock types** (`api.ts`, `clock.ts`):
    - `TimeControl.timeoutBonusMs?: number`. Its presence means a timeout is a goal.
-   - `ClockSnapshot.pause: 'start' | 'replay' | null`: what a `since` in the future means.
    - `timeoutRuleFor(engine, timeControl)`: true when both the preset and the engine have it.
 3. **Replay length in one place** (new `caps/replay.ts`):
    - Move `celebrationMs` (1,500) and `resetMs` (360) from the Mini App's `playback.ts`.
@@ -85,7 +84,8 @@ F  Checks in the browser and on phones, tuning        (all)                     
 2. **Pause kind:** a nullable column `clock_pause` (`'start'`, `'replay'`). `ready_game` and the
    setup lobby's end set `'start'`; a save with a delay sets `'replay'`, otherwise null.
    `game_clock` returns it as `pause` while `clock_since` is ahead (null afterwards), and adds
-   `timeoutBonusMs` to `timeControl`.
+   `timeoutBonusMs` to `timeControl`. `ClockSnapshot` gains `pause: 'start' | 'replay' | null`
+   here rather than in A, since the server's snapshot can't fill it before the column exists.
 3. **Replay delay:** `save_competitive_game` takes `p_clock_delay_ms integer default 0`,
    refuses values outside 0–15,000 with `XC004`, and sets `clock_since = now() + delay`. The
    existing `not_started` check then also covers a shot sent during a replay.

@@ -21,6 +21,11 @@ export interface SnapshotPlayer {
 export interface TimeControl {
   baseMs: number;
   incrementMs: number;
+  /**
+   * Only for a game whose engine has `timeout`: running out of time is a rule of the game, not a
+   * loss, and both clocks gain this much (ADR 0024). Absent for every other preset.
+   */
+  timeoutBonusMs?: number;
 }
 
 /**

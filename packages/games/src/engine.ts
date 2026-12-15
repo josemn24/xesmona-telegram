@@ -71,6 +71,18 @@ export interface GameEngine<State extends TurnState, Move, MoveError extends str
    * doesn't name them in some phase (Sink the Fleet's setup); see `awaitingSeats`.
    */
   awaiting?(state: State): Seat[];
+  /**
+   * In a competitive game, how long after `state` is saved the next clock waits, in whole
+   * milliseconds: the replay of what was just saved, so watching it uses nobody's time
+   * (ADR 0024). Without it the next clock starts at once (ADR 0019).
+   */
+  clockDelayMs?(state: State): number;
+  /**
+   * The state after `seat`, the seat to move, runs out of time: a timeout as a rule of the game
+   * instead of a loss on time (ADR 0024). Used only when the game's time control has
+   * `timeoutBonusMs` (`timeoutRuleFor`). Without it a timeout loses the game (ADR 0019).
+   */
+  timeout?(state: State, seat: Seat): MoveResult<State, MoveError>;
 }
 
 export const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);

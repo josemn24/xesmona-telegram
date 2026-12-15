@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database, Db, Json } from '@xesmona/contracts';
 import { BOT_LEVELS, BOT_LEVEL_NAMES, type BotLevel } from '@xesmona/games';
 import { gameIdFromHex, type GameSnapshot } from '@xesmona/games/api';
-import { applyMove, type State } from '@xesmona/games/caps';
+import { applyMove, type LastShot, type State } from '@xesmona/games/caps';
 import { signInitData } from '@xesmona/telegram-auth/testing';
 import { Bot } from 'grammy';
 import type { Update, UserFromGetMe } from 'grammy/types';
@@ -283,7 +283,7 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       .select('version, seat, move')
       .eq('game_id', id)
       .order('version');
-    const { cap, dx, dy } = saved.state.last!;
+    const { cap, dx, dy } = saved.state.last as LastShot;
     expect(history).toEqual([
       { version: start.version + 1, seat: 0, move: formation },
       { version: start.version + 2, seat: 1, move: { formation: kickoff.state.formations[1] } },

@@ -8,13 +8,17 @@ import {
   TEAM,
   DEFAULTS,
   outcome,
+  isTimeout,
+  celebrationMs,
+  resetMs,
   type CapsView,
+  type LastShot,
 } from '@xesmona/games/caps';
 import type { PresentationEvent } from '../games/useGame';
 
 /** A player's view: during the formation setup it hides the opponent's choice (ADR 0023). */
 export type Snapshot = GameSnapshot<CapsView>;
-export type Clip = { target: Snapshot; shot: NonNullable<State['last']>; bot: boolean };
+export type Clip = { target: Snapshot; shot: LastShot; bot: boolean };
 export type Playback = { shown: Snapshot; queue: Clip[]; recovering: boolean };
 export type Action =
   PresentationEvent<CapsView> | { type: 'crossed' | 'complete'; shot: Clip['shot'] };
@@ -36,6 +40,8 @@ function sameShot(a: State['last'], b: State['last']) {
   return (
     a &&
     b &&
+    !isTimeout(a) &&
+    !isTimeout(b) &&
     a.seat === b.seat &&
     a.cap === b.cap &&
     a.dx === b.dx &&
@@ -93,7 +99,14 @@ export function playback(current: Playback, event: Action): Playback {
     return { shown: shown === tail ? next : shown, queue: updated, recovering: false };
   }
   const shot = b.last;
-  if (!shot || b.shots !== a.shots + 1 || shot.seat !== a.turn || !samePosition(a, shot.before))
+  // A timeout (ADR 0024) jumps to its state until it gets a clip of its own.
+  if (
+    !shot ||
+    isTimeout(shot) ||
+    b.shots !== a.shots + 1 ||
+    shot.seat !== a.turn ||
+    !samePosition(a, shot.before)
+  )
     return open(next);
   const bot =
     event.type === 'confirmed' &&
@@ -103,8 +116,8 @@ export function playback(current: Playback, event: Action): Playback {
 }
 
 export const highlightMs = 500;
-export const celebrationMs = 1500;
-export const resetMs = 360;
+// Shared with the server, which starts the next clock when the replay ends (ADR 0024).
+export { celebrationMs, resetMs };
 export function animate(shot: Clip['shot'], tuning: Tuning = DEFAULTS, bot = false) {
   const frames: Position[] = [shot.before];
   const result = simulate(shot.before, shot, tuning, (frame) => frames.push(frame));
