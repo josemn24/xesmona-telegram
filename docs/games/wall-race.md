@@ -26,9 +26,10 @@ them more than it costs me?". Same pieces and the same rules engine, a different
 Only what differs from [Walls](walls.md#rules) is new; everything else applies as written there.
 
 - **Board:** 9 columns × 11 rows, taller than wide so it suits a phone held upright. Each player
-  has one pawn and **10 walls**. Decided (2026-12-04): 11 rows rather than the first 13, for
-  bigger squares on short phones, shorter games and walls that weigh more (20 walls over a
-  10-row race instead of 12).
+  has one pawn and **12 walls**. Decided (2026-12-04): 11 rows rather than the first 13, for
+  bigger squares on short phones and shorter games. Decided (2026-12-19): 12 walls rather than
+  Walls' 10, for the two extra rows; play tests showed more real play
+  ([plan](../plans/wall-race-12-walls.md)).
 - **Start:** both pawns on the bottom row, symmetric about the middle: seat 0 on column c, seat 1
   on column g (`c1` and `g1` in notation). Neither starts ahead.
 - **Goal:** the whole top row, for both players.
@@ -46,19 +47,20 @@ where the goal is. Idle games expire as in ADR 0010.
 ### Same as Walls, on purpose
 
 Decided (2026-12-04): Wall Race keeps everything Walls already does and only changes the board.
+The one exception since is the walls per player: 12, not Walls' 10 (decided 2026-12-19, see
+[Rules](#rules)).
 
 - **Jumps** work as in Walls. A pawn right behind the other jumps over it and gains two rows in
   one move; that is part of the race, not a special case.
 - **Who starts** alternates between rounds, as in every game.
-- **10 walls** per player, as in Walls.
 - **The goal** is the whole top row, as Walls' goal is a whole row.
 - **Styles** are Walls': the same board, pawn and wall colours, with neutral walls (no colour per
   owner).
 
 ## Engine
 
-The Walls engine with a **layout**: columns, rows, start squares and goal row per seat; the 10
-walls per player stay a constant shared by both games ([ADR 0013](../adr/0013-walls-board-layouts.md)). Walls is the 9×9 layout it has today;
+The Walls engine with a **layout**: columns, rows, start squares, goal row per seat and walls per
+player ([ADR 0013](../adr/0013-walls-board-layouts.md)). Walls is the 9×9 layout it has today;
 Wall Race is:
 
 | Field          | Walls     | Wall Race  |
@@ -68,6 +70,7 @@ Wall Race is:
 | Goal rows      | 0, 8      | 0, 0       |
 | Squares        | 81 (0–80) | 99 (0–98)  |
 | Wall anchors   | 64, 8 × 8 | 80, 10 × 8 |
+| Walls / player | 10        | 12         |
 
 Coordinates, state, moves, move encoding (`{ to }`, `{ h }`, `{ v }`), move errors and the
 overlap rules are Walls' with the layout's sizes: squares `row * columns + column`, anchors
@@ -117,7 +120,9 @@ The Walls screen, board, wall tray, drag and drop, haptics and notices, with the
 
 Started by `/wallsrace` in a group, the creator can switch the invitation to competitive mode
 ([ADR 0019](../adr/0019-competitive-mode.md)): a Fischer clock per player, **3+2** (as Walls).
-Lobby, clocks and loss on time work as in [Walls](walls.md#competitive-mode).
+Lobby, clocks and loss on time work as in [Walls](walls.md#competitive-mode). With 12 walls,
+games are about 15% longer than with 10 (bot vs bot simulation, 2026-12-19); 3+2 stays until
+play shows players losing on time more often than in Walls.
 
 ## Verified and pending
 

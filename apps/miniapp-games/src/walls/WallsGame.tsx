@@ -3,7 +3,7 @@
 // the tray (docs/games/walls.md). Each game's screen picks its variant.
 import type { Seat } from '@xesmona/games';
 import type { GameLookup, GameSnapshot } from '@xesmona/games/api';
-import { WALLS_PER_PLAYER, type State, type WallsVariant } from '@xesmona/games/walls';
+import type { State, WallsVariant } from '@xesmona/games/walls';
 import { useMemo } from 'react';
 import { GameShell } from '../games/GameShell';
 import { isMyTurn } from '../games/status';
@@ -15,22 +15,22 @@ import { MOVE_ERRORS } from './placement';
 import { useWallDrag } from './useWallDrag';
 import { WallTray } from './WallTray';
 
-/** Walls left as ten small bars and a count, under a player's name. */
-function WallsLeft({ left }: { left: number }) {
+/** Walls left as one small bar per wall of the board and a count, under a player's name. */
+function WallsLeft({ left, total }: { left: number; total: number }) {
   return (
     <span
       className="text-tg-hint flex shrink-0 items-center gap-1 text-xs"
       aria-label={`${left} walls left`}
     >
       <span className="flex gap-px" aria-hidden>
-        {Array.from({ length: WALLS_PER_PLAYER }, (_, i) => (
+        {Array.from({ length: total }, (_, i) => (
           <span
             key={i}
             className={`h-2.5 w-0.5 rounded-full ${i < left ? 'bg-[#e5484d]' : 'bg-tg-hint opacity-30'}`}
           />
         ))}
       </span>
-      {left}/{WALLS_PER_PLAYER}
+      {left}/{total}
     </span>
   );
 }
@@ -72,7 +72,9 @@ export function WallsGame({ lookup, variant, name, turnForSeat1 }: WallsGameProp
       channel={channel}
       clock={clock}
       seatColor={(seat: Seat) => PAWN_COLORS[seat].fill}
-      seatBelow={(seat: Seat) => <WallsLeft left={state.wallsLeft[seat]} />}
+      seatBelow={(seat: Seat) => (
+        <WallsLeft left={state.wallsLeft[seat]} total={variant.board.wallsPerPlayer} />
+      )}
     >
       <Board
         variant={variant}

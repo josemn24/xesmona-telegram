@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pick, type Seat } from '../engine';
 import { canPlaceWall, type Move, type State } from './engine';
 import { WALL_RACE_VARIANT, WALLS_VARIANT, type WallsVariant } from './index';
-import { ANCHOR_COUNT, WALLS_PER_PLAYER } from './paths';
+import { ANCHOR_COUNT } from './paths';
 
 const { applyMove, initialState, legalMoves } = WALLS_VARIANT.rules;
 
@@ -52,7 +52,9 @@ function expectInvariants({ board, rules }: WallsVariant, state: State) {
 
   expect(state.wallsLeft[0]).toBeGreaterThanOrEqual(0);
   expect(state.wallsLeft[1]).toBeGreaterThanOrEqual(0);
-  expect(h.length + v.length + state.wallsLeft[0] + state.wallsLeft[1]).toBe(2 * WALLS_PER_PLAYER);
+  expect(h.length + v.length + state.wallsLeft[0] + state.wallsLeft[1]).toBe(
+    2 * board.wallsPerPlayer,
+  );
 
   const mask = board.blockedMask(state.walls);
   for (const seat of [0, 1] as const)
