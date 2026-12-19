@@ -12,7 +12,7 @@ describe('wall race', () => {
     expect([board.columns, board.rows, board.squares, board.anchorCount]).toEqual([9, 11, 99, 80]);
     const start = rules.initialState(1);
     expect(start.pawns).toEqual([92, 96]);
-    expect(start.wallsLeft).toEqual([10, 10]);
+    expect(start.wallsLeft).toEqual([12, 12]);
     expect(start.turn).toBe(1);
     expect(start.pawns.map(notation.squareName)).toEqual(['c1', 'g1']);
     expect(notation.squareName(4)).toBe('e11');
@@ -50,6 +50,15 @@ describe('wall race', () => {
     expect(rules.wallError(walled, 0, 'v', 63)).toBe('wall_overlaps');
     expect(rules.wallError(walled, 0, 'v', 55)).toBeNull();
     expect(rules.wallError(walled, 0, 'h', 80)).toBe('invalid_anchor');
+  });
+
+  it('gives each player 12 walls: the 12th is placed, a 13th is refused', () => {
+    const lastWall = state({ wallsLeft: [1, 12] });
+    const placed = rules.applyMove(lastWall, 0, { kind: 'wall', orientation: 'h', at: 0 });
+    expect(placed.ok && placed.state.wallsLeft).toEqual([0, 12]);
+    const none = state({ wallsLeft: [0, 12] });
+    expect(rules.wallError(none, 0, 'h', 0)).toBe('no_walls_left');
+    expect(rules.legalMoves(none).every((move) => move.kind === 'pawn')).toBe(true);
   });
 
   it('parses moves within the bigger board', () => {

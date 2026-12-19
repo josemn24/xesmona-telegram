@@ -1,12 +1,9 @@
 // Walls board geometry and path search. Pure: no dependency on grammY, Supabase or React.
-// A board comes from a layout (ADR 0013): Walls is 9×9, Wall Race 9×13. Squares are
+// A board comes from a layout (ADR 0013): Walls is 9×9, Wall Race 9×11. Squares are
 // `row * columns + column` and wall anchors `row * (columns - 1) + column`, always as seen by
 // seat 0 (docs/games/walls.md). The path search only looks at walls: pawns never block a path.
 
 import type { Seat } from '../engine';
-
-/** Walls each player has, in every layout. */
-export const WALLS_PER_PLAYER = 10;
 
 /** What sets one board apart from another; the rules are the same on every board. */
 export interface Layout {
@@ -16,6 +13,8 @@ export interface Layout {
   starts: readonly [number, number];
   /** The row each seat must reach. */
   goalRows: readonly [number, number];
+  /** Walls each player starts with. */
+  wallsPerPlayer: number;
 }
 
 /** Anchors with a wall, per orientation, kept sorted. */
@@ -178,12 +177,30 @@ export function createBoard(layout: Layout): Board {
   };
 }
 
-/** Walls: 9×9, seat 0 starts in the middle of the bottom row, seat 1 in the middle of the top. */
-export const WALLS: Layout = { columns: 9, rows: 9, starts: [76, 4], goalRows: [0, 8] };
+/**
+ * Walls: 9×9, seat 0 starts in the middle of the bottom row, seat 1 in the middle of the top.
+ * 10 walls each.
+ */
+export const WALLS: Layout = {
+  columns: 9,
+  rows: 9,
+  starts: [76, 4],
+  goalRows: [0, 8],
+  wallsPerPlayer: 10,
+};
 export const WALLS_BOARD = createBoard(WALLS);
 
-/** Wall Race: 9×11, both pawns start on the bottom row (c1 and g1) and race to the top. */
-export const WALL_RACE: Layout = { columns: 9, rows: 11, starts: [92, 96], goalRows: [0, 0] };
+/**
+ * Wall Race: 9×11, both pawns start on the bottom row (c1 and g1) and race to the top. 12 walls
+ * each, two more than Walls for the two extra rows (docs/games/wall-race.md).
+ */
+export const WALL_RACE: Layout = {
+  columns: 9,
+  rows: 11,
+  starts: [92, 96],
+  goalRows: [0, 0],
+  wallsPerPlayer: 12,
+};
 export const WALL_RACE_BOARD = createBoard(WALL_RACE);
 
 // Walls' board as plain values, for the code written before layouts.

@@ -422,7 +422,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       expect(wall.status).toBe(200);
       expect(((await wall.json()) as GameSnapshot<WallsState>).state).toMatchObject({
         walls: { h: [79], v: [] },
-        wallsLeft: [10, 9],
+        wallsLeft: [12, 11],
       });
     });
 

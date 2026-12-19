@@ -1,6 +1,6 @@
 # ADR 0013: Wall Race as a board layout of the Walls engine
 
-- Status: accepted (2026-12-04; proposed 2026-12-04)
+- Status: accepted (2026-12-04; proposed 2026-12-04); amended 2026-12-19 (walls per player)
 - Builds on: ADR 0012 (what Walls changes in the shared game code)
 
 ## Context
@@ -34,6 +34,10 @@ Option 2, with Wall Race as its own game type.
   `step`, the path search, notation) take the layout, and the engine is built from it:
   `walls` and `wallRace` are two `GameEngine`s from one factory, with types `'walls'` and
   `'wall-race'`. Both stay in `packages/games/src/walls/` and `@xesmona/games/walls`.
+  _Amended (2026-12-19):_ the layout also has `wallsPerPlayer`, and `WALLS_PER_PLAYER` is gone.
+  Walls keeps 10; Wall Race has 12, for its two extra rows
+  ([plan](../plans/wall-race-12-walls.md)). The stored state already carries `wallsLeft`, so
+  games started before the change finish with the walls they had.
 - **The state shape doesn't change**, and the stored state doesn't name its layout: the game
   type does. Walls games already saved keep working, and `encodeMove` stays `{ to }`, `{ h }` or
   `{ v }`.
