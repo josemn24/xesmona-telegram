@@ -24,6 +24,13 @@ const WALL_WEIGHT = 0.1;
 const TEMPO = 0.5;
 /** How often the search looks at the clock, in nodes. */
 const CLOCK_EVERY = 64;
+/**
+ * When Hard's best move is a wait (a pawn move that doesn't shorten its own path) and the last
+ * move was a pawn move too, it plays its best other move this often instead. Two sides that
+ * both gain by waiting (a mutual zugzwang) would otherwise shuffle forever: the game has no
+ * draws and the state no history to spot the repetition (docs/games/walls.md#bot).
+ */
+export const HARD_YIELD_CHANCE = 0.25;
 
 class OutOfTime extends Error {}
 
@@ -34,6 +41,8 @@ export interface SearchOptions {
   deadline?: number;
   now?: () => number;
   rng?: () => number;
+  /** HARD_YIELD_CHANCE by default; 0 never breaks a standoff. */
+  yieldChance?: number;
 }
 
 export interface Ai {
@@ -194,7 +203,13 @@ export function createAi(board: Board, rules: Rules): Ai {
   }
 
   function searchMove(state: State, seat: Seat, options: SearchOptions): Move {
-    const { maxDepth, deadline = Infinity, now = () => 0, rng = Math.random } = options;
+    const {
+      maxDepth,
+      deadline = Infinity,
+      now = () => 0,
+      rng = Math.random,
+      yieldChance = HARD_YIELD_CHANCE,
+    } = options;
     let nodes = 0;
     let enforceClock = false;
 
@@ -215,37 +230,70 @@ export function createAi(board: Board, rules: Rules): Ai {
       return best;
     }
 
+    const ownDistance = (node: State) => distances(node)[seat];
+    const startDistance = ownDistance(state);
     const rootMoves = searchMoves({ ...state, turn: seat });
     const children = rootMoves.flatMap((move) => {
       const child = play(state, seat, move);
-      return child ? [{ move, child }] : [];
+      if (!child) return [];
+      // A wait: a pawn move that doesn't shorten the bot's own path.
+      const wait = move.kind === 'pawn' && ownDistance(child) >= startDistance;
+      return [{ move, child, wait }];
     });
     if (children.length === 0) throw new Error('No legal moves');
     const winning = children.find(({ child }) => wins(child, seat));
     if (winning) return winning.move;
 
+    // A standoff can only follow a pawn move: a wall changes the board. Then the search also
+    // keeps exact values for the best move that isn't a wait (a step forward or a wall), in
+    // case the bot yields.
+    const watchStandoff =
+      yieldChance > 0 &&
+      state.last?.kind === 'pawn' &&
+      children.some((c) => c.wait) &&
+      children.some((c) => !c.wait);
+
     let chosen: Move[] = [children[0]?.move as Move];
+    let chosenWait = children[0]?.wait ?? false;
+    let progress: Move[] = [];
+    let progressValue = -Infinity;
     for (let depth = 1; depth <= maxDepth; depth++) {
       enforceClock = depth > HARD_MIN_DEPTH;
-      const scored: { move: Move; value: number }[] = [];
+      const scored: { move: Move; value: number; wait: boolean }[] = [];
       let best = -Infinity;
+      let bestProgress = -Infinity;
       try {
-        for (const { move, child } of children) {
+        for (const { move, child, wait } of children) {
           // Window just under the best so far: moves as good as it come back exact, so ties
           // are kept for the random pick.
-          const value = -negamax(child, depth - 1, -Infinity, -(best - 1e-6));
-          scored.push({ move, value });
+          const floor = watchStandoff && !wait ? bestProgress : best;
+          const value = -negamax(child, depth - 1, -Infinity, -(floor - 1e-6));
+          scored.push({ move, value, wait });
           if (value > best) best = value;
+          if (!wait && value > bestProgress) bestProgress = value;
         }
       } catch (error) {
         if (error instanceof OutOfTime) break;
         throw error;
       }
-      chosen = scored.filter((s) => s.value === best).map((s) => s.move);
+      const top = scored.filter((s) => s.value === best);
+      chosen = top.map((s) => s.move);
+      chosenWait = top.every((s) => s.wait);
+      progress = scored.filter((s) => !s.wait && s.value === bestProgress).map((s) => s.move);
+      progressValue = bestProgress;
       // Search this iteration's best first next time: more cut-offs.
       const first = chosen[0];
       children.sort((a, b) => (a.move === first ? -1 : b.move === first ? 1 : 0));
       if (best >= WIN) break; // A forced win: deeper search can't improve on it.
+    }
+    if (
+      watchStandoff &&
+      chosenWait &&
+      progress.length > 0 &&
+      progressValue > -WIN / 2 && // Never yield into a forced loss.
+      rng() < yieldChance
+    ) {
+      return pick(progress, rng);
     }
     return pick(chosen, rng);
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOT_LEVELS, pick, type BotLevel, type Seat } from '../engine';
-import { createAi, HARD_BUDGET_MS } from './ai';
+import { createAi, HARD_BUDGET_MS, HARD_YIELD_CHANCE } from './ai';
 import type { Move, State } from './engine';
 import { WALL_RACE_VARIANT, WALLS_VARIANT, type WallsVariant } from './index';
 
@@ -159,4 +159,50 @@ describe.each([
     // Loose bound so slow CI runners don't flake; the measured figure is in the failure message.
     expect(elapsed, `${elapsed.toFixed(0)} ms`).toBeLessThan(HARD_BUDGET_MS + 250);
   });
+});
+
+describe('wall race standoff', () => {
+  const { board, rules } = WALL_RACE_VARIANT;
+  const ai = createAi(board, rules);
+  // The bottom row's exits are at columns 2, 7 and 8, and the column-2 one leads into a pocket
+  // one wall seals. Whoever steps in first gets sealed, and both pawns need that corridor: a
+  // mutual zugzwang where each side waits by shuffling sideways.
+  const standoff = (wallsLeft: [number, number]): State => ({
+    pawns: [92, 94],
+    walls: { h: [0, 5, 15, 19, 38, 66, 72, 75, 77], v: [65] },
+    wallsLeft,
+    turn: 0,
+    last: null,
+  });
+  /** Plies Hard vs Hard takes to finish from the position, or null if not within `plies`. */
+  function play(
+    state: State,
+    rng: () => number,
+    { plies = 200, yieldChance = HARD_YIELD_CHANCE }: { plies?: number; yieldChance?: number } = {},
+  ): number | null {
+    for (let ply = 0; ply < plies; ply++) {
+      if (rules.outcome(state)) return ply;
+      const move = ai.searchMove(state, state.turn, { maxDepth: 3, rng, yieldChance });
+      const result = rules.applyMove(state, state.turn, move);
+      if (!result.ok) throw new Error(`ply ${ply}: ${result.reason}`);
+      state = result.state;
+    }
+    return null;
+  }
+
+  it('shuffles forever when Hard never yields', () => {
+    // The same position comes back every six plies; 36 is plenty to show it never ends.
+    expect(play(standoff([7, 7]), seeded(8), { plies: 36, yieldChance: 0 })).toBeNull();
+  }, 30_000);
+
+  it('breaks the standoff on Hard, so the game ends', () => {
+    for (const wallsLeft of [
+      [7, 7],
+      [5, 5],
+    ] as [number, number][]) {
+      for (const seed of [1, 2, 3]) {
+        expect(play(standoff(wallsLeft), seeded(seed)), `${wallsLeft} seed ${seed}`).not.toBeNull();
+      }
+    }
+  }, 60_000);
 });
