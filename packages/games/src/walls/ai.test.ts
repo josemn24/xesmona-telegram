@@ -206,3 +206,52 @@ describe('wall race standoff', () => {
     }
   }, 60_000);
 });
+
+describe('hard never yields a forced win', () => {
+  const { board, rules } = WALLS_VARIANT;
+  const ai = createAi(board, rules);
+  const won = (s: State, seat: Seat) => {
+    const outcome = rules.outcome(s);
+    return outcome !== null && outcome !== 'draw' && outcome.winner === seat;
+  };
+  /** Seat 0, to move with `plies` left (odd), reaches its goal whatever seat 1 does. */
+  function forcedWin(s: State, plies: number): boolean {
+    return rules.pawnTargets(s, 0).some((to) => {
+      const result = rules.applyMove(s, 0, { kind: 'pawn', to });
+      return (
+        result.ok && (won(result.state, 0) || (plies >= 3 && survives(result.state, plies - 1)))
+      );
+    });
+  }
+  /** Every seat 1 move, seat 1 to move with `plies` left, still loses. */
+  function survives(s: State, plies: number): boolean {
+    return rules.legalMoves(s).every((move) => {
+      const result = rules.applyMove(s, 1, move);
+      return !result.ok || (!won(result.state, 1) && forcedWin(result.state, plies - 1));
+    });
+  }
+
+  it('plays a winning wait even when it would always yield', () => {
+    // Seat 0 (r2c7, two steps from the top) has one wall; seat 1 one wall. Stepping up to
+    // square 16 lets seat 1 wall it in; stepping right to 26, which doesn't shorten the path,
+    // wins by force within five plies. Hard at depth 5 sees the win.
+    const position: State = {
+      pawns: [25, 49],
+      walls: { h: [31], v: [7, 22, 25] },
+      wallsLeft: [1, 1],
+      turn: 0,
+      last: { kind: 'pawn', to: 49 },
+    };
+    const wait: Move = { kind: 'pawn', to: 26 };
+    const after = rules.applyMove(position, 0, wait);
+    if (!after.ok) throw new Error(after.reason);
+    const distance = (s: State) =>
+      board.distanceToGoal(board.blockedMask(s.walls), s.pawns[0], board.goalRow(0));
+    expect(distance(after.state)).toBe(distance(position)); // A wait…
+    expect(survives(after.state, 4)).toBe(true); // …that wins whatever seat 1 does.
+    for (const seed of [1, 2, 3]) {
+      const move = ai.searchMove(position, 0, { maxDepth: 5, rng: seeded(seed), yieldChance: 1 });
+      expect(move, `seed ${seed}`).toEqual(wait);
+    }
+  }, 60_000);
+});

@@ -26,9 +26,10 @@ const TEMPO = 0.5;
 const CLOCK_EVERY = 64;
 /**
  * When Hard's best move is a wait (a pawn move that doesn't shorten its own path) and the last
- * move was a pawn move too, it plays its best other move this often instead. Two sides that
- * both gain by waiting (a mutual zugzwang) would otherwise shuffle forever: the game has no
- * draws and the state no history to spot the repetition (docs/games/walls.md#bot).
+ * move was a pawn move too, it plays its best other move this often instead (never giving up a
+ * forced win, nor walking into a forced loss). Two sides that both gain by waiting (a mutual
+ * zugzwang) would otherwise shuffle forever: the game has no draws and the state no history to
+ * spot the repetition (docs/games/walls.md#bot).
  */
 export const HARD_YIELD_CHANCE = 0.25;
 
@@ -284,7 +285,8 @@ export function createAi(board: Board, rules: Rules): Ai {
       // Search this iteration's best first next time: more cut-offs.
       const first = chosen[0];
       children.sort((a, b) => (a.move === first ? -1 : b.move === first ? 1 : 0));
-      if (best >= WIN) break; // A forced win: deeper search can't improve on it.
+      // A forced win: deeper search can't improve on it, and the bot never yields it away.
+      if (best >= WIN) return pick(chosen, rng);
     }
     if (
       watchStandoff &&
