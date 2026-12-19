@@ -91,6 +91,12 @@ the layout, so the same Easy, Normal and Hard play both games: its score, `oppon
 ownPath`, already captures "a wall that costs them more than me". Its tests and time budget run
 on the 99-square board too.
 
+Racing to the same row makes standoffs likelier than in Walls: both pawns may need the same
+corridor, and when stepping into it first lets the other seal you in, both would rather wait by
+shuffling sideways forever. Hard breaks the standoff by stepping in or walling one time in four
+when its best move after a pawn move would be such a wait (see [walls.md](walls.md#bot)), so a
+game never stalls on the bot's side.
+
 ## In the chat
 
 As Walls: `/wallsrace` in a group or the Wall Race entry in inline mode posts an invitation with

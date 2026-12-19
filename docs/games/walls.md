@@ -134,6 +134,20 @@ Hard runs inside the move request like Four in a row's. Measured locally, it rea
 the budget on both boards and wins most games against Normal and nearly all against Easy (the
 tests check both at a fixed depth, so CI doesn't depend on the machine's speed).
 
+**Standoffs.** Sometimes waiting is the best move for both players: a corridor both pawns need
+runs through a pocket one wall can seal, so whoever steps in first gets sealed and loses several
+steps. Each side then "passes" with a pawn move that doesn't shorten its own path, and the same
+position comes back every few plies. The game has no draws and the state keeps no history (only
+`last`), so the bot can't see the repetition. Hard breaks it instead: when its best move is such
+a wait and the last move was a pawn move too (a wall changes the board, so no standoff), it
+plays its best move that isn't a wait (a step forward or a wall) one time in four
+(`HARD_YIELD_CHANCE`), unless that move loses by force or the wait itself wins by force. Against
+a human who also waits, the bot steps in within a few turns. Waits after a pawn move are a few
+percent of Hard's moves in ordinary games, and in Hard vs Hard matches the yielding bot scored
+even with one that never yields on both boards (about 50% over 240 games each at depths 2 and
+3), so it costs nothing measurable. Seen in Wall Race, where both pawns race to the same row
+(fewer than 1% of bot vs bot games); `ai.test.ts` replays one such position.
+
 ## In the chat
 
 Same flow as Four in a row: `/walls` in a group or the Walls entry in inline mode posts an
