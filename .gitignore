@@ -2,6 +2,8 @@ node_modules/
 dist/
 .turbo/
 coverage/
+# Clips recorded by apps/video-capture
+apps/video-capture/out/
 *.tsbuildinfo
 .env
 .env.*
