@@ -4,7 +4,9 @@ A short video to send to the potential players of the friends' tournament
 ([ADR 0021](../../adr/0021-friends-tournament-site.md)). It explains how the tournament works,
 asks for commitment and ends by inviting them to join.
 
-- **Status:** three design references and the opening keyframe are ready (2026-12-23).
+- **Status:** finished and rendered at full size (2026-12-23), not sent yet. The version to send to the
+  group is `apps/tournament-video/out/invitation-music.mp4`, which git ignores.
+- **Edit:** [`apps/tournament-video`](../../../apps/tournament-video/README.md), with Remotion.
 - **Script, storyboard and message:** [script.md](script.md).
 - **Language:** the video and its message are in Spanish, the group's language, so their texts are
   quoted in Spanish here. The rest of the documentation is in English, as in the whole repository.
@@ -17,7 +19,7 @@ asks for commitment and ends by inviting them to join.
   Whoever joins must be willing to spend a few minutes a day on Xes Games and play their matches.
 - **A pact between friends, not a rule.** First ask for little (a few minutes a day), then show
   the flexibility, then say why it matters: a friend is waiting on the other side.
-- **One call to action:** reply "ME APUNTO Y ME COMPROMETO". No links, no forms.
+- **One call to action:** reply "ME APUNTO". No links, no forms.
 
 What the viewer must understand about playing:
 
@@ -30,9 +32,9 @@ What the viewer must understand about playing:
 
 | Aspect   | Choice                                                                                        |
 | -------- | --------------------------------------------------------------------------------------------- |
-| Length   | About 72 seconds                                                                              |
+| Length   | About 73 seconds                                                                              |
 | Shape    | Vertical 9:16 (1080×1920): it will be watched on phones                                       |
-| Sound    | Voice-over generated with ElevenLabs; no music for now                                        |
+| Sound    | Voice-over and a few sound effects, generated with ElevenLabs; music optional                 |
 | Captions | Large on-screen texts: it must be understood with the sound off                               |
 | Dates    | None in the video: the tournament's are provisional. The sign-up deadline goes in the message |
 
@@ -109,24 +111,32 @@ tournament games.
   each round aren't chosen yet.
 - **Spoilers:** games not revealed in the group yet appear as sealed envelopes.
 - **Game names:** the bot shows them in English ("Cap Football"), while a poster says "Fútbol
-  Chapas". Show the command (`/caps`) when naming it.
+  Chapas". The video shows the bot's names.
 - **The character** closely resembles an existing manga character (Thorfinn, from _Vinland Saga_).
   Fine for a private group; on anything public, prefer the trophy, envelopes and window.
 
 **Material needed**
 
-- [ ] Voice: the 12 takes of the script, generated with ElevenLabs
-      ([how](script.md#generating-the-voice)).
+- [x] Voice: the 12 takes of the script, generated with ElevenLabs
+      ([how](script.md#generating-the-voice)), saved in `apps/tournament-video/voice/`.
 - [x] Clips of the six games (take 3), 4 or 5 seconds each, and of the site's table (take 4) and
       bracket (take 5), 6 seconds each, and of the clocks (take 6), 5 seconds, recorded with
       [`apps/video-capture`](../../../apps/video-capture/README.md).
+- [x] [Keyframes](references/README.md#vertical-keyframes) of takes 1, 7, 8, 9, 11 and 12. Take 10
+      reuses the calendar; takes 2, 3 and the end use the room and the props.
 - [x] [Original game posters](references/README.md#game-reveals) and campaign artwork.
 
 **Decided (2026-12-23)**
 
 - The voice is generated with ElevenLabs, not recorded.
-- The video has no music for now. Whether to add it is decided later; it would have to be free to
-  use.
+- The voice and the effects come from ElevenLabs' free plan: non-commercial use only, and its
+  [help](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform)
+  asks for "elevenlabs.io" or "11.ai" in the title of what is published.
+- The video is edited in code with [Remotion](https://www.remotion.dev), free for individuals and
+  for companies of up to 3 people.
+- Two versions: without music (`out/invitation-no-music.mp4`), and with "Last Christmas" low in the
+  background (`out/invitation-music.mp4`). The song is under copyright, whatever its file is called, so
+  that one is only for the private group: never on the site or social media.
 - The last day to sign up is Saturday, 26 December 2026. It goes in the message, not in the video.
 
 Keep generated audio, recordings and rendered videos out of git: they are heavy. This folder holds only the

@@ -34,6 +34,16 @@
       "runtimeArgs": ["apps/tournament"],
       "port": 5175,
       "url": "http://localhost:5175"
+    },
+    {
+      "name": "tournament-video",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd apps/tournament-video && node_modules/.bin/tsx scripts/assets.ts && node_modules/.bin/remotion studio --no-open"
+      ],
+      "port": 5192,
+      "url": "http://localhost:5192"
     }
   ]
 }

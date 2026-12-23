@@ -12,6 +12,11 @@ The PNGs preserve the original artwork. The video guide uses the existing WebP p
 ## Vertical keyframes
 
 - [Xes with the sealed scroll at the snowy window](keyframes/01-xes-scroll.png)
+- [Close-up of Xes, for the commitment](keyframes/07-xes-commitment.png)
+- [Blank calendar](keyframes/08-calendar.png): the edit adds the seals and the envelope
+- [Clock without hands](keyframes/09-clock.png): the edit adds the hands and the chat
+- [Empty chair in front of the board](keyframes/11-empty-chair.png)
+- [Xes handing over the envelope](keyframes/12-xes-invitation.png): the edit adds "Tú"
 
 ## Game reveals
 

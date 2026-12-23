@@ -4,6 +4,13 @@ dist/
 coverage/
 # Clips recorded by apps/video-capture
 apps/video-capture/out/
+# The voice, the files gathered and the videos rendered by apps/tournament-video
+apps/tournament-video/voice/*
+!apps/tournament-video/voice/.gitkeep
+apps/tournament-video/sounds/*
+!apps/tournament-video/sounds/.gitkeep
+apps/tournament-video/public/
+apps/tournament-video/out/
 *.tsbuildinfo
 .env
 .env.*
