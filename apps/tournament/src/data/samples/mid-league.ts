@@ -5,7 +5,7 @@ import { defineTournament } from '../../rules/types';
 import { PLAYERS, type Sample } from './sample';
 
 const tournament = defineTournament({
-  name: 'Friends Cup',
+  name: 'Xes Games',
   timeZone: 'Europe/Madrid',
   windowHours: 24,
   leagueDeadline: '2026-12-20T20:00:00+01:00',

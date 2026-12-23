@@ -9,7 +9,7 @@
 import { defineTournament } from '../rules/types';
 
 export const tournament = defineTournament({
-  name: 'Friends Cup',
+  name: 'Xes Games',
   timeZone: 'Europe/Madrid',
   windowHours: 24,
   players: [
