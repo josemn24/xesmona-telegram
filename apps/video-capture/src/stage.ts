@@ -18,7 +18,6 @@ export class Stage {
 
   constructor(
     readonly page: Page,
-    readonly backend: Backend,
     private readonly onFrame: () => Promise<void>,
   ) {}
 
@@ -98,9 +97,38 @@ export class Stage {
     this.finger.down = 0;
   }
 
+  /** Scrolls the page smoothly to `top`, in CSS pixels. */
+  async scrollTo(top: number, ms = 600) {
+    const from = await this.page.evaluate(() => window.scrollY);
+    await this.during(ms, (t) =>
+      this.page.evaluate((y) => window.scrollTo(0, y), from + (top - from) * ease(t)),
+    );
+  }
+}
+
+/** A stage with a game on it, and an opponent. */
+export class GameStage extends Stage {
+  constructor(
+    page: Page,
+    readonly backend: Backend,
+    onFrame: () => Promise<void>,
+  ) {
+    super(page, onFrame);
+  }
+
   async opponentMoves(move: unknown) {
-    this.backend.opponentMoves(move);
-    // Real time, for the message to cross to the page; the video's clock is stopped.
-    await this.page.waitForTimeout(60);
+    await this.backend.opponentMoves(move);
+    await this.delivered();
+  }
+
+  /** Starts the clock of the player to move, in a match with `clocks`. */
+  async startClock() {
+    await this.backend.startClock();
+    await this.delivered();
+  }
+
+  /** Real time, for a message to cross to the page; the video's clock is stopped. */
+  private delivered() {
+    return this.page.waitForTimeout(60);
   }
 }

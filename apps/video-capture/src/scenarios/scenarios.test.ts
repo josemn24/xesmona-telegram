@@ -12,6 +12,7 @@ import {
   type WallsVariant,
 } from '@xesmona/games/walls';
 import { describe, expect, it } from 'vitest';
+import { clocksClip } from './clocks';
 import { dotsAndBoxesClip, LINES, position as dots } from './dots-and-boxes';
 import { fleetClip, position as sea, SHOTS } from './fleet';
 import { JUMP, position as race, SIDESTEP, WALL as RACE_WALL, wallRaceClip } from './wall-race';
@@ -29,6 +30,15 @@ describe('Four in a row', () => {
       state = next.state;
     }
     expect(fourInARowClip.reached(state)).toBe(true);
+  });
+});
+
+describe('The clocks', () => {
+  it('leaves the opponent to move, and ends only when their time runs out', () => {
+    const next = applyMove(board(), 0, THREAT);
+    if (!next.ok) throw new Error(next.reason);
+    expect(clocksClip.reached(next.state)).toBe(false);
+    expect(clocksClip.reached(next.state, true)).toBe(true);
   });
 });
 

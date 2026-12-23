@@ -17,7 +17,7 @@ export function position(): State {
   }, initialState(0));
 }
 
-async function tapColumn(stage: Stage, column: number) {
+export async function tapColumn(stage: Stage, column: number) {
   const box = await stage.page
     .getByRole('button', { name: `Column ${column + 1}`, exact: true })
     .boundingBox();

@@ -4,11 +4,13 @@ import type { GameEngine, Outcome, Seat, TurnState } from '@xesmona/games';
 import {
   SERVER_TIME_HEADER,
   type ApiErrorCode,
+  type ClockSnapshot,
   type GameBroadcast,
   type GameSnapshot,
   type MoveRequest,
   type SessionResponse,
 } from '@xesmona/games/api';
+import { runningSeatAfter, timeControlFor } from '@xesmona/games/clock';
 import type { Page, Route, WebSocketRoute } from 'playwright';
 
 export const GAME_ID = '00000000-0000-4000-8000-000000000001';
@@ -25,11 +27,15 @@ export interface Match {
   players: [string, string];
   /** The seat whose phone is recorded. */
   you: Seat;
+  /** A competitive game: each seat's time left, in ms. The clocks wait for `startClock`. */
+  clocks?: [number, number];
 }
 
 export class Backend {
   state: TurnState;
   private version = 10;
+  private clock: ClockSnapshot | null = null;
+  private page: Page | undefined;
   private socket: { route: WebSocketRoute; topic: string; joinRef: string } | undefined;
   private joined: () => void = () => {};
   /** The Mini App is listening for live updates. */
@@ -37,10 +43,38 @@ export class Backend {
 
   constructor(private readonly match: Match) {
     this.state = match.state;
+    if (!match.clocks) return;
+    const timeControl = timeControlFor(match.engine.type);
+    if (!timeControl) throw new Error(`${match.engine.type} has no competitive mode`);
+    this.clock = {
+      timeControl,
+      ms: match.clocks,
+      runningSeat: null,
+      since: null,
+      pause: null,
+      lobby: null,
+      endReason: null,
+    };
   }
 
   private get outcome(): Outcome {
+    // A player who ran out of time has lost, whatever the board says.
+    if (this.clock?.endReason === 'flag') return { winner: this.clock.ms[0] === 0 ? 1 : 0 };
     return this.match.engine.outcome(this.state);
+  }
+
+  /** The game ended because a player ran out of time. */
+  get flagged() {
+    return this.clock?.endReason === 'flag';
+  }
+
+  /** The page's time: while recording, it only moves with the video's frames. */
+  private async now(): Promise<number> {
+    return this.page ? this.page.evaluate(() => Date.now()) : Date.now();
+  }
+
+  private timeLeft({ ms, since }: ClockSnapshot, seat: Seat, now: number) {
+    return since === null ? ms[seat] : ms[seat] - (now - since);
   }
 
   private snapshot(): GameSnapshot<unknown> {
@@ -63,23 +97,62 @@ export class Backend {
         displayName,
       })),
       you,
-      clock: null,
+      clock: this.clock,
     };
   }
 
   /** Applies a move by `seat`; returns the engine's reason when it refuses it. */
-  private apply(seat: Seat, move: unknown): string | undefined {
+  private async apply(seat: Seat, move: unknown): Promise<string | undefined> {
     const result = this.match.engine.applyMove(this.state, seat, move);
     if (!result.ok) return result.reason;
     this.state = result.state;
     this.version++;
+    if (this.clock) {
+      const now = await this.now();
+      const ms: [number, number] = [...this.clock.ms];
+      ms[seat] = this.timeLeft(this.clock, seat, now) + this.clock.timeControl.incrementMs;
+      const runningSeat = runningSeatAfter(this.match.engine, this.state);
+      this.clock = {
+        ...this.clock,
+        ms,
+        runningSeat,
+        since: runningSeat === null ? null : now,
+        endReason: this.outcome ? 'outcome' : null,
+      };
+    }
     return undefined;
   }
 
+  /** The clock of the seat to move starts running. */
+  async startClock() {
+    if (!this.clock) throw new Error('This match has no clocks');
+    const runningSeat = runningSeatAfter(this.match.engine, this.state);
+    this.clock = { ...this.clock, runningSeat, since: await this.now() };
+    this.version++;
+    this.broadcast();
+  }
+
+  /** The page says a clock reached zero: the game ends if it really did. */
+  private async flag() {
+    const { clock } = this;
+    if (!clock || clock.runningSeat === null || clock.endReason) return;
+    if (clock.timeControl.timeoutBonusMs) throw new Error('Time-out goals are not supported');
+    if (this.timeLeft(clock, clock.runningSeat, await this.now()) > 0) return;
+    const ms: [number, number] = [...clock.ms];
+    ms[clock.runningSeat] = 0;
+    this.clock = { ...clock, ms, runningSeat: null, since: null, endReason: 'flag' };
+    this.version++;
+  }
+
   /** The other player moves: their phone isn't recorded, so it arrives as a live update. */
-  opponentMoves(move: unknown) {
-    const refused = this.apply(this.match.you === 0 ? 1 : 0, move);
+  async opponentMoves(move: unknown) {
+    const refused = await this.apply(this.match.you === 0 ? 1 : 0, move);
     if (refused) throw new Error(`The opponent's move was refused: ${refused}`);
+    this.broadcast();
+  }
+
+  /** Sends the match as it is now to the page, as a live update. */
+  private broadcast() {
     if (!this.socket) throw new Error('The Mini App is not listening for live updates');
     const { engine } = this.match;
     const snapshot = this.snapshot();
@@ -92,7 +165,7 @@ export class Backend {
       winner_seat: snapshot.winnerSeat,
       round: snapshot.round,
       mode: snapshot.mode,
-      clock: null,
+      clock: snapshot.clock,
     };
     const { route, topic, joinRef } = this.socket;
     const event = { type: 'broadcast', event: 'game', payload };
@@ -100,6 +173,7 @@ export class Backend {
   }
 
   async install(page: Page) {
+    this.page = page;
     // Nothing leaves this machine: only the local Vite server is reachable.
     await page.route('**/*', (route) =>
       ['localhost', '127.0.0.1'].includes(new URL(route.request().url()).hostname)
@@ -126,11 +200,12 @@ export class Backend {
   private async answer(route: Route) {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace('/api/games', '');
+    const serverTime = String(await this.now());
     const reply = (status: number, body: unknown) =>
       route.fulfill({
         status,
         contentType: 'application/json',
-        headers: { [SERVER_TIME_HEADER]: String(Date.now()) },
+        headers: { [SERVER_TIME_HEADER]: serverTime },
         body: JSON.stringify(body),
       });
     const refuse = (status: number, code: ApiErrorCode) => reply(status, { code });
@@ -141,10 +216,11 @@ export class Backend {
       const { version, move } = request.postDataJSON() as MoveRequest;
       if (version !== this.version) return refuse(409, 'stale');
       const parsed = this.match.engine.parseMove(move);
-      if (parsed === undefined || this.apply(this.match.you, parsed)) {
+      if (parsed === undefined || (await this.apply(this.match.you, parsed))) {
         return refuse(422, 'invalid_move');
       }
     }
+    if (path.endsWith('/flag')) await this.flag();
     return reply(200, this.snapshot());
   }
 }

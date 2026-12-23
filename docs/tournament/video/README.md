@@ -112,7 +112,8 @@ tournament games.
 
 - [ ] Voice: the 12 takes of the script, generated with ElevenLabs
       ([how](script.md#generating-the-voice)).
-- [x] Clips of the six games, 4 or 5 seconds each, recorded with
+- [x] Clips of the six games (take 3), 4 or 5 seconds each, and of the site's table (take 4) and
+      bracket (take 5), 6 seconds each, and of the clocks (take 6), 5 seconds, recorded with
       [`apps/video-capture`](../../../apps/video-capture/README.md).
 - [ ] The posters in their original size (the copies here are about 1100 to 1700 px wide).
 

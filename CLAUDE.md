@@ -21,8 +21,8 @@ Monorepo of Xesmona Telegram bots and Mini Apps. Vision, stack and roadmap in
   `/apps/<name>/`.
 - `apps/bot-<id>`: each bot's definition (`defineBot`); starts no processes.
 - `apps/miniapp-<name>`: Vite + React + Tailwind + `@tma.js/sdk-react` SPA.
-- `apps/video-capture`: records clips of the games for the tournament's video, locally: the real
-  Mini App over a stand-in backend. Not deployed.
+- `apps/video-capture`: records clips of the games and the tournament site for the tournament's
+  video, locally: the real Mini App over a stand-in backend. Not deployed.
 - `packages/games`: pure game engines (`GameEngine`: tic-tac-toe, Four in a row, Walls and Wall
   Race, rock paper scissors, Dots and boxes, Sink the Fleet, Cap Football) and the games API types, shared by
   the server and the Mini Apps. Games with hidden information define `viewFor`: clients get

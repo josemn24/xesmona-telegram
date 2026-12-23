@@ -1,0 +1,12 @@
+@import '../../tournament/src/index.css';
+@source '../../tournament/src/site';
+
+/* The explanations under each section are too long to read in a video. */
+section > p:last-child {
+  display: none;
+}
+
+/* Rows slide over each other: they need a background of their own. */
+tbody tr {
+  background: var(--color-stone-900);
+}
