@@ -4,7 +4,7 @@ A short video to send to the potential players of the friends' tournament
 ([ADR 0021](../../adr/0021-friends-tournament-site.md)). It explains how the tournament works,
 asks for commitment and ends by inviting them to join.
 
-- **Status:** idea, script and style documented (2026-12-23). Nothing generated or edited yet.
+- **Status:** three design references and the opening keyframe are ready (2026-12-23).
 - **Script, storyboard and message:** [script.md](script.md).
 - **Language:** the video and its message are in Spanish, the group's language, so their texts are
   quoted in Spanish here. The rest of the documentation is in English, as in the whole repository.
@@ -64,7 +64,12 @@ things, and cuts get faster for the games and the clocks. Everything stops, in s
 
 ## Reference images
 
-Posters already published in the group. They set the style; they aren't the video's final frames.
+The [artwork index](references/README.md) links to the original PNGs. Use the
+[character](references/masters/01-xes.png), [room](references/masters/02-room.png) and
+[props](references/masters/03-props.png) to keep later shots consistent with the
+[opening keyframe](references/keyframes/01-xes-scroll.png).
+
+The previews below show the visual style of the Telegram campaign.
 
 ### 1. Teaser
 
@@ -115,7 +120,7 @@ tournament games.
 - [x] Clips of the six games (take 3), 4 or 5 seconds each, and of the site's table (take 4) and
       bracket (take 5), 6 seconds each, and of the clocks (take 6), 5 seconds, recorded with
       [`apps/video-capture`](../../../apps/video-capture/README.md).
-- [ ] The posters in their original size (the copies here are about 1100 to 1700 px wide).
+- [x] [Original game posters](references/README.md#game-reveals) and campaign artwork.
 
 **Decided (2026-12-23)**
 
