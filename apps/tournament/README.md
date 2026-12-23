@@ -2,7 +2,7 @@
 
 A public, read-only page for a one-off tournament among friends
 ([ADR 0021](../../docs/adr/0021-friends-tournament-site.md),
-[plan](../../docs/plans/friends-tournament.md)): a 7-round league with one table, then
+[plan](../../docs/plans/friends-tournament.md)): a league of 14, 16 or 18 players and 6 rounds with one table, then
 single-game knockouts for the top 8. It is served by `apps/server` at `/apps/tournament/`. The
 page's texts are in Spanish, the group's language (game names stay as the bot shows them); the
 code, the data file's comments and this README are in English.
@@ -23,12 +23,12 @@ functions in `src/rules/`.
 `src/data/samples/` holds made-up scenarios for trying the page locally. In development, pick
 one with the "Dev · data" selector at the top of the page, or with `?sample=<id>` in the URL:
 
-| id             | What it shows                                                                  |
-| -------------- | ------------------------------------------------------------------------------ |
-| `before-start` | Draw published, no results; some rounds without a date or a game               |
-| `mid-league`   | Round 2 of 7: forfeits, a moved match, an overdue match, games to be announced |
-| `league-done`  | League over, players level at the cut; quarter-finals in every state           |
-| `finished`     | Every match and tie played: the champion                                       |
+| id             | What it shows                                                              |
+| -------------- | -------------------------------------------------------------------------- |
+| `before-start` | Draw published, no results; some rounds without a date or a game           |
+| `mid-league`   | Round 2 of 6: forfeits, a moved match, a late match, games to be announced |
+| `league-done`  | League over, players level at the cut; quarter-finals in every state       |
+| `finished`     | Every match and tie played: the champion                                   |
 
 Each sample has its own `now`: the page's clock stops at that moment while it is shown, so a
 scenario looks the same whatever day you open it. The tests check every sample like the real
@@ -41,11 +41,11 @@ it in `src/data/samples/index.ts`.
 ## The draw
 
 ```bash
-pnpm --filter @xesmona/tournament schedule --seed 2027 --rounds 7 --from 2027-01-11 --time 20:00 --days mon,tue,thu,fri
+pnpm --filter @xesmona/tournament schedule --seed 2027 --rounds 6 --from 2027-01-11 --time 20:00 --days mon,tue,thu,fri
 ```
 
 It shuffles the players of the data file with the seed, takes the first rounds of a round-robin
-(every player home 3 or 4 times over 7 rounds) and proposes a start time per round on the given
+(every player home 3 times over 6 rounds; the number of players must be even) and proposes a start time per round on the given
 weekdays, in Europe/Madrid. Paste the printed `rounds` and `matches` into the data file, with the
 comment that records the options. The same options give the same draw. Without `--from`, rounds
 have no date yet. Rounds have no game either unless you pass `--games four,walls,…`, which is
@@ -55,7 +55,7 @@ Once published, **the pairings and home players don't change**; dates and games 
 
 ## Editing the data file
 
-Game ids are the commands: `four`, `walls`, `wallsrace`, `boxes`, `fleet` (with a competitive
+Game ids are the commands: `four`, `walls`, `wallsrace`, `boxes`, `fleet`, `caps` (with a competitive
 mode, for every league and knockout match), and `three`, `rps` (tiebreak games only). Start times
 are written with their offset: `2027-01-11T20:00:00+01:00` in winter, `+02:00` in summer.
 
@@ -66,11 +66,24 @@ message in the group ("Copy link" in Telegram):
 { id: 'r1m1', round: 1, home: 'kira', away: 'carla', result: 'home', link: 'https://t.me/c/1234567890/101' },
 ```
 
-**A forfeit,** after the 24-hour window: `result: { noShow: 'home' }` (home didn't show up: away
+**A match played after its round's day:** add `playedAt` next to the result, so it shows up among
+the latest results. Without it, the match counts as played at its start.
+
+```ts
+{ id: 'r1m1', round: 1, home: 'kira', away: 'carla', result: 'home', playedAt: '2027-01-14T19:30:00+01:00' },
+```
+
+**When the league closes:** `leagueDeadline`, next to `windowHours`. The 24 hours after a match's
+start are only a recommendation: until the league closes the page shows the match as late but
+still playable. Without `leagueDeadline`, the league closes when the quarter-finals start. Leave a
+day or two between the last round and the quarter-finals, for late matches and tiebreak games.
+
+**A match not played when the league closes** needs a result, or the quarter-finals never start:
+who turned up gets 3 points, and nobody gets any if neither did. `result: { noShow: 'home' }` (home didn't show up: away
 wins), `{ noShow: 'away' }`, or `{ noShow: 'both' }` (a loss for both, 0 points each).
 
 **Move a whole round:** change the round's `start`. Every match of the round moves with it, and
-so do their deadlines.
+so do their recommended 24 hours.
 
 **Move one match:** add `start` to the match; it replaces the round's for that match only.
 
@@ -86,14 +99,15 @@ fails if a round has started, or has a result, without a game. Knockout stages w
 way, with `game` in `knockout.stages`.
 
 **A tiebreak.** When points, head-to-head, the opponents' points and wins leave players level
-(the page shows a shared place), the organiser sets their order after a tiebreak game, best
-first:
+(the page shows a shared place), they play rock, paper, scissors (`/rps`): one game between two, or a mini-league
+(everyone plays everyone once) between three or more, repeated among those still level. Then set
+their order, best first:
 
 ```ts
 tiebreaks: [['ines', 'leo']],
 ```
 
-**More rounds:** run the draw again with the same seed and a larger `--rounds`; rounds 1 to 7 come
+**More rounds:** run the draw again with the same seed and a larger `--rounds`; rounds 1 to 6 come
 out the same, so paste only the new rounds and matches.
 
 **Knockouts.** Who plays whom is computed from the table. Each stage has its game and start time
@@ -108,7 +122,13 @@ ties: {
 },
 ```
 
-A tie whose deadline passes without a winner goes to the better-placed player on its own.
+A tie has 24 hours. If they pass without a winner, the better-placed player goes through once you
+confirm it with `deadlinePassed: true`; until then the page shows the tie as awaiting a decision,
+because the result may only be waiting to be written down:
+
+```ts
+qf3: { games: [{ result: 'draw' }], deadlinePassed: true },
+```
 
 ## Publishing
 

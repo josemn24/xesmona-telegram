@@ -1,6 +1,6 @@
 // Start times, deadlines and statuses (ADR 0021, section 2). The current time is always a
 // parameter: nothing here reads the clock.
-import type { Match, Round, StartTime } from './types';
+import type { Match, Round, StartTime, Tournament } from './types';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -29,7 +29,49 @@ export type MatchStatus =
   | { kind: 'played'; start?: number; deadline?: number };
 
 /**
- * Where a match stands at `now`: no date yet, not started, open (with the time left), past its
+ * Where a league match stands. Its 24 hours are a recommendation: after them it is `late` but
+ * may still be played until the league closes, and only then is it `overdue`.
+ */
+export type LeagueStatus =
+  | { kind: 'unscheduled' }
+  | { kind: 'upcoming'; start: number; recommended: number }
+  | { kind: 'open'; start: number; recommended: number; msLeft: number }
+  | { kind: 'late'; start: number; leagueDeadline?: number }
+  | { kind: 'overdue'; start: number; deadline: number }
+  | { kind: 'played'; start?: number };
+
+/** When the league closes: its own deadline, else the start of the quarter-finals. */
+export function leagueDeadlineOf(
+  tournament: Pick<Tournament, 'leagueDeadline' | 'knockout'>,
+): number | undefined {
+  const deadline = tournament.leagueDeadline ?? tournament.knockout.stages.quarter.start;
+  return deadline === undefined ? undefined : toMillis(deadline);
+}
+
+/** Where a league match stands at `now`; `leagueDeadline` is undefined while not decided. */
+export function leagueStatus(
+  start: StartTime | undefined,
+  played: boolean,
+  now: number,
+  windowHours: number,
+  leagueDeadline: number | undefined,
+): LeagueStatus {
+  if (start === undefined) return { kind: played ? 'played' : 'unscheduled' };
+  const from = toMillis(start);
+  if (played) return { kind: 'played', start: from };
+  const recommended = Math.min(from + windowHours * HOUR, leagueDeadline ?? Infinity);
+  if (now < from) return { kind: 'upcoming', start: from, recommended };
+  if (leagueDeadline !== undefined && now >= leagueDeadline) {
+    return { kind: 'overdue', start: from, deadline: leagueDeadline };
+  }
+  if (now < recommended) {
+    return { kind: 'open', start: from, recommended, msLeft: recommended - now };
+  }
+  return { kind: 'late', start: from, ...(leagueDeadline !== undefined && { leagueDeadline }) };
+}
+
+/**
+ * Where a knockout tie stands at `now`: no date yet, not started, open (with the time left), past its
  * deadline without a result, or played. The deadline counts from the current start time, so
  * moving a match moves its deadline.
  */

@@ -1,13 +1,14 @@
 # ADR 0021: A friends' tournament on a public, hand-edited site
 
-- Status: accepted (2026-12-10); site built with sample data and merged to `main`, served at
+- Status: accepted (2026-12-10); revised 2026-12-23 (14, 16 or 18 players, 6 rounds, league matches
+  playable until the league closes, Cap Football added); site built with sample data and merged to `main`, served at
   `/apps/tournament/`; real players, draw and launch still to do
 - Builds on: ADR 0001 (monorepo), ADR 0003 (Vite for Mini Apps), ADR 0019 (competitive mode)
 - Plan: [plans/friends-tournament.md](../plans/friends-tournament.md)
 
 ## Context
 
-A group of about 16 friends wants to hold a tournament with the games bot, in one Telegram group:
+A group of 14 to 18 friends wants to hold a tournament with the games bot, in one Telegram group:
 a league phase followed by knockouts. Everyone should be able to follow the standings, the
 fixtures and the bracket on a page, without asking the organiser.
 
@@ -23,7 +24,8 @@ tournaments into the bot.
 - **One league table, then knockouts** (like the Champions League's league phase), rather than
   groups of four: nobody is out after three matches, the draw matters less, and one table is
   easier to follow.
-- **16 players, 7 rounds** (may change). Each player meets 7 of the other 15.
+- **14, 16 or 18 players** (an even number, so nobody sits out a round) **and 6 rounds** (may
+  change): 42, 48 or 54 matches. The top 8 qualify whatever the number of players.
 - **Fixed pairings, drawn at the start**, from the first N rounds of a round-robin made with
   the circle method. Who meets whom in each round, and who is home, is known from day one and
   never changes; more rounds can be added later without changing the ones already played. The
@@ -32,45 +34,55 @@ tournaments into the bot.
   dates that the organiser may change during the tournament (section 2).
 - **One game per match.** Each match has a **home player** who sends the game's command in the
   group, and so moves first (seat 0 starts, `startingSeat`). The schedule balances home matches:
-  3 or 4 per player over 7 rounds.
+  exactly 3 per player over 6 rounds.
 - **The game of each round** is chosen by the organiser, the same for every match of that
   round. Like dates, it needn't be known at the draw: it may be set or changed at any point
   before the round starts, and a round without one shows "game to be announced". It must be
   set before the round starts: the home player needs it to send the command. The same goes for
-  each knockout stage. League and knockout matches use the five Mini App games, the ones with a
-  competitive mode: Four in a row, Walls, Wall Race, Dots and boxes and Sink the Fleet.
+  each knockout stage. League and knockout matches use the six Mini App games, the ones with a
+  competitive mode: Four in a row, Walls, Wall Race, Dots and boxes, Sink the Fleet and Cap Football.
 - **Competitive** (ADR 0019): the home player sends the command in the group and taps
-  "⏱ Competitive" before the opponent joins. A loss on time is an ordinary loss; a cancelled
+  "⏱ Competitive" before the opponent joins. A loss on time is an ordinary loss (in Cap Football running out
+  of time gives the opponent a goal instead, ADR 0024); a cancelled
   lobby doesn't count, and the invitation is sent again.
-- **Tic-tac-toe and rock paper scissors** have no competitive mode. They may be used, played
-  casual, for special cases such as a tiebreak game; when exactly is still to decide.
+- **Tic-tac-toe and rock paper scissors** have no competitive mode, so no round uses them. Rock
+  paper scissors, played casual, decides the league's last tiebreak (below).
 - **Points:** 3 for a win, 1 for a draw, 0 for a loss.
 - **Tiebreakers in the league,** in order: points, head-to-head (when they met), the sum of the
-  opponents' points (Buchholz), wins, then a tiebreak game set by the organiser.
+  opponents' points (Buchholz), wins, then a tiebreak at **rock paper scissors**, which is quick and never ends in a draw: one
+  game between two players, or a mini-league (everyone plays everyone once) between three or more.
+  Players still level after the mini-league play it again among themselves. The organiser writes
+  the final order in the data file.
 - **Knockouts:** the top 8 go to quarter-finals (1st v 8th, 2nd v 7th, 3rd v 6th, 4th v 5th),
   then semi-finals (winner of 1v8 v winner of 4v5, and 2v7 v 3v6) and the final. **One game per
   match; the better-placed player is home and moves first.** A draw is replayed with the other
   player moving first, until there is a winner; if the deadline passes without one, the
-  better-placed player goes through. Best of three was considered and left out: one game is
+  better-placed player goes through, once the organiser confirms it in the data file: the page
+  can't tell a tie nobody played from a result not written down yet. Best of three was considered and left out: one game is
   quicker and easier to fit in 24 hours.
 
 ### 2. Deadlines
 
-- Every match has a **start time** and a **24-hour window** from it to be played. The window
-  always counts from the current start time: moving a match moves its deadline.
+- Every match has a **start time**, and isn't played before it: its game may not be announced yet.
+- **League matches may be played on any day until the league closes,** to fit everyone's
+  availability. Playing within 24 hours of the start is recommended, not required: after them the
+  page lists the match as late, still playable. The league closes at `leagueDeadline`, or when the
+  quarter-finals start if none is set.
+- **Knockout ties have a 24-hour deadline,** because each stage depends on the one before. It
+  counts from the current start time: moving a tie moves its deadline.
 - **Each round has a start time,** shared by its matches; a single match may have its own, which
   replaces the round's. Moving a round is one change, and moving one match doesn't touch the
   others.
-- **Dates are a proposal that can change.** The draw comes with first dates (about 4 or 5 rounds
-  a week, so the league takes under two weeks), and the organiser may change the start time of
+- **Dates are a proposal that can change.** The draw comes with first dates (one a
+  day, every two days or further apart), and the organiser may change the start time of
   any round or match that hasn't been played, at any point of the tournament. A round may also
   have no date yet, shown as "date to be confirmed". Start times are written in the data file,
   not computed from a fixed rule on every build.
 - Times are stored with their offset and shown in Europe/Madrid.
-- **A match not played in its window** is decided by the organiser:
-  - if one player didn't show up, they lose;
-  - if neither did, it counts as a loss for both (0 points each);
-  - or the match is moved to a new start time.
+- **A league match not played when the league closes** is closed by the organiser, who knows who
+  turned up. The page doesn't guess it, and the knockouts wait until every match is closed:
+  - if one player showed up and the other didn't, the one who did wins (3 points);
+  - if neither did, it counts as a loss for both (0 points each).
 
 ### 3. The site
 
@@ -101,7 +113,7 @@ tournaments into the bot.
 
 - Nothing in the bot, the database or the Telegram logic changes. The tournament can't break the
   games, and the games don't depend on it.
-- Each result needs a commit and a deploy. With about 63 matches (56 league + 7 knockout),
+- Each result needs a commit and a deploy. With 49 to 61 matches (42 to 54 league + 7 knockout),
   updated once or twice a day, that is acceptable. If it becomes a burden, the data can move to
   the database and be edited from the admin panel (ADR 0020).
 - The page is public: the players' Telegram names are visible to anyone with the link, and are in

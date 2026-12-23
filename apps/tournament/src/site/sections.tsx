@@ -2,8 +2,9 @@
 // Spanish, ADR 0021).
 import type { Source, Tie } from '../rules/bracket';
 import type { StandingsRow } from '../rules/standings';
-import type { Side, Stage } from '../rules/types';
-import { formatWindow, resultText, statusLabel, winningSide } from './format';
+import { toMillis } from '../rules/time';
+import { GAMES, type Round, type Side, type Stage } from '../rules/types';
+import { formatDateTime, formatWindow, resultText, statusLabel, winningSide } from './format';
 import { Card, GameBadge, GameLinkButton, Pill, SectionTitle } from './ui';
 import type { MatchView, RoundView, View } from './view';
 
@@ -18,11 +19,12 @@ export interface Context {
 function MatchRow({
   view,
   ctx,
-  showStatus = true,
+  round,
 }: {
   view: MatchView;
   ctx: Context;
-  showStatus?: boolean;
+  /** Names the round, in a list that mixes several. */
+  round?: Round;
 }) {
   const { match, status } = view;
   const win = match.result === undefined ? undefined : winningSide(match.result);
@@ -52,7 +54,13 @@ function MatchRow({
             {resultText(match.result, ctx.name(match.home), ctx.name(match.away))}
           </span>
         ) : (
-          showStatus && <Pill label={statusLabel(status, ctx.now)} />
+          <Pill label={statusLabel(status, ctx.now)} />
+        )}
+        {round && (
+          <span>
+            Jornada {round.number}
+            {round.game && ` · ${GAMES[round.game].name}`}
+          </span>
         )}
         {match.result === undefined && when && <span>{when}</span>}
         {view.moved && match.result === undefined && (
@@ -158,8 +166,8 @@ export function Table({
       <p className="mt-2 px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
         3 puntos por victoria y 1 por empate. Los empates a puntos se deshacen por los partidos
         entre los empatados (si se han enfrentado todos), luego por los puntos de los rivales (Riv),
-        luego por victorias y, por último, con una partida de desempate. «=» indica un puesto
-        compartido.
+        luego por victorias y, por último, con un desempate a Rock, paper, scissors: una partida
+        entre dos, o una miniliga si son más. «=» indica un puesto compartido.
       </p>
     </section>
   );
@@ -169,10 +177,6 @@ export function Table({
 
 function RoundSection({ view, ctx, open }: { view: RoundView; ctx: Context; open: boolean }) {
   const { round, matches, played } = view;
-  const first = matches.map((m) => m.status).find((s) => 'start' in s && s.start !== undefined);
-  const when = round.start
-    ? formatWindow(first ?? { kind: 'unscheduled' }, ctx.timeZone)
-    : undefined;
   return (
     <details
       open={open}
@@ -185,7 +189,9 @@ function RoundSection({ view, ctx, open }: { view: RoundView; ctx: Context; open
             <GameBadge game={round.game} />
           </div>
           <div className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
-            {round.start ? (when ?? '') : 'Fecha por confirmar'}
+            {round.start
+              ? `Desde el ${formatDateTime(toMillis(round.start), ctx.timeZone)}`
+              : 'Fecha por confirmar'}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
@@ -202,9 +208,28 @@ function RoundSection({ view, ctx, open }: { view: RoundView; ctx: Context; open
   );
 }
 
+/** Matches past their recommended day: they pile up from several rounds until the league closes. */
+function PendingMatches({ view, ctx }: { view: View; ctx: Context }) {
+  if (view.pending.length === 0) return null;
+  return (
+    <div className="mb-5">
+      <SectionTitle hint={`${view.pending.length} sin jugar`}>Partidos atrasados</SectionTitle>
+      <Card className="py-0">
+        <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+          {view.pending.map((m) => {
+            const round = view.rounds.find((r) => r.round.number === m.match.round)?.round;
+            return <MatchRow key={m.match.id} view={m} ctx={ctx} {...(round && { round })} />;
+          })}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
 export function Rounds({ view, ctx }: { view: View; ctx: Context }) {
   return (
     <section>
+      <PendingMatches view={view} ctx={ctx} />
       <SectionTitle hint="El local aparece primero">Jornadas</SectionTitle>
       <div className="space-y-2">
         {view.rounds.map((round) => (
@@ -218,7 +243,10 @@ export function Rounds({ view, ctx }: { view: View; ctx: Context }) {
       </div>
       <p className="mt-2 px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
         El jugador local envía el comando de la jornada en el grupo y pulsa ⏱ Competitive antes de
-        que se una el rival. Cada partido tiene 24 horas desde su inicio. Las horas son de Madrid.
+        que se una el rival. Se recomienda jugar en las 24 horas siguientes al inicio de la jornada,
+        pero vale cualquier día hasta que se cierre la liga, antes de las eliminatorias. Al
+        cerrarla, un partido sin jugar da 3 puntos a quien se presentó, o 0 a ambos si no se
+        presentó ninguno. Las horas son de Madrid.
       </p>
     </section>
   );
@@ -325,8 +353,9 @@ export function BracketSection({ view, ctx }: { view: View; ctx: Context }) {
     <section className="space-y-4">
       {bracket.provisional && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          Provisional: la liga aún no ha terminado, así que estos son los 8 primeros de ahora y
-          pueden cambiar.
+          {bracket.leagueOver
+            ? 'Provisional: la liga ha terminado, pero falta un desempate para fijar los 8 primeros y su orden.'
+            : 'Provisional: la liga aún no ha terminado, así que estos son los 8 primeros de ahora y pueden cambiar.'}
         </p>
       )}
       {STAGES.map(({ stage, title }) => {
@@ -344,8 +373,9 @@ export function BracketSection({ view, ctx }: { view: View; ctx: Context }) {
         );
       })}
       <p className="px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
-        Una partida por eliminatoria; el mejor clasificado (#) es local y empieza. Un empate se
-        repite empezando el otro jugador. Si vence el plazo sin ganador, pasa el mejor clasificado.
+        Una partida por eliminatoria, con 24 horas para jugarla; el mejor clasificado (#) es local y
+        empieza. Un empate se repite empezando el otro jugador. Si vence el plazo sin ganador, pasa
+        el mejor clasificado.
       </p>
     </section>
   );

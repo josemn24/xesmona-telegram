@@ -1,7 +1,8 @@
 // The knockouts (ADR 0021): the top 8 of the league, 1v8, 4v5, 2v7 and 3v6, then the winners of
 // 1v8 and 4v5 meet, and so do those of 2v7 and 3v6. One game per tie; the better-placed player
 // is home and moves first, a draw is replayed with the other player moving first, and if the
-// deadline passes without a winner the better-placed player goes through.
+// deadline passes without a winner the better-placed player goes through, once the organiser
+// confirms it: the result may only be waiting to be written down.
 import { leagueComplete, type StandingsRow } from './standings';
 import { matchStatus, type MatchStatus } from './time';
 import type { CompetitiveGame, Side, Stage, StartTime, TieGame, TieId, Tournament } from './types';
@@ -21,8 +22,11 @@ const LAYOUT: { id: TieId; stage: Stage; home: Source; away: Source }[] = [
 
 export const QUALIFIERS = 8;
 
-/** `waiting`: for the league to end (the bracket is provisional) or for the earlier ties. */
-export type TieStatus = MatchStatus | { kind: 'waiting'; for: 'league' | 'ties' };
+/**
+ * `waiting`: for the league to end, for a tiebreak to settle the top 8 (both leave the bracket
+ * provisional), or for the earlier ties.
+ */
+export type TieStatus = MatchStatus | { kind: 'waiting'; for: 'league' | 'tiebreak' | 'ties' };
 
 export interface Tie<P extends string = string> {
   id: TieId;
@@ -45,6 +49,8 @@ export interface Tie<P extends string = string> {
 export interface Bracket<P extends string = string> {
   /** The league isn't over, or the top 8's order isn't settled: the seeds may still change. */
   provisional: boolean;
+  /** Every league match has a result; if still provisional, a tiebreak is missing. */
+  leagueOver: boolean;
   seeds: readonly P[];
   ties: Tie<P>[];
 }
@@ -57,7 +63,8 @@ export function bracket<P extends string>(
   const seeds = table.slice(0, QUALIFIERS).map((row) => row.player);
   // A shared place in the top 8 leaves the seeding open, or who qualifies when 8th shares it.
   const settled = !table.slice(0, QUALIFIERS).some((row) => row.shared);
-  const provisional = !leagueComplete(tournament.matches) || !settled;
+  const leagueOver = leagueComplete(tournament.matches);
+  const provisional = !leagueOver || !settled;
   const place = new Map(table.map((row, i) => [row.player, i]));
 
   const ties: Tie<P>[] = [];
@@ -85,7 +92,7 @@ export function bracket<P extends string>(
       awayFrom,
       games,
       nextFirst: games.length % 2 === 0 ? 'home' : 'away',
-      status: { kind: 'waiting', for: provisional ? 'league' : 'ties' },
+      status: { kind: 'waiting', for: !leagueOver ? 'league' : provisional ? 'tiebreak' : 'ties' },
       ...(home && { home }),
       ...(away && { away }),
       ...(start && { start }),
@@ -100,7 +107,7 @@ export function bracket<P extends string>(
       } else if (decisive) {
         tie.winner = decisive === 'home' ? home : away;
         tie.decidedBy = 'game';
-      } else if (status.kind === 'overdue') {
+      } else if (record.deadlinePassed && status.kind === 'overdue') {
         tie.winner = home;
         tie.decidedBy = 'deadline';
       }
@@ -108,5 +115,5 @@ export function bracket<P extends string>(
     }
     ties.push(tie);
   }
-  return { provisional, seeds, ties };
+  return { provisional, leagueOver, seeds, ties };
 }

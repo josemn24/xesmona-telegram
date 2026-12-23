@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { matchStatus, offsetMinutes, proposeStarts, startOf, zonedStart } from './time';
+import {
+  leagueDeadlineOf,
+  leagueStatus,
+  matchStatus,
+  offsetMinutes,
+  proposeStarts,
+  startOf,
+  zonedStart,
+} from './time';
 import type { Round } from './types';
 
 const HOUR = 3_600_000;
@@ -64,6 +72,52 @@ describe('matchStatus', () => {
       kind: 'open',
       deadline: at(moved) + 24 * HOUR,
     });
+  });
+});
+
+describe('leagueStatus', () => {
+  const start = '2027-01-11T20:00:00+01:00';
+  const from = at(start);
+  const closes = from + 10 * 24 * HOUR;
+  const status = (now: number, deadline: number | undefined = closes, played = false) =>
+    leagueStatus(start, played, now, 24, deadline);
+
+  it('recommends 24 hours, then stays playable until the league closes', () => {
+    expect(status(from - 1)).toEqual({
+      kind: 'upcoming',
+      start: from,
+      recommended: from + 24 * HOUR,
+    });
+    expect(status(from + 20 * HOUR)).toMatchObject({ kind: 'open', msLeft: 4 * HOUR });
+    expect(status(from + 24 * HOUR)).toEqual({ kind: 'late', start: from, leagueDeadline: closes });
+    expect(status(closes - 1).kind).toBe('late');
+    expect(status(closes)).toEqual({ kind: 'overdue', start: from, deadline: closes });
+  });
+
+  it('is never overdue while the league has no closing date', () => {
+    expect(leagueStatus(start, false, from + 1000 * HOUR, 24, undefined)).toEqual({
+      kind: 'late',
+      start: from,
+    });
+  });
+
+  it('never recommends a time after the league closes', () => {
+    expect(status(from, from + 5 * HOUR)).toMatchObject({ recommended: from + 5 * HOUR });
+  });
+
+  it('is played with a result, and unscheduled without a date', () => {
+    expect(status(closes + HOUR, closes, true)).toEqual({ kind: 'played', start: from });
+    expect(leagueStatus(undefined, false, 0, 24, closes)).toEqual({ kind: 'unscheduled' });
+    expect(leagueStatus(undefined, true, 0, 24, closes)).toEqual({ kind: 'played' });
+  });
+
+  it('closes at its own deadline, else when the quarter-finals start', () => {
+    const knockout = { stages: { quarter: { start }, semi: {}, final: {} }, ties: {} };
+    const leagueDeadline = '2027-01-10T20:00:00+01:00';
+    expect(leagueDeadlineOf({ knockout, leagueDeadline })).toBe(at(leagueDeadline));
+    expect(leagueDeadlineOf({ knockout })).toBe(from);
+    const undated = { stages: { quarter: {}, semi: {}, final: {} }, ties: {} };
+    expect(leagueDeadlineOf({ knockout: undated })).toBeUndefined();
   });
 });
 

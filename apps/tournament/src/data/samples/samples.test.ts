@@ -26,9 +26,10 @@ describe('samples', () => {
     expect(v.bracket.provisional).toBe(true);
   });
 
-  it('mid-league: played, open, overdue, upcoming and unscheduled matches at once', () => {
+  it('mid-league: played, open, late, upcoming and unscheduled matches at once', () => {
     const v = view('mid-league');
-    expect(statuses(v)).toEqual(new Set(['played', 'open', 'overdue', 'upcoming', 'unscheduled']));
+    expect(statuses(v)).toEqual(new Set(['played', 'open', 'late', 'upcoming', 'unscheduled']));
+    expect(v.pending.map((m) => m.match.id)).toEqual(['r2m8']);
     expect(v.rounds.some((r) => r.matches.some((m) => m.moved))).toBe(true);
     expect(v.table.some((row) => row.shared)).toBe(true);
     expect(v.bracket.provisional).toBe(true);

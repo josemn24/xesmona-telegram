@@ -1,15 +1,21 @@
 # Plan: friends' tournament site
 
 How to build the public, hand-edited tournament site decided in
-[ADR 0021](../adr/0021-friends-tournament-site.md): 16 friends, a 7-round league with one table,
+[ADR 0021](../adr/0021-friends-tournament-site.md): 14, 16 or 18 friends, a 6-round league with one table,
 then single-game knockouts for the top 8, followed on a read-only page.
+
+**Revised 2026-12-23** (ADR 0021): the number of players, 6 rounds instead of 7, and league matches
+playable until the league closes, with 24 hours only as a recommendation, and Cap Football as the sixth game. The site's rules,
+checks and texts follow the new format; the phases below describe the first build, so where they
+say 16 players, 7 rounds or a 24-hour deadline for league matches, the ADR is what holds.
 
 Status: phases A to D built on `feature/friends-tournament` (2026-12-10), with sample data;
 not deployed. Decided: one game per knockout match, the organiser picks each round's game among
-the five Mini App games, pairings fixed by the draw, dates proposed with the draw (about 4 or 5
+the six Mini App games, pairings fixed by the draw, dates proposed with the draw (about 4 or 5
 rounds a week) and changeable by hand during the tournament, and games optional until a round or
-stage starts. Still to decide: when tic-tac-toe or rock paper scissors may be used (tiebreak
-games), the actual games and the first dates.
+stage starts. Decided 2026-12-23: the last tiebreak is
+rock paper scissors, as a mini-league between three or more. Still to decide: the actual games and
+the first dates.
 
 ## Principles
 
@@ -36,8 +42,8 @@ E  Draw, players' OK and launch                                               ne
 Pure TypeScript in `apps/tournament/src/rules/`, with no React and no dates read from the clock
 (the current time is a parameter), tested with Vitest.
 
-- **Types:** `Player { id, name }`, `Round { number, game?, start? }` (one of the five Mini App
-  game types; a tiebreak game may be any of the bot's 7), `Match { id, round, home, away,
+- **Types:** `Player { id, name }`, `Round { number, game?, start? }` (one of the six Mini App
+  game types; a tiebreak game may be any of the bot's 8), `Match { id, round, home, away,
 start?, result? }`, and for knockouts `Tie { id, stage, home, away, start?, games[] }`. A
   result is `home | away | draw`, or a forfeit decided by the organiser: `home` or `away` didn't
   show up, or `both`. Each played game may carry the link to its message in the group.
@@ -129,7 +135,7 @@ Vite, React and Tailwind, like the Mini Apps, with `base: '/apps/tournament/'`; 
 - Fill in the real players, run the draw, choose the game of at least the first round and review
   the proposed dates, commit and deploy. Dates and games are set later as the tournament goes.
 - Share the link in the group, with the rules in short: how to start a match (the home player
-  sends the command and taps ⏱ Competitive), the 24-hour window, and how forfeits and ties are
+  sends the command and taps ⏱ Competitive), the recommended 24 hours and when the league closes, and how forfeits and ties are
   decided.
 
 ## Not in this plan

@@ -1,7 +1,7 @@
 // How the page writes times, statuses and results, in Spanish (ADR 0021). Pure: the time zone and the current time
 // are parameters, so the tests don't depend on the machine's zone or clock.
 import type { TieStatus } from '../rules/bracket';
-import type { MatchStatus } from '../rules/time';
+import type { LeagueStatus, MatchStatus } from '../rules/time';
 import type { Result } from '../rules/types';
 
 const MINUTE = 60_000;
@@ -35,17 +35,23 @@ export function formatDuration(ms: number): string {
 
 export type Tone = 'muted' | 'info' | 'live' | 'warning' | 'done';
 
+const WAITING = {
+  league: 'Tras la liga',
+  tiebreak: 'Pendiente del desempate',
+  ties: 'Pendiente de la ronda anterior',
+} as const;
+
 export interface StatusLabel {
   text: string;
   tone: Tone;
 }
 
 /** The short label a match or tie shows for its status at `now`. */
-export function statusLabel(status: MatchStatus | TieStatus, now: number): StatusLabel {
+export function statusLabel(status: LeagueStatus | TieStatus, now: number): StatusLabel {
   switch (status.kind) {
     case 'waiting':
       return {
-        text: status.for === 'league' ? 'Tras la liga' : 'Pendiente de la ronda anterior',
+        text: WAITING[status.for],
         tone: 'muted',
       };
     case 'unscheduled':
@@ -53,7 +59,12 @@ export function statusLabel(status: MatchStatus | TieStatus, now: number): Statu
     case 'upcoming':
       return { text: `Empieza dentro de ${formatDuration(status.start - now)}`, tone: 'info' };
     case 'open':
-      return { text: `Abierto · quedan ${formatDuration(status.msLeft)}`, tone: 'live' };
+      // A league match's 24 hours are only a recommendation; a tie's are its deadline.
+      return 'recommended' in status
+        ? { text: 'Abierto', tone: 'live' }
+        : { text: `Abierto · quedan ${formatDuration(status.msLeft)}`, tone: 'live' };
+    case 'late':
+      return { text: 'Pendiente · aún se puede jugar', tone: 'info' };
     case 'overdue':
       return { text: 'Plazo vencido · pendiente de decisión', tone: 'warning' };
     case 'played':
@@ -61,12 +72,24 @@ export function statusLabel(status: MatchStatus | TieStatus, now: number): Statu
   }
 }
 
-/** "jue 10 dic, 20:00 → vie 11 dic, 20:00": start and deadline, or nothing without a date. */
+/**
+ * When a match may be played, or nothing without a date. A tie: "jue 10 dic, 20:00 → vie 11 dic,
+ * 20:00". A league match: its start and the recommended limit, or, once late, the league's.
+ */
 export function formatWindow(
-  status: MatchStatus | TieStatus,
+  status: LeagueStatus | MatchStatus | TieStatus,
   timeZone: string,
 ): string | undefined {
-  if (!('start' in status) || status.start === undefined || status.deadline === undefined) {
+  if (status.kind === 'late') {
+    return status.leagueDeadline === undefined
+      ? 'hasta que empiecen las eliminatorias'
+      : `hasta el ${formatDateTime(status.leagueDeadline, timeZone)}`;
+  }
+  if ('recommended' in status) {
+    const start = formatDateTime(status.start, timeZone);
+    return `${start} · recomendado hasta el ${formatDateTime(status.recommended, timeZone)}`;
+  }
+  if (!('deadline' in status) || status.start === undefined || status.deadline === undefined) {
     return undefined;
   }
   return `${formatDateTime(status.start, timeZone)} → ${formatDateTime(status.deadline, timeZone)}`;

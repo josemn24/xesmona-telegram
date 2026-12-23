@@ -8,6 +8,7 @@ export const GAMES = {
   wallsrace: { name: 'Wall Race', competitive: true },
   boxes: { name: 'Dots and boxes', competitive: true },
   fleet: { name: 'Sink the Fleet', competitive: true },
+  caps: { name: 'Cap Football', competitive: true },
   // In-chat games, with no competitive mode: only for tiebreak games, played casual.
   three: { name: 'Tic-tac-toe', competitive: false },
   rps: { name: 'Rock, paper, scissors', competitive: false },
@@ -56,6 +57,11 @@ export interface Match<P extends string = string> {
   /** A start time for this match alone (a moved match); replaces its round's. */
   start?: StartTime;
   result?: Result;
+  /**
+   * When it was played, if later than its round: orders the latest results. Optional; without
+   * it the match counts as played at its start time.
+   */
+  playedAt?: StartTime;
   link?: GameLink;
 }
 
@@ -80,13 +86,26 @@ export interface TieRecord {
   games?: readonly TieGame[];
   /** Decided by the organiser: this side didn't show up, so the other goes through. */
   noShow?: Side;
+  /**
+   * Confirmed by the organiser once the deadline has passed without a winner: the better-placed
+   * player goes through. Never assumed: the result may only be waiting to be written down.
+   */
+  deadlinePassed?: true;
 }
 
 export interface Tournament<P extends string = string> {
   name: string;
   timeZone: string;
-  /** Hours each match has to be played, counted from its start time (24). */
+  /**
+   * Hours counted from a match's start time (24): the deadline of a knockout tie, and only a
+   * recommendation for a league match, which may be played until the league closes.
+   */
   windowHours: number;
+  /**
+   * When the league closes: no league match is played after it. Without one, it closes when the
+   * quarter-finals start.
+   */
+  leagueDeadline?: StartTime;
   players: readonly Player<P>[];
   rounds: readonly Round[];
   matches: readonly Match<P>[];

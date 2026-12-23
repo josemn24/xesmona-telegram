@@ -1,6 +1,6 @@
 // Sample: the league in its second week. Rounds 1 and 2 played, with forfeits (one side, and
-// both), a match moved to a new time and still open, one past its deadline awaiting the
-// organiser, a shared place in the table, and later rounds without a game or a date.
+// both), a match moved to a new time and still open, one late but still playable, a
+// shared place in the table, and later rounds without a game or a date.
 import { defineTournament } from '../../rules/types';
 import { PLAYERS, type Sample } from './sample';
 
@@ -8,16 +8,16 @@ const tournament = defineTournament({
   name: 'Friends Cup',
   timeZone: 'Europe/Madrid',
   windowHours: 24,
+  leagueDeadline: '2026-12-20T20:00:00+01:00',
   players: PLAYERS,
-  // Draw: pnpm --filter @xesmona/tournament schedule --seed 20261207 --rounds 7 --from 2026-12-07 --time 20:00 --days mon,tue,thu,fri --games four,walls,wallsrace,boxes,fleet
+  // Draw: pnpm --filter @xesmona/tournament schedule --seed 20261207 --rounds 6 --from 2026-12-07 --time 20:00 --days mon,tue,thu,fri --games four,walls,wallsrace,boxes,fleet
   rounds: [
     { number: 1, game: 'four', start: '2026-12-07T20:00:00+01:00' },
     { number: 2, game: 'walls', start: '2026-12-08T20:00:00+01:00' },
     { number: 3, game: 'wallsrace', start: '2026-12-10T20:00:00+01:00' },
     { number: 4, game: 'boxes', start: '2026-12-11T20:00:00+01:00' },
     { number: 5, game: 'fleet', start: '2026-12-14T20:00:00+01:00' },
-    { number: 6, start: '2026-12-15T20:00:00+01:00' },
-    { number: 7 },
+    { number: 6 },
   ],
   matches: [
     {
@@ -152,17 +152,9 @@ const tournament = defineTournament({
     { id: 'r6m6', round: 6, home: 'carla', away: 'ada' },
     { id: 'r6m7', round: 6, home: 'fede', away: 'javi' },
     { id: 'r6m8', round: 6, home: 'elena', away: 'hugo' },
-    { id: 'r7m1', round: 7, home: 'kira', away: 'dani' },
-    { id: 'r7m2', round: 7, home: 'olga', away: 'nico' },
-    { id: 'r7m3', round: 7, home: 'gala', away: 'pablo' },
-    { id: 'r7m4', round: 7, home: 'ines', away: 'bruno' },
-    { id: 'r7m5', round: 7, home: 'ada', away: 'leo' },
-    { id: 'r7m6', round: 7, home: 'marta', away: 'fede' },
-    { id: 'r7m7', round: 7, home: 'hugo', away: 'carla' },
-    { id: 'r7m8', round: 7, home: 'javi', away: 'elena' },
   ],
   knockout: {
-    stages: { quarter: { game: 'four' }, semi: { game: 'walls' }, final: {} },
+    stages: { quarter: { game: 'caps' }, semi: { game: 'walls' }, final: {} },
     ties: {},
   },
   tiebreaks: [],
@@ -171,7 +163,7 @@ const tournament = defineTournament({
 export const sample: Sample = {
   id: 'mid-league',
   title: 'Mid-league',
-  description: 'Round 2 of 7: forfeits, a moved match, an overdue match, games to be announced',
+  description: 'Round 2 of 6: forfeits, a moved match, a late match, games to be announced',
   now: '2026-12-10T14:00:00+01:00',
   tournament,
 };

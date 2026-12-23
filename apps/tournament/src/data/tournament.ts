@@ -30,7 +30,7 @@ export const tournament = defineTournament({
     { id: 'olga', name: 'Olga' },
     { id: 'pablo', name: 'Pablo' },
   ],
-  // Draw: pnpm --filter @xesmona/tournament schedule --seed 20261207 --rounds 7
+  // Draw: pnpm --filter @xesmona/tournament schedule --seed 20261207 --rounds 6
   rounds: [
     { number: 1 },
     { number: 2 },
@@ -38,7 +38,6 @@ export const tournament = defineTournament({
     { number: 4 },
     { number: 5 },
     { number: 6 },
-    { number: 7 },
   ],
   matches: [
     { id: 'r1m1', round: 1, home: 'kira', away: 'carla' },
@@ -89,14 +88,6 @@ export const tournament = defineTournament({
     { id: 'r6m6', round: 6, home: 'carla', away: 'ada' },
     { id: 'r6m7', round: 6, home: 'fede', away: 'javi' },
     { id: 'r6m8', round: 6, home: 'elena', away: 'hugo' },
-    { id: 'r7m1', round: 7, home: 'kira', away: 'dani' },
-    { id: 'r7m2', round: 7, home: 'olga', away: 'nico' },
-    { id: 'r7m3', round: 7, home: 'gala', away: 'pablo' },
-    { id: 'r7m4', round: 7, home: 'ines', away: 'bruno' },
-    { id: 'r7m5', round: 7, home: 'ada', away: 'leo' },
-    { id: 'r7m6', round: 7, home: 'marta', away: 'fede' },
-    { id: 'r7m7', round: 7, home: 'hugo', away: 'carla' },
-    { id: 'r7m8', round: 7, home: 'javi', away: 'elena' },
   ],
   knockout: {
     stages: { quarter: {}, semi: {}, final: {} },
