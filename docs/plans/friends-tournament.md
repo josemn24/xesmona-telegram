@@ -131,6 +131,7 @@ Vite, React and Tailwind, like the Mini Apps, with `base: '/apps/tournament/'`; 
 
 ### E. Draw, players' OK and launch
 
+- Invite the players with the [invitation video](../tournament/video/README.md) and its message.
 - Ask the players in the group whether their names may appear on a public page.
 - Fill in the real players, run the draw, choose the game of at least the first round and review
   the proposed dates, commit and deploy. Dates and games are set later as the tournament goes.
