@@ -170,7 +170,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       app.request(url + '/moves', {
         method: 'POST',
         headers: { ...auth(user), 'content-type': 'application/json' },
-        body: JSON.stringify({ version: game.version, move: { cap, dx, dy: -350 } }),
+        body: JSON.stringify({ version: game.version, move: { cap, dx, dy: -340 } }),
       });
     expect((await send(CY)).status).toBe(403);
     expect((await send(ADA, 5)).status).toBe(422);
@@ -191,7 +191,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
     });
     expect(await get(CY)).toMatchObject({ you: null, state: rival.state });
     const { data } = await db.from('game_moves').select('move').eq('game_id', game.id);
-    expect(data).toEqual([{ move: { cap: 3, dx: 300, dy: -350 } }]);
+    expect(data).toEqual([{ move: { cap: 3, dx: 300, dy: -340 } }]);
   });
 
   describe('moves', () => {

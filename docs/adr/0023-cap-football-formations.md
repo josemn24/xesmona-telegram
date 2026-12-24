@@ -140,6 +140,8 @@ Two properties of the game make the choice harder than in Sink the Fleet:
 9. **Kick-off power stays at 47%.** At 49% the stress scan finds direct goals again (2 in
    1,200,000 shots). The targeted sweep of straight central shots finds 22 Diamond goals
    against Balanced. At 45% replies to the kick-off score more often.
+   **Revised 2026-12-24: 46%.** A goal now counts when the ball's centre crosses the line
+   (ADR 0022), and at 47% a few straight central kick-offs against Balanced did.
 
 ## Alternatives considered
 

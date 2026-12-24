@@ -149,6 +149,33 @@ describe('Cap Football bot', () => {
     expect(clear.score[1 - seat]).toBe(0);
   });
 
+  it.each([0, 1] as const)(
+    'Hard can reach and score a ball resting on the goal line for seat %i',
+    (seat) => {
+      // From a real game, where the ball stopped 17 units past the line and nobody could reach it.
+      const own = [
+        { x: 212, y: 871 },
+        { x: 262, y: 601 },
+        { x: 136, y: 311 },
+        { x: 260, y: 215 },
+        { x: 68, y: 169 },
+      ];
+      const rivals = [
+        { x: 563, y: 617 },
+        { x: 266, y: 427 },
+        { x: 222, y: 318 },
+        { x: 544, y: 219 },
+        { x: 98, y: 51 },
+      ];
+      const state = pitch(seat, { x: 281, y: 0 }, own, rivals);
+      const rng = seeded(31);
+      let goals = 0;
+      for (let i = 0; i < 20; i++)
+        goals += play(state, chooseShot(state, seat, 'hard', rng)).score[seat];
+      expect(goals).toBeGreaterThan(5);
+    },
+  );
+
   it('picks only scoring shots when available, randomizes ties and leaves a sole goal untouched', () => {
     const state = initialState(0, undefined, 1234);
     Object.assign(state, examples.find((e) => e.name === 'goal')!.before, {
@@ -218,7 +245,7 @@ describe('Cap Football bot', () => {
     for (let i = 1; i <= 24; i++) {
       const state = initialState((i % 2) as Seat, undefined, 113047 * i);
       const move = chooseShot(state, state.turn, level, rng);
-      expect(Math.hypot(move.dx, move.dy)).toBeLessThanOrEqual(470);
+      expect(Math.hypot(move.dx, move.dy)).toBeLessThanOrEqual(460);
       expect(play(state, move).score).toEqual([0, 0]);
     }
   });
@@ -227,6 +254,6 @@ describe('Cap Football bot', () => {
     const moves = [...candidates(state, 1)];
     expect(moves).toHaveLength(25);
     for (let i = 0; i < TEAM; i++) expect(moves.filter((m) => m.cap === i)).toHaveLength(5);
-    for (const move of moves) expect(Math.hypot(move.dx, move.dy)).toBeLessThanOrEqual(470);
+    for (const move of moves) expect(Math.hypot(move.dx, move.dy)).toBeLessThanOrEqual(460);
   });
 });

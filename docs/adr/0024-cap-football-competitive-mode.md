@@ -76,7 +76,7 @@ goal**, and play goes on.
 
 - **As after any goal:** the pieces go back to both kick-off formations (the next restart from
   `formationSeed`), and the seat that conceded, the one that ran out of time, kicks off, with the
-  47% kick-off limit. Nobody shoots twice in a row: the opponent took the last shot.
+  46% kick-off limit. Nobody shoots twice in a row: the opponent took the last shot.
 - **Not a shot.** It doesn't count towards the 60-shot limit.
 - **Both clocks gain 30 seconds.** The seat that ran out restarts from 30 s and the opponent
   gains 30 s on what was left. Refilling only the late player could leave them with more time

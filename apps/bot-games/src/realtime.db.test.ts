@@ -435,7 +435,7 @@ describe.skipIf(!url || !key)('game realtime (local database)', () => {
         for (const [seat, move] of [
           [1, { formation: 'diamond' }],
           [0, { formation: 'balanced' }],
-          [0, { cap: 3, dx: 300, dy: -350 }],
+          [0, { cap: 3, dx: 300, dy: -340 }],
         ] as const) {
           const turn = await playTurn(db, caps, current, seat, move);
           if (!turn.ok) throw new Error(turn.error);

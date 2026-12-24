@@ -42,7 +42,7 @@ it('uses the profile curve on manual pulls and respects the kick-off limit', () 
       );
     expect(shot((16 + pull) / 2)?.move.dx).toBe(Math.round(1000 * 0.5 ** exponent));
     expect(shot(pull)?.move.dx).toBe(1000);
-    expect(shot(pull, 470)?.move.dx).toBe(470);
+    expect(shot(pull, 460)?.move.dx).toBe(460);
     expect(shot(16)).toBeNull();
   }
 });

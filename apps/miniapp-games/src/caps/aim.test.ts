@@ -48,11 +48,11 @@ describe('pulling a cap', () => {
         limit,
         fixed,
       )!;
-    expect(shot(40, 470, true)).toEqual(shot(40, 1000, true));
-    expect(shot(40, 470, true).move.dx).toBe(435);
-    expect(shot(42, 470, true)).toEqual({ move: { cap: 1, dx: 470, dy: 0 }, capped: true });
-    expect(shot(40, 470, false).move.dx).toBe(205);
-    expect(shot(64, 470, false).capped).toBe(true);
+    expect(shot(40, 460, true)).toEqual(shot(40, 1000, true));
+    expect(shot(40, 460, true).move.dx).toBe(435);
+    expect(shot(42, 460, true)).toEqual({ move: { cap: 1, dx: 460, dy: 0 }, capped: true });
+    expect(shot(40, 460, false).move.dx).toBe(200);
+    expect(shot(64, 460, false).capped).toBe(true);
     expect(shot(64, 1000, true).move.dx).toBe(1000);
   });
   it('shows the contextual badge only on a capped kick-off, including diagonal shots', () => {
@@ -66,11 +66,11 @@ describe('pulling a cap', () => {
       KICKOFF_MAX_SHOT,
       true,
     )!;
-    expect(powerLabel('context', shot.move, 470, shot.capped)).toBe('MAX');
-    expect(powerLabel('context', shot.move, 470, false)).toBeNull();
+    expect(powerLabel('context', shot.move, 460, shot.capped)).toBe('MAX');
+    expect(powerLabel('context', shot.move, 460, false)).toBeNull();
     expect(powerLabel('context', shot.move, 1000, true)).toBeNull();
-    expect(powerLabel('minimal', shot.move, 470, true)).toBeNull();
-    expect(powerLabel('live', { cap: 1, dx: 0, dy: -240 }, 470, false)).toBe('24%');
+    expect(powerLabel('minimal', shot.move, 460, true)).toBeNull();
+    expect(powerLabel('live', { cap: 1, dx: 0, dy: -240 }, 460, false)).toBe('24%');
   });
   it('can shoot at full power from the outside of the cap in a 390px viewport', () => {
     const grab = { x: 0, y: 500 };

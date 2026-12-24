@@ -13,7 +13,7 @@ import { DEFAULT_FORMATION, FORMATION_IDS, layout, type FormationId } from './fo
 
 export const WIN = 2;
 export const SHOT_LIMIT = 60;
-export const KICKOFF_MAX_SHOT = 470;
+export const KICKOFF_MAX_SHOT = 460;
 export const KICKOFF_VARIATION = 12;
 export interface State extends Position {
   /**

@@ -1,5 +1,47 @@
 # Cap Football validation
 
+## Goal line
+
+**2026-12-24 · A goal when the ball's centre crosses the line, and kick-offs at 46%.** Under the
+old rule (the ball wholly over) a ball could stop up to 17 units inside the goal, where the caps
+hardly reach it. A recorded match against Hard spent at least 11 shots on one. In 400 bot games
+per level, all with the Tactical physics:
+
+| Level  | Games with a ball at rest past the line | Stuck for 5 shots or more | Longest |
+| ------ | --------------------------------------: | ------------------------: | ------: |
+| Easy   |                                      31 |                        10 |      40 |
+| Normal |                                      20 |                         1 |       6 |
+| Hard   |                                      34 |                        12 |      45 |
+
+All 87 episodes ended in a goal. With the new rule there are none, by construction. Of 2,936
+goals in the same series, 77 would not have counted on that shot before: 75 balls would have
+stopped past the line and 2 would have come back into play.
+
+**Kick-off.** At 47% the new rule let in 10 of 1,282,500 straight central kick-offs, all
+against Balanced (8 by Diamond, 2 by Attacking). At 46% the full scan finds
+none in 472,000 kick-offs and 174,408 straight central shots. The closest a ball stops is 15
+units in front of the line.
+
+**Difficulty,** points per 100 for the higher level, from kick-off and mid-game: Normal vs Easy
+72.8 and 74.0, Hard vs Normal 78.5 and 75.7, Hard vs Easy 89.3 and 88.7. All within target.
+
+**Formations. One matchup is just out of range:** Balanced scores 41.5 against Diamond, and the
+criterion is 42. Sampling error is about 1.4 points. This was already so with Tactical physics
+before this change, which had never been measured (Balanced vs Defensive 41.4, Attacking vs
+Diamond 41.5). The formations need another tuning pass.
+
+| Matchup, all levels, both orders | Points for the first |
+| -------------------------------- | -------------------: |
+| Balanced vs Attacking            |                 46.4 |
+| Balanced vs Defensive            |                 45.1 |
+| Balanced vs Diamond              |                 41.5 |
+| Attacking vs Defensive           |                 47.9 |
+| Attacking vs Diamond             |                 46.0 |
+| Defensive vs Diamond             |                 44.1 |
+
+The recorded reference shots changed with the rule, so the device checks below must use a build
+with it.
+
 ## Difficulty balance
 
 **2026-12-15 · Balanced mirror, after F3 was removed (ADR 0023, part 4).** The same benchmark
@@ -382,7 +424,7 @@ authenticated WebSocket through the tunnel.
 | Mac    | Pending | Pending    | Pending          | Pending         | Pending              |
 
 - [ ] Open the test Mini App with `?startapp=caps_lab`. Tap **Check reference shots** on both devices. Expect **13 / 13 match Node**. Record any differing shot and step.
-- [ ] Check the 47% hint at the start and after goals, then full power on the next turn. Try soft, medium and full power from each side, both corners and the keeper. Check 48 px full pull, 40 px side margins and 24 px pick radius. Try a tap, returning to the cap and interrupting the gesture. Check that the view stays open and the turn is preserved.
+- [ ] Check the 46% hint at the start and after goals, then full power on the next turn. Try soft, medium and full power from each side, both corners and the keeper. Check 48 px full pull, 40 px side margins and 24 px pick radius. Try a tap, returning to the cap and interrupting the gesture. Check that the view stays open and the turn is preserved.
 - [ ] Try both `/caps` in the group and an inline challenge. **Join** and **Play vs bot** should be available on the invitation.
 - [ ] Accept with the second account. Verify own goal at the bottom, alternate turns, matching positions after rotation and a single replay. Check the score, feedback where supported and the next kick-off after each goal.
 - [ ] Leave the second device in the background for a shot, check the group turn reminder and return. Confirm the latest board. Check that both players receive fresh moves through the tunnel.

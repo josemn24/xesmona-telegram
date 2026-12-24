@@ -176,7 +176,7 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
     expect(await statePublic(id)).toBe(false);
     let version = start!.version;
     // No shot before both formations are in, and only the four offered formations.
-    expect((await post(id, version, { cap: 3, dx: 300, dy: -350 })).status).toBe(422);
+    expect((await post(id, version, { cap: 3, dx: 300, dy: -340 })).status).toBe(422);
     expect((await post(id, version, { formation: 'f3' })).status).toBe(422);
     // Ben chooses first: the row stays private and Ada's view doesn't show his choice.
     expect((await post(id, version, { formation: 'diamond' }, ben)).status).toBe(200);
@@ -195,7 +195,7 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
     expect(await statePublic(id)).toBe(true);
     for (const [i, user] of [ada, ben, ada].entries()) {
       const move =
-        i === 2 ? await winningChance(id, state) : { cap: 3, dx: i === 0 ? 470 : -800, dy: 0 };
+        i === 2 ? await winningChance(id, state) : { cap: 3, dx: i === 0 ? 460 : -800, dy: 0 };
       const response = await post(id, version, move, user);
       expect(response.status).toBe(200);
       const saved = (await response.json()) as GameSnapshot<State>;
@@ -269,7 +269,7 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
     });
     expect(kickoff.state.caps).toHaveLength(10);
     expect(await statePublic(id)).toBe(true);
-    let move = { cap: 3, dx: 300, dy: -350 };
+    let move = { cap: 3, dx: 300, dy: -340 };
     const human = applyMove(kickoff.state, 0, move);
     if (!human.ok) throw Error(human.reason);
     const shoot = (version: number) => post(id, version, move);

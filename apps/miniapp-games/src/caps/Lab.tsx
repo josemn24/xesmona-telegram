@@ -614,7 +614,7 @@ export default function Lab() {
         </div>
         <div className="flex items-center gap-2 text-xs">
           <button className="flex-1 rounded-xl bg-tg-surface py-2" onClick={() => practice(true)}>
-            Kick-off · 47%
+            Kick-off · 46%
           </button>
           <button className="flex-1 rounded-xl bg-tg-surface py-2" onClick={() => practice(false)}>
             Normal · 100%

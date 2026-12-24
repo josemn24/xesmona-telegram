@@ -1,5 +1,5 @@
 // Kick-off stress scan (ADR 0023, point 8). Run separately from CI with CAPS_BALANCE=1; it takes a
-// few minutes. It looks for direct goals from kick-off at the 470 limit for every formation pair:
+// few minutes. It looks for direct goals from kick-off at the 460 limit for every formation pair:
 // every cap, rays around the ball, contact points towards goal targets and random shots, plus a
 // sweep of straight central shots. It reports the ball's deepest rest position, so a change to
 // formations or physics that brings the ball closer to the line shows up.

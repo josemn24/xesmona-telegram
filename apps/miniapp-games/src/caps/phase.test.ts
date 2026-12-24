@@ -65,9 +65,9 @@ describe('footerHint', () => {
 
   it("reveals the opponent's formation until the round's first shot", () => {
     // Ada kicks off: she also gets the power limit.
-    expect(footerHint(seen(kickoff, 0), null, true)).toBe('vs Diamond · 47% max power');
+    expect(footerHint(seen(kickoff, 0), null, true)).toBe('vs Diamond · 46% max power');
     expect(footerHint(seen(kickoff, 1), null, false)).toBe('Ada plays Balanced');
-    const shot = play(kickoff, 0, { cap: 3, dx: 300, dy: -350 });
+    const shot = play(kickoff, 0, { cap: 3, dx: 300, dy: -340 });
     expect(footerHint(seen(shot, 1), null, true)).toBe('Pull back a cap and release');
     expect(footerHint(seen(shot, 0), null, false)).toBe('First to 2 goals');
   });
