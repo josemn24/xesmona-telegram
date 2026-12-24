@@ -28,7 +28,7 @@ function valid(p: Position) {
     const r = i === 10 ? BALL : CAP;
     if (!Number.isInteger(a.x) || !Number.isInteger(a.y) || a.x < r || a.x > WIDTH - r)
       return false;
-    const min = i === 10 && a.x > 200 && a.x < 400 ? 1 - BALL : r;
+    const min = i === 10 && a.x > 200 && a.x < 400 ? 0 : r;
     if (a.y < min || a.y > HEIGHT - min) return false;
     if (POSTS.some((b) => distance2(a, b) < (r + POST) ** 2)) return false;
     for (let j = 0; j < i; j++) if (distance2(a, pieces[j]!) < (r + CAP) ** 2) return false;
@@ -73,13 +73,32 @@ describe('ADR 0022', () => {
       }
       if (name === 'on the line') expect(result.goal).toBeNull();
     }
-    for (const y of [-18, -17.9, HEIGHT + 18]) {
+    for (const y of [0, 0.1, HEIGHT - 0.1, HEIGHT]) {
       const before = kickoff();
       before.ball = { x: 300, y };
       const result = simulate(before, { seat: 0, cap: 2, dx: 50, dy: 0 });
       expect(result.goal).toBeNull();
       expect(valid(result.end)).toBe(true);
     }
+  });
+  it('counts a goal when the centre of the ball crosses either line', () => {
+    for (const [y, goal] of [
+      [-0.1, 0],
+      [HEIGHT + 0.1, 1],
+    ] as const) {
+      const before = { ...kickoff(), ball: { x: 300, y } };
+      expect(simulate(before, { seat: 0, cap: 2, dx: 50, dy: 0 }).goal).toBe(goal);
+    }
+  });
+  it('never leaves a slow ball resting inside the goal', () => {
+    const { before } = examples.find((e) => e.name === 'goal')!;
+    const goals = new Set<number | null>();
+    for (let dy = -720; dy <= -100; dy++) {
+      const { end, goal } = simulate(before, { seat: 0, cap: 0, dx: 0, dy });
+      goals.add(goal);
+      if (goal === null) expect(end.ball.y, `power ${-dy}`).toBeGreaterThanOrEqual(0);
+    }
+    expect(goals).toEqual(new Set([0, null]));
   });
   it('keeps legal integer positions after long deterministic sequences', () => {
     let position = kickoff();

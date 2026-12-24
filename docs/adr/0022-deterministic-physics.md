@@ -65,13 +65,19 @@ the position after the shot. On its own that's not enough to animate the opponen
    fraction, rounding errors don't build up from one turn to the next, and the state survives
    `jsonb` and JSON unchanged.
 5. **Goals end the simulation.** The ball's crossing of a goal line is checked in every substep,
-   in the doubles, before any rounding: the moment it is wholly over the line between the posts,
-   the simulation stops and the goal counts. "Wholly over" is strict: the centre more than one
-   ball radius past the line. A ball that stops short of that is in play, and the rounding and
-   separation in point 4 never move a ball at rest to or past that threshold, so they never make
-   a goal, and a ball on the line is never counted at the start of the next shot. The separation
-   keeps every piece inside the pitch. For caps, the goal mouths are walls, so a cap never enters
-   a goal.
+   in the doubles, before any rounding: the moment its centre is past the line between the posts,
+   the simulation stops and the goal counts. The comparison is strict: a ball that stops with its
+   centre on the line is in play, and the rounding and separation in point 4 never move a ball at
+   rest past the line, so they never make a goal, and a ball on the line is never counted at the
+   start of the next shot. The separation keeps every piece inside the pitch. For caps, the goal
+   mouths are walls, so a cap never enters a goal.
+
+   **Changed 2026-12-24.** The ball first had to be wholly over the line, its centre more than one
+   radius past it. A ball could stop just short of that, almost out of the caps' reach, and the
+   match stalled. Letting caps into the goals was rejected: a cap (64 units wide) doesn't fit
+   behind the ball in a goal 50 deep, so it couldn't clear it, and it could park there and block
+   the goal. A game saved with the ball past the line under the old rule scores on its next shot.
+
 6. **It always stops.** Every piece slows down by friction each step and stops below a minimum
    speed. A step cap (about 10 seconds of game time) ends any simulation that hasn't stopped by
    then: every piece stops where it is. The cap also bounds how long a replay lasts.
@@ -91,7 +97,7 @@ the position after the shot. On its own that's not enough to animate the opponen
    Mirroring provides the other six outfield positions. Only a goal advances the
    generator during play. A local prediction and a bot reply therefore share the same
    restart even when both moves arrive in one update. No random draws occur in
-   `simulate` or `applyMove`. The `isKickoff` flag determines the 470 limit. Open
+   `simulate` or `applyMove`. The `isKickoff` flag determines the kick-off limit (460 since 2026-12-24). Open
    play keeps the 1,000 limit and the same velocity scale throughout.
 
 8. **The server's result wins.** When an animation ends, the Mini App shows the state it received,

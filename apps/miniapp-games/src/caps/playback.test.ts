@@ -146,7 +146,7 @@ describe('Cap Football timeline', () => {
     expect(view.shown.state.score).toEqual([0, 0]);
     expect(sample(run, goal.state, run.duration - 0.01).crossed).toBe(false);
     const crossing = sample(run, goal.state, run.duration);
-    expect(crossing.position.ball.y).toBeLessThan(-18);
+    expect(crossing.position.ball.y).toBeLessThan(0);
     expect(crossing.done).toBe(false);
     const scored = playback(view, { type: 'crossed', shot });
     expect(scored.shown.state.score).toEqual([1, 0]);
@@ -168,7 +168,7 @@ describe('Cap Football against the bot', () => {
   };
   const kick = finish;
   const human = { ...match, state: step(match, kick).state };
-  const reply = { ...match, version: 2, state: step(human, { cap: 3, dx: -350, dy: 310 }).state };
+  const reply = { ...match, version: 2, state: step(human, { cap: 3, dx: -340, dy: 300 }).state };
   const predictGoal = () => playback(open(match), { type: 'prediction', snapshot: human });
   const confirm = (view: ReturnType<typeof open>) =>
     playback(view, { type: 'confirmed', snapshot: structuredClone(reply) });

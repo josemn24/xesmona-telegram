@@ -25,14 +25,14 @@ and let go, choosing direction and strength. The cap slides, hits the ball and o
 everything bounces off the others and the side walls until it all stops. Then it's the other
 player's turn.
 
-- **Goal:** the ball wholly over the goal line, between the posts. It counts the moment the
+- **Goal:** the centre of the ball over the goal line, between the posts. It counts the moment the
   ball crosses, during the simulation, which ends there: a ball that goes in and would bounce
   back out is still a goal. An own goal counts for the other player. After a goal the pieces go
   back to the kick-off formation and the turn passes as after any shot, so the other player
   kicks off: after a normal goal that is the player who conceded, after an own goal the player
   who got the point. Nobody ever shoots twice in a row.
-- **A ball on the line is not a goal.** A ball that stops part of the way over the line stays
-  in play where it is; a cap at the goal mouth can still reach it (see
+- **A ball on the line is not a goal** until its centre crosses it. A ball that stops short of
+  that stays in play where it is, and a cap at the goal mouth can reach it (see
   [The pitch](#the-pitch)).
 - **Caps stay out of the goals.** For caps, the goal mouth is a wall: only the ball can go in, so
   no cap can park inside a goal and block it.
@@ -43,7 +43,7 @@ player's turn.
 - **One shot per turn,** whatever happens: no extra turn for touching the ball or scoring.
 - **Kick-off.** Two people alternate the first shot each round. Against the bot, the human
   starts every round (ADR 0005). After a goal, the turn passes as usual.
-  The first shot of each round and each restart after a goal have **47% maximum power**.
+  The first shot of each round and each restart after a goal have **46% maximum power**.
   Even a miss restores full power for the next turn. Goals still count under the usual rules.
 
 The target is a match of a few minutes. Measure this with two people before adjusting the
@@ -73,12 +73,16 @@ The turn is only in the drawing: before sending a shot, seat 1's Mini App turns 
 (`(dx, dy)` on screen is `(−dx, −dy)` on the pitch), so moves, states and replays are always in
 pitch coordinates.
 
-**The ball on the line.** The ball is a goal once it is wholly over the line: its centre more
-than 18 units past it, strictly. A ball that stops with its centre between 0 and 18 units past
-the line is in play. A cap stops at the goal mouth with its centre 32 units in front of the
-line, so it can still touch that ball (32 + 18 = 50, the sum of the radii, is the farthest it
-reaches). When the engine rounds the positions at rest, it never moves the ball to or past the
-goal threshold (ADR 0022).
+**The ball on the line.** The ball is a goal once its centre is past the line, strictly. A ball
+that stops with its centre on the line or short of it is in play. A cap stops at the goal mouth
+with its centre 32 units in front of the line, so it reaches a ball on the line comfortably
+(32 + 18 = 50, the sum of the radii, is the farthest it reaches). When the engine rounds the
+positions at rest, it never moves the ball past the line (ADR 0022).
+
+Until 2026-12-24 the ball had to be wholly over, its centre more than 18 units past. A ball could
+then stop up to 17 units inside the goal, where only a cap almost straight in front could touch
+it, and matches stalled for dozens of shots
+([measurements](../spikes/cap-football-results.md#goal-line)).
 
 **Kick-off.** Each team starts in the formation its player chose (see
 [Formations](#formations)): the ball at (300, 500), the keeper fixed at (300, 928) for seat 0,
@@ -110,7 +114,7 @@ Everything is at rest between turns, so the state has positions and no velocitie
 A move is a shot, stored as `{ cap: 0..4, dx, dy }`: one of the mover's own caps (numbered from
 the mover's side: `cap` is piece `cap` for seat 0 and piece `5 + cap` for seat 1) and the flick
 as a vector in pitch coordinates (see [The pitch](#the-pitch)), integers. Its length is the strength:
-32 through 470 at kick-off and 32 through 1,000 in open play. The engine compares
+32 through 460 at kick-off and 32 through 1,000 in open play. The engine compares
 `dx² + dy²` to the squared bounds for the current state. The Mini App scales the full
 gesture to that range. The server rejects longer vectors without spending the turn. `applyMove` refuses `not_your_turn`, `finished`, `invalid_cap`,
 `too_weak` and `too_strong`.
@@ -174,7 +178,7 @@ confirmations share a single replay. A reconnect or a gap skips to the saved sta
    between 300 and 400 units. A truncated line never ends in a contact ring.
    The guide changes only the display. The lab retains the other presets for comparison.
 
-   **Dragging near the edge.** The hint reads **Kick-off · 47% max power** when the
+   **Dragging near the edge.** The hint reads **Kick-off · 46% max power** when the
    player can take a kick-off. The arrow shows absolute power through length and colour.
    All turns use the same pull sensitivity. At the kick-off limit the arrow stops growing,
    **MAX** appears beside the cap and supported devices give one light pulse per drag.
@@ -276,8 +280,8 @@ kick-off from before formations.
 - **Default:** Balanced. It is the weakest formation against the others (44–46 points per 100
   games), but its mirror match, the most common, stays balanced.
 - **Vs bot:** the bot chooses at random, never from the human's choice, in the same save.
-- **Kick-off limit:** stays at 47%. At 49% direct goals come back
-  ([measurements](../spikes/cap-football-results.md#formations)).
+- **Kick-off limit:** 46%, lowered from 47% with the goal-line rule: at 47% a few straight
+  central kick-offs crossed the line ([measurements](../spikes/cap-football-results.md#goal-line)).
 - **Visibility:** the state is hidden while formations are chosen (`viewFor`) and public again
   after (`isPublic`). From then on, broadcasts carry the state and the player's own shot is still
   animated at once.
@@ -299,7 +303,7 @@ rules of its own:
   including the goal celebration and the walk back to the formation. The server knows the exact
   length from the deterministic simulation (ADR 0022).
 - **Running out of time gives the opponent a goal,** not the match. The pieces go back to the
-  kick-off formation, the player who ran out kicks off (47% power), and both clocks gain
+  kick-off formation, the player who ran out kicks off (46% power), and both clocks gain
   30 seconds. It is not a shot. If it is the opponent's second goal, they win, and the chat
   says "The deciding goal came from a timeout". The Mini App shows a "TIME!" banner over the pitch,
   then the walk back, and a player can't shoot before their own clock starts. The server
@@ -321,7 +325,7 @@ for one of the bot's five caps. The same rules validate every human and bot shot
 | Hard   |           ±1.5° |             975 | Simulate up to 25 candidates      |
 
 Power and angle are nominal values before integer rounding. Errors are uniform. All
-levels apply the 470 kick-off limit before evaluating shots. Only the server draws
+levels apply the 460 kick-off limit before evaluating shots. Only the server draws
 the errors. Clients replay the saved vector.
 
 **Easy and Normal.** Geometric play looks for an open path to the contact point and
@@ -413,7 +417,7 @@ The table reports total simulation time and ball path length for each stock pres
 
 - [Physics and rules](../../packages/games/src/caps/) are exported as `@xesmona/games/caps`.
   The engine uses 120 steps per second, at most 1,200 steps per shot and a vector length of
-  32–470 at kick-off or 32–1,000 otherwise. Each step is split using the total kinetic energy and the lightest disc's mass.
+  32–460 at kick-off or 32–1,000 otherwise. Each step is split using the total kinetic energy and the lightest disc's mass.
   The simulation accepts only the operations in [ADR 0022](../adr/0022-deterministic-physics.md).
 - [The Mini App](../../apps/miniapp-games/src/caps/) shares the pitch and playback between
   both match modes and the development lab. Open `/apps/games/?capsLab=1` locally or

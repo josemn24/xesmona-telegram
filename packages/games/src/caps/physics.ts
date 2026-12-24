@@ -160,13 +160,13 @@ function read(discs: Disc[]): Position {
 
 function within(p: Point, r: number) {
   p.x = clamp(Math.round(p.x), r, WIDTH - r);
-  // A non-goal may rest over the line. Never round the centre onto the goal threshold.
-  const inset = r === BALL && inMouth(p.x) ? 1 - BALL : r;
+  // A non-goal may rest with its centre up to the goal line, never past it (that is a goal).
+  const inset = r === BALL && inMouth(p.x) ? 0 : r;
   p.y = clamp(Math.round(p.y), inset, HEIGHT - inset);
 }
 
 function free(point: Point, r: number, discs: Disc[], count: number) {
-  const inset = r === BALL && inMouth(point.x) ? 1 - BALL : r;
+  const inset = r === BALL && inMouth(point.x) ? 0 : r;
   if (point.x < r || point.x > WIDTH - r || point.y < inset || point.y > HEIGHT - inset)
     return false;
   for (const post of POSTS) if (distance2(point, post) < square(r + POST)) return false;
@@ -289,7 +289,9 @@ export function simulate(
         walls(p, tuning, observer);
         posts(p, tuning.bounce);
       }
-      if (inMouth(ball.x) && (ball.y < -BALL || ball.y > HEIGHT + BALL)) {
+      // A goal once the centre crosses the line: caps can't enter the goal, so a ball resting
+      // deeper would be nearly out of reach (ADR 0022).
+      if (inMouth(ball.x) && (ball.y < 0 || ball.y > HEIGHT)) {
         const end = read(discs);
         frame?.(end);
         return { end, steps: step, goal: ball.y < 0 ? 0 : 1, goalStep: step };

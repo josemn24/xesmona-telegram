@@ -45,7 +45,7 @@ describe('Cap Football', () => {
   });
   it.each([0, 1] as const)('limits only the first shot of seat %i, even if it misses', (seat) => {
     const start = initialState(seat);
-    expect(maxShot(start)).toBe(470);
+    expect(maxShot(start)).toBe(460);
     expect(applyMove(start, seat, { cap: 3, dx: 871, dy: -491 })).toEqual({
       ok: false,
       reason: 'too_strong',
@@ -125,7 +125,7 @@ describe('Cap Football', () => {
       expect(outcome(s)).toBeNull();
       expect(s).toEqual(goal(own));
       expect(s.caps).not.toEqual(initialState(0, undefined, 1234).caps);
-      expect(applyMove(s, s.turn, { cap: 2, dx: 470, dy: 1 })).toEqual({
+      expect(applyMove(s, s.turn, { cap: 2, dx: 460, dy: 1 })).toEqual({
         ok: false,
         reason: 'too_strong',
       });

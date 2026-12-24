@@ -54,7 +54,7 @@ it('limits the bot reply after a human goal and replays the predicted formation'
   const last = result.save.state.last as LastShot;
   expect(result.save.state.score).toEqual([1, 0]);
   expect(last.before).toEqual({ caps: prediction.state.caps, ball: prediction.state.ball });
-  expect(Math.hypot(last.dx, last.dy)).toBeLessThanOrEqual(470);
+  expect(Math.hypot(last.dx, last.dy)).toBeLessThanOrEqual(460);
   expect(result.save.state.isKickoff).toBe(false);
 });
 it('saves the human formation and the bot’s in one change, then waits for the human kick-off', () => {
