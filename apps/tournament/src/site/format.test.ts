@@ -45,6 +45,15 @@ describe('statusLabel', () => {
       text: 'Abierto · quedan 5 h 00 min',
       tone: 'live',
     });
+    expect(
+      statusLabel({ kind: 'open', start, recommended: deadline, msLeft: HOUR }, start).text,
+    ).toBe('Abierto');
+    expect(statusLabel({ kind: 'late', start }, deadline).text).toBe(
+      'Pendiente · aún se puede jugar',
+    );
+    expect(statusLabel({ kind: 'waiting', for: 'tiebreak' }, 0).text).toBe(
+      'Pendiente del desempate',
+    );
     expect(statusLabel({ kind: 'overdue', start, deadline }, deadline).tone).toBe('warning');
     expect(statusLabel({ kind: 'played' }, 0)).toEqual({ text: 'Jugado', tone: 'done' });
     expect(statusLabel({ kind: 'waiting', for: 'ties' }, 0).text).toBe(
@@ -61,6 +70,21 @@ describe('formatWindow', () => {
     );
     expect(formatWindow({ kind: 'unscheduled' }, MADRID)).toBeUndefined();
     expect(formatWindow({ kind: 'played' }, MADRID)).toBeUndefined();
+  });
+});
+
+describe('formatWindow for the league', () => {
+  it('shows the recommended limit, then the closing date', () => {
+    const recommended = start + 24 * HOUR;
+    expect(formatWindow({ kind: 'upcoming', start, recommended }, MADRID)).toBe(
+      'jue 10 dic, 20:00 · recomendado hasta el vie 11 dic, 20:00',
+    );
+    expect(formatWindow({ kind: 'late', start, leagueDeadline: recommended }, MADRID)).toBe(
+      'hasta el vie 11 dic, 20:00',
+    );
+    expect(formatWindow({ kind: 'late', start }, MADRID)).toBe(
+      'hasta que empiecen las eliminatorias',
+    );
   });
 });
 

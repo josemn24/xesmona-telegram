@@ -15,7 +15,16 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/miniapp-*/**/*.{ts,tsx}', 'apps/tournament/src/**/*.{ts,tsx}'],
+    // Runs in the recorded page, not in Node.
+    files: ['apps/video-capture/src/virtual-time.js'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
+  {
+    files: [
+      'apps/miniapp-*/**/*.{ts,tsx}',
+      'apps/tournament/src/**/*.{ts,tsx}',
+      'apps/tournament-video/src/**/*.{ts,tsx}',
+    ],
     languageOptions: { globals: { ...globals.browser } },
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,

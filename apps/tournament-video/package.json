@@ -1,0 +1,31 @@
+{
+  "name": "@xesmona/tournament-video",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "assets": "tsx scripts/assets.ts",
+    "studio": "pnpm run assets && remotion studio",
+    "render": "pnpm run assets && remotion render invitation out/invitation.mp4",
+    "draft": "pnpm run assets && remotion render draft out/draft.mp4 --scale=0.5",
+    "render:competitive": "pnpm run assets && remotion render competitive out/competitive.mp4",
+    "draft:competitive": "pnpm run assets && remotion render competitive-draft out/competitive-draft.mp4 --scale=0.5",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/roboto-serif": "^5.3.1",
+    "@remotion/cli": "4.0.551",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.551"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "^19.3.0",
+    "@xesmona/config": "workspace:*",
+    "tsx": "^4.23.15",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

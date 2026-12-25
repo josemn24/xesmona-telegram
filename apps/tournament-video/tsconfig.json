@@ -1,0 +1,8 @@
+{
+  "extends": "@xesmona/config/tsconfig.node.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx"
+  },
+  "include": ["src", "scripts", "remotion.config.ts"]
+}

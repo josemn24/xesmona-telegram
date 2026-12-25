@@ -4,9 +4,10 @@
 import { PLAYERS } from './sample';
 
 export const LEAGUE = {
-  name: 'Friends Cup',
+  name: 'Xes Games',
   timeZone: 'Europe/Madrid',
   windowHours: 24,
+  leagueDeadline: '2027-01-24T20:00:00+01:00',
   players: PLAYERS,
   // Draw: pnpm --filter @xesmona/tournament schedule --seed 20270111 --rounds 7 --from 2027-01-11 --time 20:00 --days mon,tue,thu,fri --games four,walls,wallsrace,boxes,fleet
   rounds: [

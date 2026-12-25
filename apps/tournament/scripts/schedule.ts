@@ -4,8 +4,8 @@
 // `matches` to paste into src/data/tournament.ts; nothing is computed on build, so a change to
 // the code can never move a match. Run it again with the same options to repeat the draw.
 //
-//   pnpm --filter @xesmona/tournament schedule --seed 2027 --rounds 7 --from 2027-01-11 \
-//     --time 20:00 --days mon,tue,thu,fri --games four,walls,wallsrace,boxes,fleet
+//   pnpm --filter @xesmona/tournament schedule --seed 2027 --rounds 6 --from 2027-01-11 \
+//     --time 20:00 --days mon,tue,thu,fri --games four,walls,wallsrace,boxes,fleet,caps
 import { parseArgs } from 'node:util';
 import { tournament } from '../src/data/tournament';
 import { roundRobin, shuffle } from '../src/rules/schedule';
@@ -15,7 +15,7 @@ import { GAMES, type CompetitiveGame } from '../src/rules/types';
 const { values } = parseArgs({
   options: {
     seed: { type: 'string' },
-    rounds: { type: 'string', default: '7' },
+    rounds: { type: 'string', default: '6' },
     from: { type: 'string' },
     time: { type: 'string', default: '20:00' },
     days: { type: 'string', default: 'mon,tue,thu,fri' },

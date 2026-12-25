@@ -42,6 +42,14 @@ describe('roundRobin', () => {
     }
   });
 
+  it.each([14, 16, 18])('gives %i players 6 rounds, 3 of them at home', (n) => {
+    const some = Array.from({ length: n }, (_, i) => `p${i + 1}`);
+    const matches = roundRobin(some, 6).flat();
+    expect(matches).toHaveLength((n / 2) * 6);
+    expect(new Set(matches.map((m) => pair(m.home, m.away))).size).toBe(matches.length);
+    for (const p of some) expect(matches.filter((m) => m.home === p)).toHaveLength(3);
+  });
+
   it('leaves rounds 1 to 7 unchanged when 9 are asked for', () => {
     expect(roundRobin(players, 9).slice(0, 7)).toEqual(schedule);
   });

@@ -1,12 +1,18 @@
 // What the page shows, computed once per render from the data file and the current time.
 import { bracket, type Bracket } from '../rules/bracket';
 import { standings, type StandingsRow } from '../rules/standings';
-import { matchStatus, startOf, toMillis, type MatchStatus } from '../rules/time';
+import {
+  leagueDeadlineOf,
+  leagueStatus,
+  startOf,
+  toMillis,
+  type LeagueStatus,
+} from '../rules/time';
 import type { Match, Round, Tournament } from '../rules/types';
 
 export interface MatchView<P extends string = string> {
   match: Match<P>;
-  status: MatchStatus;
+  status: LeagueStatus;
   /** Moved away from its round's start time. */
   moved: boolean;
 }
@@ -20,51 +26,66 @@ export interface RoundView<P extends string = string> {
 export interface View<P extends string = string> {
   table: StandingsRow<P>[];
   rounds: RoundView<P>[];
-  /** The round the page opens: the first with an open match, else the first not finished. */
+  /**
+   * The round the page opens: the last one started, or the next once that one is finished.
+   * Matches left behind in earlier rounds don't hold it back: they are in `pending`.
+   */
   currentRound: number | undefined;
+  /** Matches past their recommended day without a result, oldest round first. */
+  pending: MatchView<P>[];
   latest: MatchView<P>[];
   bracket: Bracket<P>;
 }
 
 export function buildView<P extends string>(tournament: Tournament<P>, now: number): View<P> {
   const table = standings(tournament);
+  const leagueDeadline = leagueDeadlineOf(tournament);
   const rounds = tournament.rounds.map((round) => {
     const matches = tournament.matches
       .filter((match) => match.round === round.number)
       .map((match) => ({
         match,
-        status: matchStatus(
+        status: leagueStatus(
           startOf(match, tournament.rounds),
           match.result !== undefined,
           now,
           tournament.windowHours,
+          leagueDeadline,
         ),
         moved: match.start !== undefined && match.start !== round.start,
       }));
     return { round, matches, played: matches.filter((m) => m.match.result !== undefined).length };
   });
 
-  const withOpen = rounds.find((r) => r.matches.some((m) => m.status.kind === 'open'));
-  const unfinished = rounds.find((r) => r.played < r.matches.length);
-  const currentRound = (withOpen ?? unfinished ?? rounds.at(-1))?.round.number;
+  const hasStarted = ({ round, matches }: RoundView<P>) =>
+    round.start !== undefined
+      ? toMillis(round.start) <= now
+      : matches.some((m) => !['unscheduled', 'upcoming'].includes(m.status.kind));
+  const last = rounds.findLastIndex(hasStarted);
+  const lastStarted = rounds[last];
+  const finished = lastStarted !== undefined && lastStarted.played === lastStarted.matches.length;
+  const current = lastStarted && !finished ? lastStarted : (rounds[last + 1] ?? lastStarted);
 
   return {
     table,
     rounds,
-    currentRound,
+    currentRound: current?.round.number,
+    pending: rounds
+      .flatMap((r) => r.matches)
+      .filter((m) => m.status.kind === 'late' || m.status.kind === 'overdue'),
     latest: latestResults(rounds, tournament.rounds),
     bracket: bracket(tournament, table, now),
   };
 }
 
-/** The most recent results first, by start time (a moved match by its own). */
+/** The most recent results first, by when they were played, else by start time. */
 export function latestResults<P extends string>(
   rounds: readonly RoundView<P>[],
   allRounds: readonly Round[],
   count = 6,
 ): MatchView<P>[] {
   const startMs = (view: MatchView<P>) => {
-    const start = startOf(view.match, allRounds);
+    const start = view.match.playedAt ?? startOf(view.match, allRounds);
     return start === undefined ? 0 : toMillis(start);
   };
   return rounds

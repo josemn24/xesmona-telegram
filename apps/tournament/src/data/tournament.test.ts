@@ -1,14 +1,13 @@
 // Checks the real data file, so a hand edit that breaks it fails `pnpm check` before a deploy,
 // and every sample scenario at the moment it describes.
 import { describe, expect, it } from 'vitest';
-import { missingGames } from '../rules/checks';
+import { dateProblems, GAME_LINK, missingGames } from '../rules/checks';
 import { startOf, toMillis } from '../rules/time';
 import { defineTournament, type TieRecord, type Tournament } from '../rules/types';
 import { SAMPLES } from './samples';
 import { tournament as real } from './tournament';
 
 const START = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2}|Z)$/;
-const LINK = /^https:\/\/t\.me\/(c\/\d+|\w+)\/\d+$/;
 
 const cases: [string, Tournament, number][] = [
   ['the data file', real, Date.now()],
@@ -61,6 +60,8 @@ describe.each(cases)('%s', (_, tournament, now) => {
       ...matches.map((m) => m.start),
       ...Object.values(knockout.stages).map((s) => s.start),
       ...Object.values(knockout.ties).map((t) => t.start),
+      ...matches.map((m) => m.playedAt),
+      tournament.leagueDeadline,
     ].filter((s): s is string => s !== undefined);
     for (const start of starts) {
       expect(start).toMatch(START);
@@ -76,6 +77,10 @@ describe.each(cases)('%s', (_, tournament, now) => {
     }
   });
 
+  it('has dates that fit the format', () => {
+    expect(dateProblems(tournament, now)).toEqual([]);
+  });
+
   it('announces the game of every round and stage before it starts', () => {
     expect(missingGames(tournament, now)).toEqual([]);
   });
@@ -85,7 +90,7 @@ describe.each(cases)('%s', (_, tournament, now) => {
       ...matches.map((m) => m.link),
       ...Object.values(knockout.ties).flatMap((t) => (t.games ?? []).map((g) => g.link)),
     ].filter((l) => l !== undefined);
-    for (const link of links) expect(link).toMatch(LINK);
+    for (const link of links) expect(link).toMatch(GAME_LINK);
   });
 
   it('ends each knockout tie at its first decisive game', () => {
@@ -94,6 +99,9 @@ describe.each(cases)('%s', (_, tournament, now) => {
       const decisive = games.findIndex((g) => g.result !== 'draw');
       if (decisive !== -1) expect(games.length, id).toBe(decisive + 1);
       if (tie.noShow) expect(decisive, `${id}: a no-show and a winner`).toBe(-1);
+      if (tie.deadlinePassed) {
+        expect(decisive === -1 && !tie.noShow, `${id}: closed by deadline and decided`).toBe(true);
+      }
     }
   });
 
@@ -110,7 +118,7 @@ describe('the data file types', () => {
     const stages = {
       quarter: { game: 'four' },
       semi: { game: 'four' },
-      final: { game: 'four' },
+      final: { game: 'caps' },
     } as const;
     defineTournament({
       name: 'x',

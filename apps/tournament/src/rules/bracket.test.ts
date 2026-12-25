@@ -95,13 +95,30 @@ describe('bracket', () => {
     });
   });
 
-  it('sends the better-placed player through after a no-show or the deadline', () => {
+  it('waits for a tiebreak, not the league, when only a shared place is left', () => {
+    const b = bracket(data(), rows([4, 5]), now);
+    expect(b).toMatchObject({ provisional: true, leagueOver: true });
+    expect(tie(b, 'qf1').status).toEqual({ kind: 'waiting', for: 'tiebreak' });
+    expect(bracket(data({}, pending), rows([4, 5]), now).leagueOver).toBe(false);
+  });
+
+  it('sends a player through after a no-show, or a deadline the organiser confirms', () => {
     const noShow = bracket(data({ qf2: { noShow: 'home' } }), rows(), now);
     expect(tie(noShow, 'qf2')).toMatchObject({ winner: 'p5', decidedBy: 'noShow' });
 
     const late = Date.parse(QF_START) + 25 * HOUR;
-    const b = bracket(data({ qf3: { games: [{ result: 'draw' }] } }), rows(), late);
-    expect(tie(b, 'qf3')).toMatchObject({ winner: 'p2', decidedBy: 'deadline' });
+    // Past the deadline alone decides nothing: the result may not be written down yet.
+    const games = [{ result: 'draw' }] as const;
+    const unconfirmed = bracket(data({ qf3: { games } }), rows(), late);
+    expect(tie(unconfirmed, 'qf3').winner).toBeUndefined();
+    expect(tie(unconfirmed, 'qf3').status.kind).toBe('overdue');
+
+    const confirmed = data({ qf3: { games, deadlinePassed: true } });
+    expect(tie(bracket(confirmed, rows(), late), 'qf3')).toMatchObject({
+      winner: 'p2',
+      decidedBy: 'deadline',
+    });
+    expect(tie(bracket(confirmed, rows(), now), 'qf3').winner).toBeUndefined();
   });
 
   it('uses a moved start time for the deadline', () => {

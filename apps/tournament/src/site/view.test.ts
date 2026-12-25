@@ -41,7 +41,7 @@ const t = defineTournament({
 });
 
 describe('buildView', () => {
-  it('opens the round with an open match', () => {
+  it('opens the last round started', () => {
     const now = Date.parse('2027-01-12T21:00:00+01:00');
     const view = buildView(t, now);
     expect(view.currentRound).toBe(2);
@@ -50,9 +50,48 @@ describe('buildView', () => {
     expect(view.rounds[2]!.matches[0]!.status.kind).toBe('unscheduled');
   });
 
-  it('falls back to the first unfinished round', () => {
-    const now = Date.parse('2027-01-14T21:00:00+01:00'); // round 2's window is over
-    expect(buildView(t, now).currentRound).toBe(2);
+  it('stays on it past the 24 hours, and lists its late matches', () => {
+    const view = buildView(t, Date.parse('2027-01-14T21:00:00+01:00'));
+    expect(view.currentRound).toBe(2);
+    expect(view.pending.map((m) => [m.match.id, m.status.kind])).toEqual([['r2m1', 'late']]);
+  });
+
+  it('is not held back by a match left behind in an earlier round', () => {
+    const behind = {
+      ...t,
+      matches: t.matches.map((m) =>
+        m.id === 'r1m1' ? { id: m.id, round: m.round, home: m.home, away: m.away } : m,
+      ),
+    };
+    const view = buildView(behind, Date.parse('2027-01-12T21:00:00+01:00'));
+    expect(view.currentRound).toBe(2);
+    expect(view.pending.map((m) => m.match.id)).toEqual(['r1m1']);
+  });
+
+  it('opens the first round before the start, and the next once one is finished', () => {
+    expect(buildView(t, Date.parse('2027-01-10T12:00:00+01:00')).currentRound).toBe(1);
+    const done = {
+      ...t,
+      matches: t.matches.map((m) => (m.id === 'r2m1' ? { ...m, result: 'home' as const } : m)),
+    };
+    expect(buildView(done, Date.parse('2027-01-14T21:00:00+01:00')).currentRound).toBe(3);
+  });
+
+  it('marks unplayed matches overdue once the league closes', () => {
+    const closed = { ...t, leagueDeadline: '2027-01-14T20:00:00+01:00' };
+    const view = buildView(closed, Date.parse('2027-01-14T21:00:00+01:00'));
+    expect(view.pending.map((m) => m.status.kind)).toEqual(['overdue']);
+  });
+
+  it('lists a late match by when it was played', () => {
+    const late = {
+      ...t,
+      matches: t.matches.map((m) =>
+        m.id === 'r1m1' ? { ...m, playedAt: '2027-01-14T18:00:00+01:00' } : m,
+      ),
+    };
+    const view = buildView(late, Date.parse('2027-01-14T21:00:00+01:00'));
+    expect(view.latest.map((m) => m.match.id)).toEqual(['r1m1', 'r1m2', 'r2m2']);
   });
 
   it('lists the latest results first, a moved match by its own start', () => {
