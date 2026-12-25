@@ -47,7 +47,7 @@ describe('The ready lobby', () => {
   it('starts with an empty board and ends once the clocks are set', () => {
     const { state, clocks, lobby } = readyLobbyClip.match;
     expect(lobby).toBe(true);
-    expect(clocks).toEqual([120_000, 120_000]);
+    expect(clocks).toEqual([180_000, 180_000]);
     expect(readyLobbyClip.reached(state, false, false)).toBe(false);
     expect(readyLobbyClip.reached(state, false, true)).toBe(true);
   });
