@@ -121,6 +121,12 @@ export class GameStage extends Stage {
     await this.delivered();
   }
 
+  /** The opponent taps "Ready", in a match that starts in its `lobby`. */
+  async opponentReady() {
+    await this.backend.opponentReady();
+    await this.delivered();
+  }
+
   /** Starts the clock of the player to move, in a match with `clocks`. */
   async startClock() {
     await this.backend.startClock();

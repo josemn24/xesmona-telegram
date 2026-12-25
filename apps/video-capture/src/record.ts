@@ -11,6 +11,7 @@ import { clocksClip } from './scenarios/clocks';
 import { dotsAndBoxesClip } from './scenarios/dots-and-boxes';
 import { fleetClip } from './scenarios/fleet';
 import { fourInARowClip } from './scenarios/four-in-a-row';
+import { readyLobbyClip } from './scenarios/ready-lobby';
 import { wallRaceClip } from './scenarios/wall-race';
 import { standingsClip, bracketClip } from './scenarios/site';
 import { wallsClip } from './scenarios/walls';
@@ -24,6 +25,7 @@ const SCENARIOS: Scenario[] = [
   dotsAndBoxesClip,
   fleetClip,
   clocksClip,
+  readyLobbyClip,
 ];
 
 const SITE_SCENARIOS: SiteScenario[] = [standingsClip, bracketClip];
@@ -180,7 +182,7 @@ function recordMatch(browser: Browser, url: string, { id, match, play, reached }
   };
   return record(browser, id, PHONE, open, async (page, onFrame) => {
     await play(new GameStage(page, backend, onFrame));
-    if (!reached(backend.state, backend.flagged))
+    if (!reached(backend.state, backend.flagged, backend.started))
       throw new Error(`${id}: the match did not go as planned`);
   });
 }

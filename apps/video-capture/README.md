@@ -21,6 +21,7 @@ The clips go to `out/`, which git ignores. It needs `ffmpeg` and Playwright's Ch
 | `dots-and-boxes` | From 2–5 down to 7–5 with four lines in a row                                     |
 | `sink-the-fleet` | Hit, hit and sunk: the opponent's longest ship                                    |
 | `clocks`         | Both clocks in their last seconds: the opponent thinks too long and loses on time |
+| `ready-lobby`    | Both players tap Ready, the 3-second countdown, and the first clock starts        |
 | `standings`      | The site's table: players move up and down over the six rounds                    |
 | `bracket`        | The site's bracket: the losers go out one by one, down to the champion            |
 
@@ -45,5 +46,5 @@ or games, because they aren't decided.
 
 To add a match, write its scenario, add it to `SCENARIOS` in `src/record.ts` and test its moves in
 `src/scenarios/scenarios.test.ts`. For a competitive game, give the match `clocks` and call
-`stage.startClock()`. The ready lobby, Sink the Fleet's setup and Cap Football's goals on time
+`stage.startClock()`, or `lobby` too to start in the ready lobby. Sink the Fleet's setup and Cap Football's goals on time
 aren't supported yet.

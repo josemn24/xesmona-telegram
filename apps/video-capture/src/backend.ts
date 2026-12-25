@@ -13,6 +13,10 @@ import {
 import { runningSeatAfter, timeControlFor } from '@xesmona/games/clock';
 import type { Page, Route, WebSocketRoute } from 'playwright';
 
+/** How long the ready lobby and the countdown to the first clock last (ADR 0019). */
+const LOBBY_MS = 2 * 60_000;
+const COUNTDOWN_MS = 3_000;
+
 export const GAME_ID = '00000000-0000-4000-8000-000000000001';
 /** Never contacted: its WebSocket is answered here. */
 const REALTIME_URL = 'http://realtime.invalid';
@@ -29,6 +33,8 @@ export interface Match {
   you: Seat;
   /** A competitive game: each seat's time left, in ms. The clocks wait for `startClock`. */
   clocks?: [number, number];
+  /** With `clocks`: starts in the ready lobby, where both players tap "Ready" (ADR 0019). */
+  lobby?: boolean;
 }
 
 export class Backend {
@@ -43,6 +49,7 @@ export class Backend {
 
   constructor(private readonly match: Match) {
     this.state = match.state;
+    if (match.lobby && !match.clocks) throw new Error('A lobby needs clocks');
     if (!match.clocks) return;
     const timeControl = timeControlFor(match.engine.type);
     if (!timeControl) throw new Error(`${match.engine.type} has no competitive mode`);
@@ -52,7 +59,7 @@ export class Backend {
       runningSeat: null,
       since: null,
       pause: null,
-      lobby: null,
+      lobby: match.lobby ? { ready: [], deadline: Date.now() + LOBBY_MS } : null,
       endReason: null,
     };
   }
@@ -66,6 +73,11 @@ export class Backend {
   /** The game ended because a player ran out of time. */
   get flagged() {
     return this.clock?.endReason === 'flag';
+  }
+
+  /** The clocks are set: the lobby, if there was one, is over. */
+  get started() {
+    return this.clock !== null && this.clock.since !== null;
   }
 
   /** The page's time: while recording, it only moves with the video's frames. */
@@ -83,7 +95,7 @@ export class Backend {
     return {
       id: GAME_ID,
       gameType: engine.type,
-      status: outcome ? 'finished' : 'playing',
+      status: outcome ? 'finished' : this.clock?.lobby ? 'lobby' : 'playing',
       mode: 'pvp',
       botLevel: null,
       version: this.version,
@@ -129,6 +141,30 @@ export class Backend {
     const runningSeat = runningSeatAfter(this.match.engine, this.state);
     this.clock = { ...this.clock, runningSeat, since: await this.now() };
     this.version++;
+    this.broadcast();
+  }
+
+  /** A player taps "Ready". With both, the lobby ends and the first clock starts in 3 s. */
+  private async ready(seat: Seat) {
+    if (!this.clock?.lobby) throw new Error('This match is not in its lobby');
+    const { lobby } = this.clock;
+    const ready = [...new Set([...lobby.ready, seat])];
+    this.clock =
+      ready.length < 2
+        ? { ...this.clock, lobby: { ...lobby, ready } }
+        : {
+            ...this.clock,
+            lobby: null,
+            runningSeat: runningSeatAfter(this.match.engine, this.state),
+            since: (await this.now()) + COUNTDOWN_MS,
+            pause: 'start',
+          };
+    this.version++;
+  }
+
+  /** The other player is ready: it arrives as a live update. */
+  async opponentReady() {
+    await this.ready(this.match.you === 0 ? 1 : 0);
     this.broadcast();
   }
 
@@ -220,6 +256,7 @@ export class Backend {
         return refuse(422, 'invalid_move');
       }
     }
+    if (path.endsWith('/ready')) await this.ready(this.match.you);
     if (path.endsWith('/flag')) await this.flag();
     return reply(200, this.snapshot());
   }

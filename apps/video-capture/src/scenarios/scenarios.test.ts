@@ -14,6 +14,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { clocksClip } from './clocks';
 import { dotsAndBoxesClip, LINES, position as dots } from './dots-and-boxes';
+import { readyLobbyClip } from './ready-lobby';
 import { fleetClip, position as sea, SHOTS } from './fleet';
 import { JUMP, position as race, SIDESTEP, WALL as RACE_WALL, wallRaceClip } from './wall-race';
 import { opponentDistance, position as track, reply, WALL, wallsClip } from './walls';
@@ -39,6 +40,16 @@ describe('The clocks', () => {
     if (!next.ok) throw new Error(next.reason);
     expect(clocksClip.reached(next.state)).toBe(false);
     expect(clocksClip.reached(next.state, true)).toBe(true);
+  });
+});
+
+describe('The ready lobby', () => {
+  it('starts with an empty board and ends once the clocks are set', () => {
+    const { state, clocks, lobby } = readyLobbyClip.match;
+    expect(lobby).toBe(true);
+    expect(clocks).toEqual([120_000, 120_000]);
+    expect(readyLobbyClip.reached(state, false, false)).toBe(false);
+    expect(readyLobbyClip.reached(state, false, true)).toBe(true);
   });
 });
 
