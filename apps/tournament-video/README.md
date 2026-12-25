@@ -1,4 +1,4 @@
-# Tournament video
+# Tournament videos
 
 Edits the [tournament's invitation video](../../docs/tournament/video/README.md) in code, with
 [Remotion](https://www.remotion.dev): vertical, 1080×1920, 30 frames per second. What it says and
@@ -10,6 +10,12 @@ pnpm --filter @xesmona/tournament-video studio    # preview with a timeline, on 
 pnpm --filter @xesmona/tournament-video render    # the final video: out/invitation.mp4
 pnpm --filter @xesmona/tournament-video draft     # small and quick, with the guide: out/draft.mp4
 ```
+
+The same project makes a second video, about the
+[competitive mode](../../docs/tournament/video/competitive/script.md), with `render:competitive` and
+`draft:competitive`. It also needs the organiser's phone recording in
+`recordings/activate-mode.mp4`, which git ignores: 1080 pixels wide, 30 frames per second, no sound.
+Its voice files are `competitive-01` to `competitive-10`.
 
 It needs `ffmpeg` and the clips of [`apps/video-capture`](../video-capture/README.md), recorded
 first with `pnpm --filter @xesmona/video-capture record`.
@@ -56,8 +62,10 @@ Without the file there is no music.
 - **`src/takes/`** has the picture of each take, and `src/invitation.tsx` puts them in order.
 - **`src/components/`** has what they share: drawings with a slow zoom, clips in a gold frame,
   captions and snow.
-- **Two compositions:** `invitation` is the video, and `draft` is the same with the guide (take,
-  second and missing lines).
+- **Four compositions:** `invitation` and `competitive` are the videos; `draft` and
+  `competitive-draft` are the same with the guide (take, second and missing lines).
+- **`src/video.tsx`** plays the takes of either video; `src/competitive-script.ts`,
+  `src/competitive.tsx` and `src/takes/competitive.tsx` are the second one's.
 
 Two things are placed by hand over the drawings, in % of the picture: the calendar's days
 (`src/takes/calendar.tsx`) and the centre of the clock (`src/takes/clock.tsx`). If a keyframe

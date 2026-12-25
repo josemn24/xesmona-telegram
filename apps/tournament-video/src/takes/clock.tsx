@@ -3,11 +3,12 @@ import { Easing, interpolate, spring, useCurrentFrame } from 'remotion';
 import { Caption } from '../components/caption';
 import { Sound } from '../components/sound';
 import { Still } from '../components/still';
-import type { TakeProps } from '../invitation';
+import type { TakeProps } from '../video';
 import { COLORS, TEXT } from '../theme';
 import { FPS } from '../timeline';
 
-function Hand({ angle, length, width }: { angle: number; length: number; width: number }) {
+/** Of the clock in keyframes/09-clock.png. */
+export function Hand({ angle, length, width }: { angle: number; length: number; width: number }) {
   return (
     <div
       style={{
@@ -28,7 +29,16 @@ function Hand({ angle, length, width }: { angle: number; length: number; width: 
   );
 }
 
-function Message({ text, mine, from }: { text: string; mine?: boolean; from: number }) {
+interface MessageProps {
+  text: string;
+  mine?: boolean;
+  /** When it arrives, in seconds. */
+  from: number;
+  size?: number;
+}
+
+/** A message of a chat between two players. */
+export function Message({ text, mine, from, size = 68 }: MessageProps) {
   const frame = useCurrentFrame() - from * FPS;
   if (frame < 0) return null;
   const shown = spring({ frame, fps: FPS, config: { damping: 16 } });
@@ -38,7 +48,7 @@ function Message({ text, mine, from }: { text: string; mine?: boolean; from: num
         ...TEXT,
         alignSelf: mine ? 'flex-end' : 'flex-start',
         padding: '24px 44px 30px',
-        fontSize: 68,
+        fontSize: size,
         borderRadius: 44,
         [mine ? 'borderBottomRightRadius' : 'borderBottomLeftRadius']: 8,
         color: mine ? COLORS.cream : COLORS.ink,

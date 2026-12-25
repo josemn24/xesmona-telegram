@@ -10,8 +10,13 @@ export const CLIPS = [
   'standings',
   'bracket',
   'clocks',
+  'ready-lobby',
 ] as const;
-export type ClipName = (typeof CLIPS)[number];
+
+/** Recordings of a phone, in recordings/: 1080 pixels wide, 30 frames per second, no sound. */
+export const RECORDINGS = ['activate-mode'] as const;
+
+export type ClipName = (typeof CLIPS)[number] | (typeof RECORDINGS)[number];
 
 /** From docs/tournament/video/references/, without extension. */
 export const KEYFRAMES = [

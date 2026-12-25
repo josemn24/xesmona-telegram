@@ -1,53 +1,14 @@
 // The takes that are a recording with a text over it: 4, 5 and 6.
-import type { ReactNode } from 'react';
-import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame } from 'remotion';
-import type { Look } from '../components/camera';
-import { Caption } from '../components/caption';
-import { Clip, fit } from '../components/clip';
+import { Img, interpolate, spring, staticFile, useCurrentFrame } from 'remotion';
+import { Recording } from '../components/recording';
 import { Sound } from '../components/sound';
-import { Still } from '../components/still';
-import type { TakeProps } from '../invitation';
-import type { ClipName, Media } from '../media';
+import type { TakeProps } from '../video';
 import { COLORS } from '../theme';
 import { FPS, type Crop } from '../timeline';
 
 /** The site without its header, which the caption replaces. */
 const SITE: Crop = { x: 10, y: 205, width: 1060, height: 1715 };
 const CLOCKS: Crop = { x: 30, y: 30, width: 1020, height: 1090 };
-
-interface RecordingProps {
-  clip: ClipName;
-  crop: Crop;
-  media: Media;
-  caption: string;
-  captionSize?: number;
-  camera?: readonly Look[];
-  /** Drawn on the recording, in % of the crop. */
-  children?: ReactNode;
-}
-
-function Recording(props: RecordingProps) {
-  const { clip, crop, media, caption, captionSize = 100, camera, children } = props;
-  return (
-    <>
-      <Still image="02-room" dim={0.65} />
-      <Caption at="top" size={captionSize} from={0.1}>
-        {caption}
-      </Caption>
-      <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', paddingTop: 160 }}>
-        <Clip
-          clip={clip}
-          crop={crop}
-          until={media.clips[clip] ?? 1}
-          camera={camera}
-          {...fit(crop, 1000, 1500)}
-        >
-          {children}
-        </Clip>
-      </AbsoluteFill>
-    </>
-  );
-}
 
 /** The line between the 8th and the 9th, in % of the crop. */
 const CUT = 54.4;

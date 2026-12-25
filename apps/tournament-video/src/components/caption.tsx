@@ -6,7 +6,7 @@ import { RIBBON } from './ribbon';
 interface CaptionProps {
   children: ReactNode;
   /** A smaller line under it. */
-  sub?: string;
+  sub?: string | undefined;
   /** Or how far down it starts, in pixels, to leave a face clear. */
   at?: 'top' | 'bottom' | number;
   /** In seconds from the start of the take. */

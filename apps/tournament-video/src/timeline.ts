@@ -19,6 +19,8 @@ export interface Take {
   /** The storyboard's length. The take gets longer if its voice needs it, never shorter. */
   seconds: number;
   voice: readonly Line[];
+  /** What the background music does, besides going down under the voice. */
+  music?: 'silent' | 'loud';
 }
 
 /** Silence at the start and at the end of a take, around the voice. */
@@ -76,6 +78,8 @@ export const TAKES = [
   {
     id: '7',
     seconds: 4,
+    // "Compromiso" is said in silence.
+    music: 'silent',
     voice: [
       { name: 'take-07-1', text: 'Solo te pedimos una cosa:' },
       { name: 'take-07-2', text: 'compromiso.', pause: 0.7 },
@@ -127,7 +131,7 @@ export const TAKES = [
       { name: 'take-12-2', text: '¿Te apuntas?', pause: 0.6 },
     ],
   },
-  { id: 'end', seconds: 5, voice: [] },
+  { id: 'end', seconds: 5, voice: [], music: 'loud' },
 ] as const satisfies readonly Take[];
 
 export type TakeId = (typeof TAKES)[number]['id'];
@@ -210,7 +214,7 @@ export interface PlannedLine {
 }
 
 export interface PlannedTake {
-  take: Take & { id: TakeId };
+  take: Take;
   /** In frames of the whole video. */
   from: number;
   frames: number;
@@ -223,13 +227,17 @@ export function estimateSeconds(text: string): number {
   return 0.2 + text.split(/\s+/).length / 2.7;
 }
 
-export function planVideo(voice: VoiceFiles): { takes: PlannedTake[]; frames: number } {
+/** Of the invitation, unless given the takes of another video. */
+export function planVideo(
+  voice: VoiceFiles,
+  script: readonly Take[] = TAKES,
+): { takes: PlannedTake[]; frames: number } {
   let from = 0;
-  const takes = TAKES.map((take): PlannedTake => {
+  const takes = script.map((take): PlannedTake => {
     let free = 0;
     // Only real audio makes a take longer or a cue late: an estimate isn't worth moving things for.
     let spokenUntil = 0;
-    const lines = (take.voice as readonly Line[]).map(({ name, text, at, pause = 0 }) => {
+    const lines = take.voice.map(({ name, text, at, pause = 0 }) => {
       const wanted = at ?? (free === 0 ? LEAD : free + pause);
       const start = Math.max(wanted, spokenUntil);
       const audio = voice[name];

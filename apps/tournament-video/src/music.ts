@@ -1,7 +1,7 @@
 // How loud the background music is at each moment, with no React, so the tests can use it too.
-import { FPS, type PlannedTake } from './timeline';
+import { FPS, type PlannedTake, type Take } from './timeline';
 
-/** Where in the song the video starts, in seconds: scripts/assets.ts cuts it there. */
+/** Where in the song the videos start, in seconds: scripts/assets.ts cuts it there. */
 export const MUSIC_START = 0;
 
 // Volumes over a song evened out to the loudness of the voice.
@@ -20,14 +20,15 @@ const between = (value: number) => Math.min(1, Math.max(0, value));
 
 export function musicVolume(takes: readonly PlannedTake[], frame: number): number {
   const seconds = frame / FPS;
-  const startOf = (id: string) => takes.find(({ take }) => take.id === id)!.from / FPS;
-  const silence = startOf('7');
-  const back = startOf('8');
-  const ending = startOf('end');
+  const find = (music: Take['music']) => takes.find(({ take }) => take.music === music);
+  const silent = find('silent');
+  const silence = silent ? silent.from / FPS : Infinity;
+  const back = silent ? (silent.from + silent.frames) / FPS : Infinity;
+  const ending = (find('loud')?.from ?? Infinity) / FPS;
   const last = takes.at(-1)!;
   const end = (last.from + last.frames) / FPS;
 
-  // "Compromiso" is said in silence: it stops dead there, with the ticking.
+  // It stops dead there, with the ticking.
   if (seconds >= silence && seconds < back) return 0;
 
   // How far the nearest line is: 0 while it is said, 1 when the music is free.

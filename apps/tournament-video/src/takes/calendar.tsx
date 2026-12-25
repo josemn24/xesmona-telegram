@@ -4,7 +4,7 @@ import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame } f
 import { Caption } from '../components/caption';
 import { Sound } from '../components/sound';
 import { Still } from '../components/still';
-import type { TakeProps } from '../invitation';
+import type { TakeProps } from '../video';
 import { COLORS, TEXT } from '../theme';
 import { FPS } from '../timeline';
 

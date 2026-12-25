@@ -12,9 +12,11 @@ interface ClipProps {
   width: number;
   height: number;
   /** The second of the clip to start from. */
-  from?: number;
+  from?: number | undefined;
   /** The clip stops at this second and holds the picture. */
   until: number;
+  /** Holds the first picture for this long before it plays, in seconds. */
+  hold?: number | undefined;
   /** Shows only the picture at `until`. */
   still?: boolean;
   /** Moves over the crop, in seconds of the take. */
@@ -31,6 +33,7 @@ export function Clip({
   height,
   from = 0,
   until,
+  hold = 0,
   still,
   camera,
   children,
@@ -39,6 +42,8 @@ export function Clip({
   const first = Math.round(from * FPS);
   // One frame short of the end: there is nothing to draw at the end itself.
   const last = Math.max(0, Math.floor(until * FPS) - first - 1);
+  const wait = Math.round(hold * FPS);
+  const shown = still ? last : Math.min(last, Math.max(0, frame - wait));
   const scale = Math.max(width / crop.width, height / crop.height);
   return (
     <div
@@ -60,7 +65,7 @@ export function Clip({
           transform: camera && cameraTransform(cameraAt(frame / FPS, camera)),
         }}
       >
-        <Freeze frame={last} active={still === true || frame > last}>
+        <Freeze frame={shown} active={shown !== frame}>
           <OffthreadVideo
             muted
             src={staticFile(`clips/${clip}.mp4`)}

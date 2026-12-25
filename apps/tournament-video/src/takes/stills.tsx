@@ -1,7 +1,7 @@
 // The takes that are a drawing with a text: 1, 7, 11 and 12.
 import { Caption } from '../components/caption';
 import { Still } from '../components/still';
-import type { TakeProps } from '../invitation';
+import type { TakeProps } from '../video';
 import { COLORS, TEXT } from '../theme';
 
 export function Opening() {

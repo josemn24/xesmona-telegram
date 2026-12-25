@@ -4,7 +4,7 @@ import { Caption } from '../components/caption';
 import { Sound } from '../components/sound';
 import { Still } from '../components/still';
 import { RIBBON } from '../components/ribbon';
-import type { TakeProps } from '../invitation';
+import type { TakeProps } from '../video';
 import { DISPLAY, TEXT } from '../theme';
 import { FPS } from '../timeline';
 

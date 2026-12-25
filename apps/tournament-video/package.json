@@ -8,6 +8,8 @@
     "studio": "pnpm run assets && remotion studio",
     "render": "pnpm run assets && remotion render invitation out/invitation.mp4",
     "draft": "pnpm run assets && remotion render draft out/draft.mp4 --scale=0.5",
+    "render:competitive": "pnpm run assets && remotion render competitive out/competitive.mp4",
+    "draft:competitive": "pnpm run assets && remotion render competitive-draft out/competitive-draft.mp4 --scale=0.5",
     "typecheck": "tsc",
     "test": "vitest run"
   },
