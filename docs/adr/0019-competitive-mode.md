@@ -61,10 +61,11 @@ casual mode stays the default and doesn't change.
 - **One fixed preset per game**, the same for every competitive game of that type, so results
   are comparable when rankings come. Tuned with play tests in Telegram (2026-12-09); the first
   draft had Dots and boxes 3+2, Walls and Wall Race 5+3 and Sink the Fleet 4+2.
+  Four in a row went from 2+2 to 3+2 after more play (2026-12-25).
 
   | Game           | Preset | Why                                      |
   | -------------- | ------ | ---------------------------------------- |
-  | Four in a row  | 2+2    | Short games (≤ 21 moves each)            |
+  | Four in a row  | 3+2    | Short games, but 2+2 proved too tight    |
   | Dots and boxes | 2+2    | Many forced moves; increment per line    |
   | Walls          | 3+2    | Long games, wall placement needs thought |
   | Wall Race      | 3+2    | As Walls                                 |

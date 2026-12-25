@@ -60,7 +60,7 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
   and each has a Fischer clock; a player whose clock reaches zero loses on time (in Cap
   Football the opponent scores a goal instead and both clocks gain 30 s,
   [ADR 0024](../adr/0024-cap-football-competitive-mode.md)). No rematch and no turn notices.
-  One preset per game: Four in a row, Dots and boxes and Sink the Fleet 2+2; Walls and Wall
+  One preset per game: Dots and boxes and Sink the Fleet 2+2; Four in a row, Walls and Wall
   Race 3+2; Cap Football 2+3 (`TIME_CONTROLS` in
   [packages/games/src/clock.ts](../../packages/games/src/clock.ts),
   [ADR 0019](../adr/0019-competitive-mode.md)). A new Mini App game gets the mode by adding

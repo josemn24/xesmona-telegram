@@ -20,7 +20,7 @@ const preset = (minutes: number, seconds: number): TimeControl => ({
  * App games: games played in the chat have no clock.
  */
 export const TIME_CONTROLS: Readonly<Record<string, TimeControl>> = {
-  'four-in-a-row': preset(2, 2),
+  'four-in-a-row': preset(3, 2),
   'dots-and-boxes': preset(2, 2),
   walls: preset(3, 2),
   'wall-race': preset(3, 2),
