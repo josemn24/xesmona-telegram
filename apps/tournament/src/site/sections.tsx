@@ -248,6 +248,11 @@ export function Rounds({ view, ctx }: { view: View; ctx: Context }) {
         cerrarla, un partido sin jugar da 3 puntos a quien se presentó, o 0 a ambos si no se
         presentó ninguno. Las horas son de Madrid.
       </p>
+      <p className="mt-2 px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
+        Lo normal es jugar en competitivo. Si los dos jugadores están de acuerdo, también vale en
+        casual, sin reloj; si no hay acuerdo, se juega en competitivo. Si una partida casual sigue
+        sin terminar al cerrarse la liga, el organizador decide el resultado.
+      </p>
     </section>
   );
 }

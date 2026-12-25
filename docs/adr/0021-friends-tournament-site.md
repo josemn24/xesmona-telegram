@@ -1,7 +1,7 @@
 # ADR 0021: A friends' tournament on a public, hand-edited site
 
 - Status: accepted (2026-12-10); revised 2026-12-23 (14, 16 or 18 players, 6 rounds, league matches
-  playable until the league closes, Cap Football added); site built with sample data and merged to `main`, served at
+  playable until the league closes, Cap Football added) and 2026-12-25 (casual by agreement); site built with sample data and merged to `main`, served at
   `/apps/tournament/`; real players, draw and launch still to do
 - Builds on: ADR 0001 (monorepo), ADR 0003 (Vite for Mini Apps), ADR 0019 (competitive mode)
 - Plan: [plans/friends-tournament.md](../plans/friends-tournament.md)
@@ -45,6 +45,9 @@ tournaments into the bot.
   "⏱ Competitive" before the opponent joins. A loss on time is an ordinary loss (in Cap Football running out
   of time gives the opponent a goal instead, ADR 0024); a cancelled
   lobby doesn't count, and the invitation is sent again.
+- **Casual by agreement:** competitive is the normal mode, because it keeps both players active and
+  makes cheating harder, but both players may agree to play a match casual. Without an agreement
+  it is played in competitive.
 - **Tic-tac-toe and rock paper scissors** have no competitive mode, so no round uses them. Rock
   paper scissors, played casual, decides the league's last tiebreak (below).
 - **Points:** 3 for a win, 1 for a draw, 0 for a loss.
@@ -83,6 +86,8 @@ tournaments into the bot.
   turned up. The page doesn't guess it, and the knockouts wait until every match is closed:
   - if one player showed up and the other didn't, the one who did wins (3 points);
   - if neither did, it counts as a loss for both (0 points each).
+- **A casual league match started but not finished when the league closes** has no clock to end it:
+  the organiser decides its result and writes it in the data file.
 
 ### 3. The site
 
