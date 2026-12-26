@@ -35,6 +35,101 @@ Designed on its own page: [cap-football.md](cap-football.md). Table football wit
 one flick per turn, played in the Mini App with deterministic physics
 ([ADR 0022](../adr/0022-deterministic-physics.md)).
 
+## Aiming and physics games
+
+Four turn-based games of aim, proposed on 2026-12-26 after Cap Football: three with caps (Cap
+Sumo, Cap Golf and Cap Race) and Petanque, with real balls. The names are working names. Numbers
+such as caps per player or holes are first guesses for play tests to settle.
+
+**Why this family.** The player picks a shot and then has to execute it, which no other kind of
+game in the catalogue asks for. That is our reading of why Cap Football is liked, from its design
+and not from usage data. Check it in the admin panel before investing in all four.
+
+**Proposed order:** Cap Sumo, Cap Golf, Petanque, Cap Race. Sumo needs the least (no ball, walls or
+maps), so it is the cheapest way to prove the shared base. Golf looks the most promising. The race
+goes last because it depends on designing good tracks.
+
+### What they share
+
+- **Where:** Mini App, two players, one shot per turn, with deterministic physics and the replay
+  of the last shot ([ADR 0022](../adr/0022-deterministic-physics.md)).
+- **Shared physics.** `caps/physics.ts` has Cap Football's pitch, goals and five caps per team
+  built in. The collisions, friction, fixed steps and rounding would move to a shared module, and
+  each game would bring its ground, pieces and end conditions. Cap Football must not change: its
+  recorded shots (`golden.json`) have to give the same results.
+- **Shared shooting UI.** Aiming, the guide, the playback queue and the pitch in
+  `apps/miniapp-games/src/caps/` also depend on Cap Football's types. Separating them is the most
+  delicate part of the work.
+- **One engine per game,** with its own game type. Invitations, the API and Realtime stay as they
+  are.
+- **Casual between two people first.** The bot and a competitive preset come only if play tests
+  show the game is fun.
+
+### Cap Sumo
+
+- **Status:** idea, proposed first
+- **Rules:** each player has four caps on a round platform with no edge. Flick one per turn to push
+  the opponent's off. A cap whose centre leaves the platform is out, your own included. A player
+  with no caps left loses. The platform shrinks every few turns, so hiding doesn't pay.
+- **Why it's worth it:** explained in one sentence, with short matches.
+- **Physics:** the walls go away; the new check is the distance from the centre of the platform.
+- **To decide:** the starting layout and the first player's advantage, when and how much the
+  platform shrinks, and who wins if both lose their last cap in the same shot.
+- **Cost:** low, plus the shared base it would pay for.
+
+### Cap Golf
+
+- **Status:** idea, proposed second; the most promising
+- **Rules:** one cap each on the same hole, taking turns. The fewest shots over three holes wins. A
+  player may hit the opponent's cap, into the sand or even into the hole, which then counts as
+  holed for them. A cap drops only if it reaches the hole slowly enough.
+- **Why it's worth it:** each hole is a new map, and hitting the opponent makes it a duel rather
+  than two people playing alone.
+- **Physics:** the hole, plus ground that brakes more (sand) or costs a shot (water). Straight walls
+  are enough for the first holes; angled ones would need new collisions.
+- **To decide:** the turn order once one player has holed, a shot limit per hole, the penalty for
+  water, and what happens on a level score.
+- **Cost:** medium; designing the holes is a good part of it.
+
+### Petanque
+
+- **Status:** idea, proposed third. "Petanca" in Spanish. Played with balls, not caps.
+- **Rules:** three balls each and a jack. The player who isn't closest to the jack throws next,
+  until they get closer or run out. Then the closest player scores one point per ball closer than
+  the opponent's best. Balls can move each other and the jack.
+- **Two throws:** _pointing_ (the ball rolls to its place) and _shooting_ (it flies over the others
+  and hits where it lands). Without that choice it would be another caps game with other art.
+- **Why not curling:** petanque is closer to the expected audience, and curling's sweeping is real
+  time, which the server doesn't support.
+- **Physics:** balls of different size and mass, and a flight during which a ball touches nothing.
+- **Turns:** the same player may throw several times in a row, as with the extra turns of
+  [ADR 0015](../adr/0015-extra-turns.md).
+- **To decide:** the target score (13 in the real game, probably too long here), how to choose the
+  throw on a phone, how much aim varies between throws, and a jack knocked out of the ground.
+- **Cost:** medium.
+
+### Cap Race
+
+- **Status:** idea, proposed last
+- **Rules:** one cap each on a track with bends, one flick per turn. A cap that leaves the track goes
+  back to where it was and the shot is lost. The first over the finish line wins, but if that is
+  the player who started, the other gets one last shot.
+- **Why it's worth it:** it is the street game many people in Spain played with bottle caps.
+- **Physics:** no angled walls needed. The track can be a centre line with a width, and leaving it
+  is a distance check.
+- **To decide:** the length of the track, whether a cap knocked off by the opponent also goes back,
+  how to stop shortcuts across bends, how to break a tie when both finish, and whether the track
+  fits one phone screen or the view follows the cap.
+- **Cost:** medium; most of the risk is in designing tracks that are fun.
+
+### Set aside for now
+
+- **Basketball:** a side view with gravity. Little interaction, and one mastered shot may repeat.
+- **Volleyball or padel:** their appeal is rhythm and the height of the ball, which turns lose.
+- **Cap pool:** pot your own caps and shoot again after each one.
+- **Hockey with gaps:** pass all your caps to the other side through an opening.
+- **Castle battle:** knock down the opponent's tower. Needs gravity and blocks that rotate.
+
 ## Checkers
 
 - **Status:** idea. The strongest candidate among the grid games below.
@@ -136,3 +231,7 @@ Add one line each; promote to a section when someone commits to it.
 | Hex                   | Hexagonal grid, swap rule                        |
 | Chess                 | Large state, rich move encoding, many draw rules |
 | Cap Football          | Continuous moves, physics, replaying a shot      |
+| Cap Sumo              | Physics shared between games, pieces that leave  |
+| Cap Golf              | Maps, ground types, several holes per round      |
+| Petanque              | Turn order set by distance, two kinds of throw   |
+| Cap Race              | Tracks, undoing a shot that leaves the track     |

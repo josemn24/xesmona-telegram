@@ -17,6 +17,10 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 | Checkers              | Idea        | Mini App          | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [ideas.md](ideas.md#checkers)                    |
 | Sink the Fleet        | Implemented | Mini App          | Outside phases | Easy, Normal, Hard (probability)    | [sink-the-fleet.md](sink-the-fleet.md)           |
 | Cap Football          | Implemented | Mini App          | Outside phases | Easy, Normal, Hard (shot search)    | [cap-football.md](cap-football.md)               |
+| Cap Sumo              | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#cap-sumo)                    |
+| Cap Golf              | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#cap-golf)                    |
+| Petanque              | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#petanque)                    |
+| Cap Race              | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#cap-race)                    |
 | Five in a row         | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#five-in-a-row)               |
 | Mills                 | Idea        | Mini App          | Not scheduled  | Minimax                             | [ideas.md](ideas.md#mills)                       |
 | Hex                   | Idea        | Mini App          | Not scheduled  | To be decided (MCTS for Hard)       | [ideas.md](ideas.md#hex)                         |
