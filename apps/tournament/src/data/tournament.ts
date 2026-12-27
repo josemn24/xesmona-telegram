@@ -47,7 +47,7 @@ export const tournament = defineTournament({
     { id: 'r1m3', round: 1, home: 'jackobo', away: 'gomez' },
     { id: 'r1m4', round: 1, home: 'vedas', away: 'dark' },
     { id: 'r1m5', round: 1, home: 'palmera', away: 'carlos' },
-    { id: 'r1m6', round: 1, home: 'javi', away: 'sergio' },
+    { id: 'r1m6', round: 1, home: 'javi', away: 'sergio', result: 'away' },
     { id: 'r2m1', round: 2, home: 'diego', away: 'lambda' },
     { id: 'r2m2', round: 2, home: 'neak', away: 'jackobo' },
     { id: 'r2m3', round: 2, home: 'dark', away: 'manuel' },
