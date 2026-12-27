@@ -44,6 +44,16 @@ const tie = (b: ReturnType<typeof bracket>, id: TieId) => b.ties.find((t) => t.i
 const sides = (b: ReturnType<typeof bracket>, id: TieId) => [tie(b, id).home, tie(b, id).away];
 
 describe('bracket', () => {
+  it.each([
+    ['the draw', []],
+    ['the first result', [{ id: 'm1', round: 1, home: 'p1', away: 'p2' }]],
+  ] as [string, Match[]][])('names nobody before %s', (_, matches) => {
+    const b = bracket(data({}, matches), rows(), now);
+    expect(b).toMatchObject({ provisional: true, leagueOver: false, seeds: [] });
+    expect(b.ties.every((t) => t.home === undefined && t.away === undefined)).toBe(true);
+    expect(tie(b, 'qf1').status).toEqual({ kind: 'waiting', for: 'league' });
+  });
+
   it('seeds the top 8 as 1v8, 4v5, 2v7 and 3v6', () => {
     const b = bracket(data(), rows(), now);
     expect(b.provisional).toBe(false);

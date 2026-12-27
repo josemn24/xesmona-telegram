@@ -115,7 +115,7 @@ Sign-up closes on Saturday, 26 December 2026, that day included.
 > ¿Juegas? Responde **ME APUNTO**. Tienes hasta el **sábado 26 de diciembre**, incluido.
 
 The message also asks for the players' consent to show their names, which ADR 0021 requires before
-the site goes live. The number of players must be 14, 16 or 18.
+the site goes live. The number of players must be 12, 14, 16 or 18.
 
 ## Where the rules come from
 

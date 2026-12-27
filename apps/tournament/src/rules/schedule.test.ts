@@ -42,7 +42,7 @@ describe('roundRobin', () => {
     }
   });
 
-  it.each([14, 16, 18])('gives %i players 6 rounds, 3 of them at home', (n) => {
+  it.each([12, 14, 16, 18])('gives %i players 6 rounds, 3 of them at home', (n) => {
     const some = Array.from({ length: n }, (_, i) => `p${i + 1}`);
     const matches = roundRobin(some, 6).flat();
     expect(matches).toHaveLength((n / 2) * 6);

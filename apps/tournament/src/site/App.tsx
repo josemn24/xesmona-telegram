@@ -2,7 +2,14 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { QUALIFIERS } from '../rules/bracket';
 import type { Tournament } from '../rules/types';
 import { formatDateTime } from './format';
-import { BracketSection, LatestResults, Rounds, Table, type Context } from './sections';
+import {
+  BracketSection,
+  LatestResults,
+  Participants,
+  Rounds,
+  Table,
+  type Context,
+} from './sections';
 import { buildView } from './view';
 
 const TABS = [
@@ -69,7 +76,9 @@ export function App({ tournament, fixedNow, devBar }: AppProps) {
       <header className="mb-4 px-1">
         <h1 className="text-2xl font-bold tracking-tight">{tournament.name}</h1>
         <p className="mt-0.5 text-sm text-stone-500 dark:text-stone-400">
-          {phase} · {leaguePlayed}/{leagueTotal} partidos de liga jugados
+          {view.drawn
+            ? `${phase} · ${leaguePlayed}/${leagueTotal} partidos de liga jugados`
+            : `${tournament.players.length} participantes · sorteo pendiente`}
         </p>
         {champion && (
           <p className="mt-2 rounded-xl bg-amber-50 p-3 text-center font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
@@ -102,7 +111,12 @@ export function App({ tournament, fixedNow, devBar }: AppProps) {
         </div>
       </nav>
 
-      {tab === 'table' && <Table table={view.table} ctx={ctx} qualifiers={QUALIFIERS} />}
+      {tab === 'table' &&
+        (view.drawn ? (
+          <Table table={view.table} ctx={ctx} qualifiers={QUALIFIERS} />
+        ) : (
+          <Participants players={tournament.players} qualifiers={QUALIFIERS} />
+        ))}
       {tab === 'rounds' && <Rounds view={view} ctx={ctx} />}
       {tab === 'bracket' && <BracketSection view={view} ctx={ctx} />}
 

@@ -170,11 +170,11 @@ active players and groups, games per game, `@bot` vs commands, unanswered invita
 abandoned games (designed and built 2026-12-10, merged to `main`,
 [ADR 0020](adr/0020-admin-metrics-mini-app.md), plan in
 [plans/admin-metrics.md](plans/admin-metrics.md)). Friends' tournament: a one-off for one group
-of 14 to 18 friends, a 6-round league with one table and single-game knockouts for the top 8,
+of 12 friends, a 6-round league with one table and single-game knockouts for the top 8,
 competitive by default, followed on a public, read-only site (`apps/tournament`) whose data is a
-file edited by hand, with nothing in the bot (designed 2026-12-10; site built with sample data and
-merged to `main`, served by the server at `/apps/tournament/`; real players, draw and launch
-still to do,
+file edited by hand, with nothing in the bot (designed 2026-12-10; site merged to
+`main`, served by the server at `/apps/tournament/`; 12 players, drawn 2026-12-27, launch still
+to do,
 [ADR 0021](adr/0021-friends-tournament-site.md), plan in
 [plans/friends-tournament.md](plans/friends-tournament.md)).
 

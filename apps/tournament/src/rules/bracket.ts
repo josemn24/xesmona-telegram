@@ -60,7 +60,9 @@ export function bracket<P extends string>(
   table: readonly StandingsRow<P>[],
   now: number,
 ): Bracket<P> {
-  const seeds = table.slice(0, QUALIFIERS).map((row) => row.player);
+  // Before the first result the table is only the list of players: seeding it would look like a draw.
+  const ranked = tournament.matches.some((match) => match.result !== undefined);
+  const seeds = ranked ? table.slice(0, QUALIFIERS).map((row) => row.player) : [];
   // A shared place in the top 8 leaves the seeding open, or who qualifies when 8th shares it.
   const settled = !table.slice(0, QUALIFIERS).some((row) => row.shared);
   const leagueOver = leagueComplete(tournament.matches);

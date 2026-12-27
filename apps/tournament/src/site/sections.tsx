@@ -3,7 +3,7 @@
 import type { Source, Tie } from '../rules/bracket';
 import type { StandingsRow } from '../rules/standings';
 import { toMillis } from '../rules/time';
-import { GAMES, type Round, type Side, type Stage } from '../rules/types';
+import { GAMES, type Player, type Round, type Side, type Stage } from '../rules/types';
 import { formatDateTime, formatWindow, resultText, statusLabel, winningSide } from './format';
 import { Card, GameBadge, GameLinkButton, Pill, SectionTitle } from './ui';
 import type { MatchView, RoundView, View } from './view';
@@ -89,6 +89,35 @@ export function LatestResults({ latest, ctx }: { latest: MatchView[]; ctx: Conte
 
 // ---------------------------------------------------------------- table
 
+/** Stands in for the table before the draw, when there are no places to show yet. */
+export function Participants({
+  players,
+  qualifiers,
+}: {
+  players: readonly Player[];
+  qualifiers: number;
+}) {
+  return (
+    <section>
+      <SectionTitle hint={`Los ${qualifiers} primeros pasarán a eliminatorias`}>
+        Participantes
+      </SectionTitle>
+      <Card>
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+          {players.map((player) => (
+            <li key={player.id} className="truncate font-medium">
+              {player.name}
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <p className="mt-2 px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
+        Por orden alfabético. La clasificación aparecerá aquí después del sorteo.
+      </p>
+    </section>
+  );
+}
+
 export function Table({
   table,
   ctx,
@@ -100,6 +129,8 @@ export function Table({
 }) {
   const th = 'px-1.5 py-2 text-right font-medium';
   const td = 'px-1.5 py-2 text-right';
+  // Nobody is in the top places until there is a result.
+  const ranked = table.some((row) => row.played > 0);
   return (
     <section>
       <SectionTitle hint={`Los ${qualifiers} primeros pasan a eliminatorias`}>
@@ -133,8 +164,8 @@ export function Table({
           </thead>
           <tbody>
             {table.map((row, i) => {
-              const qualified = i < qualifiers;
-              const cut = i === qualifiers - 1 && table.length > qualifiers;
+              const qualified = ranked && i < qualifiers;
+              const cut = ranked && i === qualifiers - 1 && table.length > qualifiers;
               return (
                 <tr
                   key={row.player}
@@ -195,11 +226,16 @@ function RoundSection({ view, ctx, open }: { view: RoundView; ctx: Context; open
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
-          {played}/{matches.length}
+          {matches.length > 0 && `${played}/${matches.length}`}
           <span className="transition-transform group-open:rotate-180">▾</span>
         </div>
       </summary>
       <ul className="divide-y divide-stone-100 border-t border-stone-100 px-3 dark:divide-stone-800 dark:border-stone-800">
+        {matches.length === 0 && (
+          <li className="py-2.5 text-sm text-stone-500 dark:text-stone-400">
+            Partidos pendientes del sorteo
+          </li>
+        )}
         {matches.map((m) => (
           <MatchRow key={m.match.id} view={m} ctx={ctx} />
         ))}
@@ -358,9 +394,11 @@ export function BracketSection({ view, ctx }: { view: View; ctx: Context }) {
     <section className="space-y-4">
       {bracket.provisional && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          {bracket.leagueOver
-            ? 'Provisional: la liga ha terminado, pero falta un desempate para fijar los 8 primeros y su orden.'
-            : 'Provisional: la liga aún no ha terminado, así que estos son los 8 primeros de ahora y pueden cambiar.'}
+          {bracket.seeds.length === 0
+            ? 'Los cruces saldrán de la clasificación final de la liga.'
+            : bracket.leagueOver
+              ? 'Provisional: la liga ha terminado, pero falta un desempate para fijar los 8 primeros y su orden.'
+              : 'Provisional: la liga aún no ha terminado, así que estos son los 8 primeros de ahora y pueden cambiar.'}
         </p>
       )}
       {STAGES.map(({ stage, title }) => {

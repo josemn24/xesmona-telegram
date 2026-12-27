@@ -2,7 +2,7 @@
 
 A public, read-only page for a one-off tournament among friends
 ([ADR 0021](../../docs/adr/0021-friends-tournament-site.md),
-[plan](../../docs/plans/friends-tournament.md)): a league of 14, 16 or 18 players and 6 rounds with one table, then
+[plan](../../docs/plans/friends-tournament.md)): a league of 12, 14, 16 or 18 players (12 signed up) and 6 rounds with one table, then
 single-game knockouts for the top 8. It is served by `apps/server` at `/apps/tournament/`. The
 page's texts are in Spanish, the group's language (game names stay as the bot shows them); the
 code, the data file's comments and this README are in English.
@@ -47,7 +47,9 @@ pnpm --filter @xesmona/tournament schedule --seed 2027 --rounds 6 --from 2027-01
 It shuffles the players of the data file with the seed, takes the first rounds of a round-robin
 (every player home 3 times over 6 rounds; the number of players must be even) and proposes a start time per round on the given
 weekdays, in Europe/Madrid. Paste the printed `rounds` and `matches` into the data file, with the
-comment that records the options. The same options give the same draw. Without `--from`, rounds
+comment that records the options. The same options give the same draw, as
+long as the players stay in the same order. To let the group check it, agree the seed in advance
+(e.g. a future public number) and draw once. Without `--from`, rounds
 have no date yet. Rounds have no game either unless you pass `--games four,walls,…`, which is
 cycled over the rounds.
 

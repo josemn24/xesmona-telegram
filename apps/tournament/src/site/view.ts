@@ -24,6 +24,8 @@ export interface RoundView<P extends string = string> {
 }
 
 export interface View<P extends string = string> {
+  /** The draw is done: the league has matches. */
+  drawn: boolean;
   table: StandingsRow<P>[];
   rounds: RoundView<P>[];
   /**
@@ -67,6 +69,7 @@ export function buildView<P extends string>(tournament: Tournament<P>, now: numb
   const current = lastStarted && !finished ? lastStarted : (rounds[last + 1] ?? lastStarted);
 
   return {
+    drawn: tournament.matches.length > 0,
     table,
     rounds,
     currentRound: current?.round.number,

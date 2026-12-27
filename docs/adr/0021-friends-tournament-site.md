@@ -1,14 +1,14 @@
 # ADR 0021: A friends' tournament on a public, hand-edited site
 
 - Status: accepted (2026-12-10); revised 2026-12-23 (14, 16 or 18 players, 6 rounds, league matches
-  playable until the league closes, Cap Football added) and 2026-12-25 (casual by agreement); site built with sample data and merged to `main`, served at
-  `/apps/tournament/`; real players, draw and launch still to do
+  playable until the league closes, Cap Football added), 2026-12-25 (casual by agreement) and 2026-12-27 (12 players also allowed: 12 signed up); site
+  merged to `main`, served at `/apps/tournament/`; drawn 2026-12-27, first round that day; launch still to do
 - Builds on: ADR 0001 (monorepo), ADR 0003 (Vite for Mini Apps), ADR 0019 (competitive mode)
 - Plan: [plans/friends-tournament.md](../plans/friends-tournament.md)
 
 ## Context
 
-A group of 14 to 18 friends wants to hold a tournament with the games bot, in one Telegram group:
+A group of 12 to 18 friends wants to hold a tournament with the games bot, in one Telegram group:
 a league phase followed by knockouts. Everyone should be able to follow the standings, the
 fixtures and the bracket on a page, without asking the organiser.
 
@@ -24,8 +24,9 @@ tournaments into the bot.
 - **One league table, then knockouts** (like the Champions League's league phase), rather than
   groups of four: nobody is out after three matches, the draw matters less, and one table is
   easier to follow.
-- **14, 16 or 18 players** (an even number, so nobody sits out a round) **and 6 rounds** (may
-  change): 42, 48 or 54 matches. The top 8 qualify whatever the number of players.
+- **12, 14, 16 or 18 players** (an even number, so nobody sits out a round) **and 6 rounds** (may
+  change): 36, 42, 48 or 54 matches. The top 8 qualify whatever the number of players:
+  with the 12 who signed up, 8 of 12, as announced in the invitation.
 - **Fixed pairings, drawn at the start**, from the first N rounds of a round-robin made with
   the circle method. Who meets whom in each round, and who is home, is known from day one and
   never changes; more rounds can be added later without changing the ones already played. The
@@ -118,7 +119,7 @@ tournaments into the bot.
 
 - Nothing in the bot, the database or the Telegram logic changes. The tournament can't break the
   games, and the games don't depend on it.
-- Each result needs a commit and a deploy. With 49 to 61 matches (42 to 54 league + 7 knockout),
+- Each result needs a commit and a deploy. With 43 to 61 matches (36 to 54 league + 7 knockout),
   updated once or twice a day, that is acceptable. If it becomes a burden, the data can move to
   the database and be edited from the admin panel (ADR 0020).
 - The page is public: the players' Telegram names are visible to anyone with the link, and are in
