@@ -35,7 +35,14 @@ export const tournament = defineTournament({
     { number: 6, start: '2027-01-02T21:00:00+01:00' },
   ],
   matches: [
-    { id: 'r1m1', round: 1, home: 'lambda', away: 'neak' },
+    {
+      id: 'r1m1',
+      round: 1,
+      home: 'lambda',
+      away: 'neak',
+      result: 'away',
+      link: 'https://t.me/c/5724403287/3154',
+    },
     { id: 'r1m2', round: 1, home: 'manuel', away: 'diego' },
     { id: 'r1m3', round: 1, home: 'jackobo', away: 'gomez' },
     { id: 'r1m4', round: 1, home: 'vedas', away: 'dark' },
