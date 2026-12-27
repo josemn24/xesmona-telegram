@@ -41,6 +41,14 @@ const t = defineTournament({
 });
 
 describe('buildView', () => {
+  it('has rounds but no matches before the draw', () => {
+    const view = buildView({ ...t, matches: [] }, Date.parse('2027-01-01T12:00:00+01:00'));
+    expect(view.drawn).toBe(false);
+    expect(view.rounds.map((r) => r.matches)).toEqual([[], [], []]);
+    expect(view.currentRound).toBe(1);
+    expect(buildView(t, Date.parse('2027-01-01T12:00:00+01:00')).drawn).toBe(true);
+  });
+
   it('opens the last round started', () => {
     const now = Date.parse('2027-01-12T21:00:00+01:00');
     const view = buildView(t, now);

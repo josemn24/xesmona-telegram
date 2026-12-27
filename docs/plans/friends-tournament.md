@@ -1,7 +1,7 @@
 # Plan: friends' tournament site
 
 How to build the public, hand-edited tournament site decided in
-[ADR 0021](../adr/0021-friends-tournament-site.md): 14, 16 or 18 friends, a 6-round league with one table,
+[ADR 0021](../adr/0021-friends-tournament-site.md): 12, 14, 16 or 18 friends, a 6-round league with one table,
 then single-game knockouts for the top 8, followed on a read-only page.
 
 **Revised 2026-12-23** (ADR 0021): the number of players, 6 rounds instead of 7, and league matches
@@ -14,8 +14,8 @@ not deployed. Decided: one game per knockout match, the organiser picks each rou
 the six Mini App games, pairings fixed by the draw, dates proposed with the draw (about 4 or 5
 rounds a week) and changeable by hand during the tournament, and games optional until a round or
 stage starts. Decided 2026-12-23: the last tiebreak is
-rock paper scissors, as a mini-league between three or more. Still to decide: the actual games and
-the first dates.
+rock paper scissors, as a mini-league between three or more. 12 players signed up and agreed to appear (2026-12-27); they are in the
+data file. Drawn that day; rounds on 27, 28, 29 and 30 December and 1 and 2 January, all at 21:00, and the quarter-finals planned for 4 January. Still to do: the games and the launch.
 
 ## Principles
 
