@@ -1,6 +1,8 @@
 import { panels, type Skin } from './roll';
-import { guideGeometry, type GuideSettings } from './guide';
-import { memo, useId, useRef, useState, type PointerEvent } from 'react';
+import { Guide, PowerBadge } from '../slingshot/PullGuide';
+import type { GuideSettings } from '../slingshot/guide';
+import { useSlingshot } from '../slingshot/useSlingshot';
+import { memo } from 'react';
 import {
   BALL,
   CAP,
@@ -9,34 +11,32 @@ import {
   MAX_SHOT,
   POST,
   POSTS,
+  HEIGHT,
   TEAM,
+  WIDTH,
   mirror,
   type Move,
-  type Point,
   type Position,
 } from '@xesmona/games/caps';
 import type { Seat } from '@xesmona/games';
 import {
-  aim,
-  powerLabel,
-  type PowerSettings,
   DEFAULT_POWER,
   DEFAULT_PULL,
   DEFAULT_TOUCH,
-  EDGE_GUTTER,
-  edgeZoom,
+  SHOTS,
   firstContact,
-  pick,
+  powerLabel,
+  team,
+  type PowerSettings,
   type Zoom,
 } from './aim';
-import { tap } from '../telegram';
 import './pitch.css';
 
 export const colours = ['#3099ff', '#ff8a36'] as const;
 
 // The drawing: the pitch (0–600 × 0–1000), the lawn's 16-unit apron on the sides, which reaches the
 // screen edges, and the goals' depth above and below.
-const VIEW = { x: -16, y: -50, width: 632, height: 1100 };
+const VIEW = { left: -16, top: -50, width: 632, height: 1100 };
 
 /**
  * The gradients and patterns the pitch and its pieces use. Their ids are document-wide, so a page
@@ -189,133 +189,6 @@ const Football = memo(function Football({ skin }: { skin: Skin | undefined }) {
   );
 });
 
-function Guide({
-  settings,
-  board,
-  index,
-  move,
-  limit,
-}: {
-  board: Position;
-  index: number;
-  move: Move;
-  limit: number;
-  settings: GuideSettings | undefined;
-}) {
-  const origin = board.caps[index]!;
-  const id = useId();
-  const contact = firstContact(board, index, move);
-  const { end, opacity, circleOpacity, gradient } = guideGeometry(origin, contact, settings);
-  const ratio = Math.hypot(move.dx, move.dy) / limit;
-  const angle = (Math.atan2(move.dy, move.dx) * 180) / Math.PI;
-  const colour = ratio > 0.84 ? '#ffad4b' : ratio > 0.46 ? '#ffed69' : '#acffce';
-  const size = 18 + ratio * 86;
-  return (
-    <g>
-      {opacity > 0 && (
-        <>
-          {gradient && (
-            <defs>
-              <linearGradient
-                id={id}
-                gradientUnits="userSpaceOnUse"
-                x1={origin.x}
-                y1={origin.y}
-                x2={gradient.end.x}
-                y2={gradient.end.y}
-              >
-                <stop offset={gradient.start} stopColor="white" />
-                <stop offset={1} stopColor="white" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-          )}
-          <line
-            x1={origin.x}
-            y1={origin.y}
-            x2={end.x}
-            y2={end.y}
-            stroke={gradient ? `url(#${id})` : 'white'}
-            opacity={opacity}
-            strokeWidth="4"
-            strokeLinecap="round"
-            strokeDasharray="1 13"
-          />
-        </>
-      )}
-      {circleOpacity > 0 && (
-        <circle
-          cx={contact.x}
-          cy={contact.y}
-          r={CAP}
-          fill="white"
-          fillOpacity=".08"
-          stroke="white"
-          strokeWidth="2"
-          strokeDasharray="5 6"
-          opacity={circleOpacity}
-        />
-      )}
-      <g transform={`translate(${origin.x} ${origin.y}) rotate(${angle})`}>
-        <path
-          d={`M35 -5h${size}v-10l20 15-20 15V5H35Z`}
-          stroke="#073c37"
-          strokeWidth="2"
-          fill={colour}
-          strokeLinejoin="round"
-        />
-      </g>
-    </g>
-  );
-}
-
-function PowerBadge({
-  origin,
-  move,
-  label,
-  flipped,
-}: {
-  origin: Point;
-  move: Move;
-  label: string;
-  flipped: boolean;
-}) {
-  // Put the badge beside the shot axis, away from both the arrow and the finger.
-  const length = Math.hypot(move.dx, move.dy);
-  const x = (-move.dy / length) * 117,
-    y = (move.dx / length) * 117;
-  const side = (300 - origin.x) * x + (500 - origin.y) * y >= 0 ? 1 : -1;
-  const cx = Math.max(54, Math.min(546, origin.x + side * x));
-  const cy = Math.max(0, Math.min(1000, origin.y + side * y));
-  return (
-    <g transform={`translate(${cx} ${cy}) rotate(${flipped ? 180 : 0})`}>
-      <rect
-        x="-43"
-        y="-20"
-        width="86"
-        height="40"
-        rx="20"
-        fill="#062c29"
-        stroke="#a8f4dc"
-        strokeWidth="2"
-      />
-      <text textAnchor="middle" y="8" fill="white" fontSize="23" fontWeight="700">
-        {label}
-      </text>
-    </g>
-  );
-}
-
-interface Drag {
-  capped: boolean;
-  notified: boolean;
-  id: number;
-  cap: number;
-  /** Where the pointer touched down, in CSS pixels on screen. */
-  screen: Point;
-  seat: Seat;
-  board: Position;
-  move: Move | null;
-}
 interface Props {
   guide?: GuideSettings | undefined;
   powerSettings?: PowerSettings | undefined;
@@ -351,114 +224,30 @@ export function Pitch({
   touch = DEFAULT_TOUCH,
   onZoom,
 }: Props) {
-  const pitch = useRef<SVGSVGElement>(null);
-  const active = useRef<Drag | null>(null);
-  const [preview, setPreview] = useState<Drag | null>(null);
-  const [zoom, setZoom] = useState<Zoom | null>(null);
-  const drag = preview?.board === board && preview.seat === player ? preview : null;
-  const { variant, fixed, buzz } = powerSettings;
+  const { variant } = powerSettings;
+  const { field, drag, style, handlers } = useSlingshot({
+    shots: SHOTS,
+    view: VIEW,
+    turn: flipped ? mirror : (p) => p,
+    board,
+    player,
+    capsOf: team,
+    onShoot,
+    limit,
+    pull,
+    touch,
+    power: powerSettings,
+    onZoom,
+  });
   const label = drag?.move && powerLabel(variant, drag.move, limit, drag.capped);
   const index = drag ? drag.cap + drag.seat * TEAM : -1;
-
-  // Rereads the rectangle each time: during an edge zoom it is the transformed one.
-  function at(e: PointerEvent) {
-    const rect = pitch.current!.getBoundingClientRect();
-    const scale = rect.width / VIEW.width;
-    const point = {
-      x: (e.clientX - rect.left) / scale + VIEW.x,
-      y: (e.clientY - rect.top) / scale + VIEW.y,
-    };
-    return { p: flipped ? mirror(point) : point, scale };
-  }
-  function zoomFor(cap: Point, scale: number) {
-    const rect = pitch.current!.getBoundingClientRect();
-    const shown = flipped ? mirror(cap) : cap;
-    const centre = {
-      x: rect.left + (shown.x - VIEW.x) * scale,
-      y: rect.top + (shown.y - VIEW.y) * scale,
-    };
-    const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight };
-    // Keep the previous zoom limit for short lab pulls.
-    return edgeZoom(centre, rect, viewport, pull + EDGE_GUTTER, pull <= 48 ? 0.85 : undefined);
-  }
-  function setZoomTo(next: Zoom | null) {
-    setZoom(next);
-    onZoom?.(next);
-  }
-  function down(e: PointerEvent<HTMLDivElement>) {
-    if (!onShoot || player === null || active.current || e.button !== 0 || !e.isPrimary) return;
-    const { p, scale } = at(e);
-    const cap = pick(board, player, p, scale, touch);
-    if (cap === null) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const screen = { x: e.clientX, y: e.clientY };
-    active.current = {
-      id: e.pointerId,
-      cap,
-      screen,
-      seat: player,
-      board,
-      move: null,
-      capped: false,
-      notified: false,
-    };
-    setPreview(active.current);
-    setZoomTo(zoomFor(board.caps[cap + TEAM * player]!, scale));
-  }
-  function cancel(e: PointerEvent) {
-    if (active.current?.id !== e.pointerId) return;
-    active.current = null;
-    setPreview(null);
-    setZoomTo(null);
-  }
-  function update(e: PointerEvent, release = false) {
-    const current = active.current;
-    if (!current || current.id !== e.pointerId) return;
-    if (current.board !== board || current.seat !== player || !onShoot) return cancel(e);
-    const { p, scale } = at(e);
-    const shot = aim(
-      current.cap,
-      board.caps[current.cap + TEAM * player]!,
-      Math.hypot(e.clientX - current.screen.x, e.clientY - current.screen.y),
-      p,
-      scale,
-      pull,
-      limit,
-      fixed,
-      powerSettings.exponent,
-    );
-    const move = shot?.move ?? null;
-    if (!release) {
-      if (shot?.capped && limit < MAX_SHOT && !current.notified && buzz) {
-        tap();
-        active.current = { ...current, notified: true };
-      }
-      setPreview({ ...current, move, capped: !!shot?.capped });
-      return;
-    }
-    cancel(e);
-    if (move) onShoot(move);
-  }
   return (
-    <div
-      className="caps-stadium"
-      onPointerDown={down}
-      onPointerMove={(e) => update(e)}
-      onPointerUp={(e) => update(e, true)}
-      onLostPointerCapture={cancel}
-      onPointerCancel={cancel}
-      onContextMenu={(e) => e.preventDefault()}
-    >
+    <div className="caps-stadium" {...handlers} onContextMenu={(e) => e.preventDefault()}>
       <svg
-        ref={pitch}
-        viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}
+        ref={field}
+        viewBox={`${VIEW.left} ${VIEW.top} ${VIEW.width} ${VIEW.height}`}
         className="caps-field"
-        style={
-          drag && zoom
-            ? { transform: `scale(${zoom.scale})`, transformOrigin: `${zoom.x}px ${zoom.y}px` }
-            : undefined
-        }
+        style={style}
         role="img"
         aria-label={
           highlight === undefined
@@ -471,8 +260,9 @@ export function Pitch({
           {drag?.move && (
             <Guide
               settings={guide}
-              board={board}
-              index={index}
+              origin={board.caps[index]!}
+              contact={firstContact(board, index, drag.move)}
+              radius={CAP}
               move={drag.move}
               limit={variant === 'original' ? limit : MAX_SHOT}
             />
@@ -510,6 +300,8 @@ export function Pitch({
               move={drag.move}
               label={label}
               flipped={flipped}
+              width={WIDTH}
+              height={HEIGHT}
             />
           )}
         </g>
