@@ -28,7 +28,8 @@ The clips go to `out/`, which git ignores. It needs `ffmpeg` and Playwright's Ch
 ## The drag test
 
 Shooting in Cap Football is also tested here, because this app already runs the real Mini App in a
-browser: from the finger to the move the server gets ([plan](../../docs/plans/cap-football-safety-net.md)).
+browser: from the finger to the move the server gets, and what the player sees and feels on the way
+([plan](../../docs/plans/cap-football-safety-net.md)).
 It isn't part of `pnpm check`, which needs no browser; CI runs it in a job of its own.
 
 ```bash
@@ -36,7 +37,7 @@ pnpm --filter @xesmona/video-capture test:drag
 DRAG_BROWSER=webkit pnpm --filter @xesmona/video-capture test:drag   # the engine of iPhones
 ```
 
-WebKit needs `playwright install webkit` once, and skips the two tests that use a real touch.
+WebKit needs `playwright install webkit` once, and skips the three tests that use a real touch.
 
 ## How it works
 

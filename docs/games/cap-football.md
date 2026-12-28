@@ -425,6 +425,8 @@ The table reports total simulation time and ball path length for each stock pres
   both match modes and the development lab. Open `/apps/games/?capsLab=1` locally or
   `?startapp=caps_lab` on the test Mini App's Telegram link. **Check reference shots** always
   compares the engine defaults with [Node's recordings](../../packages/games/src/caps/golden.json).
+  Pulling a cap (power, edge zoom, guide and pointer) is in
+  [`slingshot`](../../apps/miniapp-games/src/slingshot/), for any caps game to use.
 - [The bot](../../apps/bot-games/src/caps/) uses the shared invitation and Mini App API.
   The [database migration](../../supabase/migrations/20261213204857_cap_football.sql)
   enables `caps` and includes the state in broadcasts to the players. The admin panel
