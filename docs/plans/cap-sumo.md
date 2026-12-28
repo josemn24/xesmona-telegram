@@ -140,7 +140,7 @@ are saved matches.
 ## Done when
 
 - [x] The play test says go on, and the page has the final numbers. Decided on 2026-12-28, with the
-      numbers unchanged.
+      numbers unchanged. The matches played and their notes aren't recorded here.
 - [x] Cap Football's recorded shots and existing tests are unchanged.
 - [x] The drag test passes in Chromium and WebKit, for both games.
 - [ ] `pnpm check` passes in CI, database tests included. They passed locally.
@@ -148,6 +148,6 @@ are saved matches.
 
 ## Out of scope
 
-- The bot, competitive mode and choosing a start.
+- Competitive mode and choosing a start. The bot came later, with [its own plan](cap-sumo-bot.md).
 - The tournament and its site.
 - Cap Golf, Petanque and Cap Race.

@@ -1,13 +1,15 @@
 # Cap Sumo
 
-- **Status:** built (2026-12-28), casual matches between two people; not released. The check in Telegram on
-  phones is pending. The rules are a proposal until the play test in
-  [the plan](../plans/cap-sumo.md).
+- **Status:** built (2026-12-28), casual matches against another person or the [bot](#bot); not released.
+  The first numbers were kept, but the [open questions](#open-questions) have no recorded answers yet, and
+  the full check in Telegram on phones is pending ([plan](../plans/cap-sumo.md),
+  [the bot's](../plans/cap-sumo-bot.md)).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Name:** "Cap Sumo" is a working name. The art is our own, as in Cap Football.
 - **Telegram:** game type `cap-sumo`, command `/sumo`, callback prefix `cs`.
 - **Decisions:** [ADR 0022](../adr/0022-deterministic-physics.md) (deterministic physics, shot
-  replay), [ADR 0009](../adr/0009-mini-app-sessions-and-realtime.md) (Mini App)
+  replay), [ADR 0009](../adr/0009-mini-app-sessions-and-realtime.md) (Mini App),
+  [ADR 0005](../adr/0005-play-vs-bot.md) (vs bot)
 
 ## Rules
 
@@ -20,10 +22,11 @@ your caps and let go, as in Cap Football. Push the other player's caps off and k
 - **Both lose their last cap in the same turn:** the player who shot loses.
 - **The platform shrinks** after every 6 shots, 3 each. Caps whose centre is then outside fall. The
   next edge is always drawn, so nobody is caught by surprise.
-- **One shot per turn,** whatever happens. You can't pass.
+- **One shot per turn,** whatever happens. There is no pass, but the weakest shot moves a
+  cap only 1 unit, which is nearly the same.
 - **Shot limit:** after 40 shots, the player with more caps wins; the same number is a draw. No
   simulated match with these rules got that far.
-- **Who starts:** the two players alternate each round.
+- **Who starts:** the two players alternate each round. Against the bot, the person always starts.
 
 ## The platform
 
@@ -64,7 +67,34 @@ Nothing is hidden, so there is no `viewFor` and broadcasts carry the state.
 
 ## First version
 
-Two people, casual. No bot, and no competitive mode. Both can come later if the game is fun.
+Casual matches, between two people or against the bot. No competitive mode: it can come later if the game
+is fun.
+
+## Bot
+
+[The server chooses the shot](../../packages/games/src/cap-sumo/ai.ts) by trying some with the real rules,
+so it knows about falls and the next shrink. Its shot follows the same rules as a person's.
+
+| Level  | Shots it compares                                         | Looks ahead                          | Aiming error |
+| ------ | --------------------------------------------------------- | ------------------------------------ | -----------: |
+| Easy   | 16 at random from Normal's                                | Its own shot                         |          ±8° |
+| Normal | Each cap at each rival and at the centre, at 3 powers     | Its own shot                         |          ±5° |
+| Hard   | The same at 5 powers, with hits slightly to each side too | The best reply to each of its 8 best |          ±3° |
+
+It wants more caps than the rival, near the centre and inside the next edge; the result of the match counts
+more than all of that. The error is uniform and is added after choosing. If the shot would then lose the match
+at once, it plays the one it had chosen.
+
+**Balance.** Points per 100 matches for the first one, 400 matches each, on 2026-12-28:
+
+| Match               | Taking turns to start | The first one never starts |
+| ------------------- | --------------------: | -------------------------: |
+| Normal against Easy |                77 ± 4 |                     77 ± 4 |
+| Hard against Normal |                80 ± 4 |                     75 ± 4 |
+| Hard against Easy   |                93 ± 3 |               Not measured |
+
+The bot never starts against a person. These are bots against bots: they show that the levels are apart, not
+how hard each one is for a person. Repeat them if the strength, the shrinking or the start change.
 
 ## Showing a shot
 
@@ -72,13 +102,16 @@ As in Cap Football, the Mini App plays the shot before it shows the result. The 
 that cross the edge shrink and fade, and then the platform shrinks if it is due, with the caps left
 outside. Only at the end do the caps left, the turn and the winner change. The code is in
 `apps/miniapp-games/src/cap-sumo/`: `replay.ts` for the timeline and `playback.ts` for the queue of
-shots, which is Cap Football's without a ball, goals, timeouts or a bot.
+shots, which is Cap Football's without a ball, goals or timeouts.
+
+Before the bot shoots, its cap is highlighted for half a second.
 
 **Haptics:** a light tap when a shot leaves and a heavier one when the first cap of a shot falls, felt
 as it falls. The rest are the shared ones (ADR 0017).
 
-In development, `/apps/games/?sumoLab=1` lets two people play on one device and change the strength,
-the shrinking and the start.
+In development, `/apps/games/?sumoLab=1` is a board on one device, for two people or against
+the bot, where the strength, the shrinking and the start can be changed. The bot always plans with the
+default numbers.
 
 ## Why these numbers
 
@@ -121,6 +154,11 @@ the start. The diamond above was the closest to fair:
 Shrinking is needed: without it a third to half of the matches are draws. Every 6 and every 8 are
 both fair; 6 is shorter.
 
+**The last shot before each shrink** is always the second player's, because 6 is even. In 3,000 matches of
+another simple bot, with aiming errors from 0.5° to 12°, the starter lost 3,051 caps to the shrinking and the
+other player 399. Shooting first makes up for it at usual errors: 47–56 points for the starter from 1.5° up,
+but 68 at 0.5°. The first player two caps ahead won 80–88% of the time.
+
 ## Open questions
 
 For the play test:
@@ -128,4 +166,6 @@ For the play test:
 - Is a shot strong enough to feel good? It is a third of Cap Football's.
 - Does the shrinking platform feel fair, and is the next edge clear?
 - Is a match the right length? The simulated ones have 10–11 seconds of movement plus the time to aim.
-- Does the player who falls behind still have a chance?
+- Does the player who falls behind still have a chance? In simulations, seldom.
+- Does it feel unfair that the second player, or the bot, always has the last shot before a shrink?
+- Can a person beat Easy the first time? A script that always shot at the nearest rival lost its only match.

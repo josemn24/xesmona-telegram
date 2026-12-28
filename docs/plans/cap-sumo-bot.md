@@ -1,6 +1,7 @@
 # Plan: a bot for Cap Sumo
 
-Status: in progress (2026-12-28), on `feature/cap-sumo`. Parts A, B and C are built; D is not.
+Status: in progress (2026-12-28), on `feature/cap-sumo`. Built, with its docs. The play test, the full check
+in Telegram and CI are pending.
 
 ## Context
 
@@ -134,8 +135,8 @@ Easy is easy enough.
   Goal: 65–80 points for each level against the one below, and over 80 for Hard against Easy, as in
   Cap Football.
 - **Play test:** at least 5 matches at each level on a phone. Easy should be beatable the first time.
-- `pnpm check` with the database tests. They need this project's Supabase, and another project's is using
-  its port on this Mac, so that one has to be stopped first.
+- `pnpm check` with the database tests. If another project's Supabase is using the port, a copy of
+  `supabase/` with another `project_id` and other ports runs beside it.
 - Docs: a Bot section in `cap-sumo.md`, and its status, the catalogue and the overview, which say there is
   no bot.
 
@@ -144,11 +145,12 @@ balance run. The levels are a few numbers in one table, so retuning is short.
 
 ## Done when
 
-- [ ] The three levels meet the balance goal, and the page has the final numbers.
+- [x] The three levels meet the balance goal, and the page has the final numbers.
 - [ ] A person has played every level on a phone.
-- [ ] The drag test passes in Chromium and WebKit, for both games.
-- [ ] `pnpm check` passes, database tests included.
+- [x] The drag test passes in Chromium and WebKit, for both games.
+- [ ] `pnpm check` passes in CI, database tests included. Its tests and types passed locally.
 - [ ] A match against the bot and its rematch work in Telegram, from a group and from inline mode.
+      A first try on 2026-12-28 worked; which of these it covered isn't recorded.
 
 ## Out of scope
 
