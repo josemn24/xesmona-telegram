@@ -1,6 +1,6 @@
 // A stand-in for the games API and Supabase Realtime, answered inside the recorder's browser: no
 // server, database, bot or token. Moves go through the real engines, so every one is legal.
-import type { GameEngine, Outcome, Seat, TurnState } from '@xesmona/games';
+import type { BotLevel, GameEngine, Outcome, Seat, TurnState } from '@xesmona/games';
 import {
   SERVER_TIME_HEADER,
   type ApiErrorCode,
@@ -31,6 +31,8 @@ export interface Match {
   players: [string, string];
   /** The seat whose phone is recorded. */
   you: Seat;
+  /** The other seat is the bot, which replies in the answer to each move (ADR 0005). */
+  bot?: BotLevel;
   /** A competitive game: each seat's time left, in ms. The clocks wait for `startClock`. */
   clocks?: [number, number];
   /** With `clocks`: starts in the ready lobby, where both players tap "Ready" (ADR 0019). */
@@ -90,14 +92,14 @@ export class Backend {
   }
 
   private snapshot(): GameSnapshot<unknown> {
-    const { engine, players, you } = this.match;
+    const { engine, players, you, bot } = this.match;
     const outcome = this.outcome;
     return {
       id: GAME_ID,
       gameType: engine.type,
       status: outcome ? 'finished' : this.clock?.lobby ? 'lobby' : 'playing',
-      mode: 'pvp',
-      botLevel: null,
+      mode: bot ? 'vs_bot' : 'pvp',
+      botLevel: bot ?? null,
       version: this.version,
       round: 0,
       state: engine.viewFor ? engine.viewFor(this.state, you) : this.state,
@@ -105,7 +107,7 @@ export class Backend {
       winnerSeat: outcome && outcome !== 'draw' ? outcome.winner : null,
       players: players.map((displayName, seat) => ({
         seat: seat as Seat,
-        kind: 'human',
+        kind: bot && seat !== you ? 'bot' : 'human',
         displayName,
       })),
       you,
@@ -187,6 +189,20 @@ export class Backend {
     this.broadcast();
   }
 
+  /** The bot moves for as long as it has the turn. Always the same way, without aiming errors. */
+  private async botReplies() {
+    const { engine, you, bot } = this.match;
+    const seat = you === 0 ? 1 : 0;
+    while (bot && !this.outcome && this.state.turn === seat) {
+      if (!engine.chooseMove) throw new Error(`${engine.type} has no bot`);
+      const refused = await this.apply(
+        seat,
+        engine.chooseMove(this.state, seat, bot, () => 0.5),
+      );
+      if (refused) throw new Error(`The bot's move was refused: ${refused}`);
+    }
+  }
+
   /** The page missed some updates: the next one brings the match at `state`. */
   jumpTo(state: TurnState) {
     this.state = state;
@@ -262,6 +278,7 @@ export class Backend {
       if (parsed === undefined || (await this.apply(this.match.you, parsed))) {
         return refuse(422, 'invalid_move');
       }
+      await this.botReplies();
     }
     if (path.endsWith('/ready')) await this.ready(this.match.you);
     if (path.endsWith('/flag')) await this.flag();

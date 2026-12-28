@@ -41,6 +41,7 @@ async function start(
   { onTestFinished }: Pick<TestContext, 'onTestFinished'>,
   state: Partial<State> = {},
   you: Match['you'] = 0,
+  bot?: Match['bot'],
 ) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -65,6 +66,7 @@ async function start(
     state: { ...open, shots: 0, ...state },
     players: ['Alex', 'Sam'],
     you,
+    ...(bot && { bot }),
   };
   const backend = new Backend(match);
   await openMatch(page, server.url, backend, match);
@@ -164,6 +166,25 @@ describe.concurrent('what the player sees', () => {
     await game.atRest();
     await game.page.getByText('Your turn').waitFor();
     expect(await game.page.locator('.sumo-ready').count()).toBe(3);
+  });
+
+  it('plays my shot and then the bot’s, showing first which cap it uses', async (test) => {
+    const game = await start(test, {}, 0, 'hard');
+    await game.page.getByText('Bot (Hard)').waitFor();
+    await game.pull(FACING, { x: 0, y: 40 });
+    await game.page.mouse.up();
+    await game.page.getByText('Shot in play…').waitFor();
+    await game.page.locator('[data-bot-highlight]').waitFor();
+    await game.page.getByText('Bot’s shot…').waitFor();
+    const { last, shots } = game.backend.state as State;
+    expect(shots).toBe(2);
+    // Only the cap it uses, and still where my shot left it.
+    const marked = game.page.locator('[data-cap]:has([data-bot-highlight])');
+    expect(await marked.count()).toBe(1);
+    expect(await marked.getAttribute('data-cap')).toBe(String(4 + last!.cap));
+    await game.atRest();
+    await game.page.getByText('Your turn').waitFor();
+    expect(game.sent).toHaveLength(1);
   });
 
   it('drops the last cap before saying who won', async (test) => {
