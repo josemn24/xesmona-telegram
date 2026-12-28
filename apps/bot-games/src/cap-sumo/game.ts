@@ -1,5 +1,5 @@
 // Cap Sumo: invited to in the chat, played in the Mini App (docs/games/cap-sumo.md).
-import { other, startingSeat, type Seat } from '@xesmona/games';
+import { BOT_LEVEL_NAMES, other, startingSeat, type Seat } from '@xesmona/games';
 import { capSumo, capsLeft, type State } from '@xesmona/games/cap-sumo';
 import { miniAppGameKeyboard, type ChatGame } from '../games/invitations';
 import type { Game } from '../games/model';
@@ -8,7 +8,12 @@ const prefix = 'cs';
 const mark = (seat: Seat) => (seat === 0 ? '🔵' : '🟠');
 
 export function gameText(game: Game<State>): string {
-  const name = (seat: Seat) => game.players.find((p) => p.seat === seat)?.displayName ?? '…';
+  const player = (seat: Seat) => game.players.find((p) => p.seat === seat);
+  const name = (seat: Seat) => {
+    const p = player(seat);
+    const level = p?.kind === 'bot' && game.botLevel ? ` (${BOT_LEVEL_NAMES[game.botLevel]})` : '';
+    return (p?.displayName ?? '…') + level;
+  };
   const first = startingSeat(game.mode ?? 'pvp', game.round),
     second = other(first);
   const round = game.round ? ` · round ${game.round + 1}` : '';
@@ -18,7 +23,12 @@ export function gameText(game: Game<State>): string {
     return `${title}\n\nPush the other player's caps off the platform. It keeps shrinking!`;
   const left = (seat: Seat) => capsLeft(game.state.caps, seat);
   const tally = `Caps left: ${mark(first)} ${left(first)} – ${left(second)} ${mark(second)}`;
-  const result = game.winnerSeat === null ? 'Draw! 🤝' : `${name(game.winnerSeat)} wins! 🎉`;
+  const result =
+    game.winnerSeat === null
+      ? 'Draw! 🤝'
+      : player(game.winnerSeat)?.kind === 'bot'
+        ? 'The bot wins! 🤖'
+        : `${name(game.winnerSeat)} wins! 🎉`;
   return `${title}\n\n${tally}\n${result}`;
 }
 

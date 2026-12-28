@@ -244,6 +244,45 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
     expect(await rival.json()).toMatchObject({ you: 1, winnerSeat: 0, state: { turn: 1 } });
   });
 
+  it('saves a Cap Sumo shot with the bot’s reply, and no reply once the match is over', async () => {
+    const start = async (caps: SumoState['caps']) => {
+      const game = await createGame<SumoState>(db, {
+        statePublic: false,
+        botId: 'games',
+        gameType: capSumo.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'vs_bot',
+        botLevel: 'normal',
+        state: { ...capSumo.initialState(0), caps },
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME },
+        ],
+      });
+      if (!game) throw Error('no game');
+      created.push(game.id);
+      return game.id;
+    };
+    const shoot = async (id: string) => {
+      const res = await app.request(`/cap-sumo/${id}/moves`, {
+        method: 'POST',
+        headers: { ...auth(ADA), 'content-type': 'application/json' },
+        body: JSON.stringify({ version: 0, move: { cap: 0, dx: 0, dy: -1000 } }),
+      });
+      expect(res.status).toBe(200);
+      const { data } = await db.from('game_moves').select('seat').eq('game_id', id);
+      return { snapshot: await res.json(), seats: data?.map((m) => m.seat).sort() };
+    };
+    const open = await shoot(await start(capSumo.initialState(0).caps));
+    expect(open.snapshot).toMatchObject({ version: 2, state: { shots: 2, last: { seat: 1 } } });
+    expect(open.seats).toEqual([0, 1]);
+    const lone = [{ x: 300, y: 140 }, null, null, null, { x: 300, y: 40 }, null, null, null];
+    const won = await shoot(await start(lone));
+    expect(won.snapshot).toMatchObject({ status: 'finished', winnerSeat: 0, state: { shots: 1 } });
+    expect(won.seats).toEqual([0]);
+  });
+
   describe('moves', () => {
     it('returns the snapshot with the caller seat, read only for outsiders', async () => {
       const game = await pvp();

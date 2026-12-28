@@ -184,8 +184,11 @@ describe('inline results', () => {
         title: 'Cap Football',
         description: 'Challenge someone or play vs the bot',
       },
-      // No bot yet.
-      { id: 'cs-challenge', title: 'Cap Sumo', description: 'Challenge someone' },
+      {
+        id: 'cs-challenge',
+        title: 'Cap Sumo',
+        description: 'Challenge someone or play vs the bot',
+      },
     ]);
     expect(results).toHaveLength(9);
   });
