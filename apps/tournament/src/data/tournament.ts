@@ -59,7 +59,16 @@ export const tournament = defineTournament({
       result: 'home',
       link: 'https://t.me/c/5724403287/3223',
     },
-    { id: 'r1m4', round: 1, home: 'vedas', away: 'dark' },
+    {
+      id: 'r1m4',
+      round: 1,
+      home: 'vedas',
+      away: 'dark',
+      result: 'home',
+      // Played on the 28th, before round 2; the hour is approximate and only orders the results.
+      playedAt: '2026-12-28T20:00:00+01:00',
+      link: 'https://t.me/c/5724403287/3588',
+    },
     {
       id: 'r1m5',
       round: 1,
