@@ -1,11 +1,12 @@
-// Only reachable in a Vite development build, at `?sumoLab=1`: Cap Sumo for two people on one
-// device, to find out if it is fun and to tune it (docs/plans/cap-sumo.md). No server.
-import { other, type Seat } from '@xesmona/games';
+// Only reachable in a Vite development build, at `?sumoLab=1`: Cap Sumo on one device, for two people
+// or against the bot, to find out if it is fun and to tune it (docs/plans/cap-sumo.md). No server.
+import { BOT_LEVELS, BOT_LEVEL_NAMES, other, type BotLevel, type Seat } from '@xesmona/games';
 import {
   DEFAULTS,
   SHOT_LIMIT,
   START,
   applyMove,
+  capSumo,
   capsLeft,
   initialState,
   outcome,
@@ -14,7 +15,7 @@ import {
   type State,
   type Tuning,
 } from '@xesmona/games/cap-sumo';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { colours } from '../slingshot/Token';
 import { tap } from '../telegram';
 import { edgeAt, isSoon, shrinkText } from './edge';
@@ -51,12 +52,15 @@ export default function Lab() {
   // Every state of the match, to take a shot back.
   const [states, setStates] = useState<State[]>(() => [initialState(0)]);
   const [playing, setPlaying] = useState(false);
+  /** Who plays Orange: the bot at this level, or a person. */
+  const [level, setLevel] = useState<BotLevel | null>(null);
   const [results, setResults] = useState<Result[]>([]);
   const state = states.at(-1)!;
   // While a shot plays, the counters still show the board before it.
   const shown = playing ? states.at(-2)! : state;
   const result = playing ? null : outcome(state);
   const edge = edgeAt(shown.shots, tuning);
+  const botsTurn = level !== null && !playing && !result && state.turn === 1;
 
   function restart(seat: Seat, layout = start) {
     setStarter(seat);
@@ -67,16 +71,29 @@ export default function Lab() {
   function shoot(move: Move) {
     const next = applyMove(state, state.turn, move, tuning);
     if (!next.ok) return;
-    tap();
+    if (!botsTurn) tap();
     setStates([...states, next.state]);
     setPlaying(true);
   }
   const done = useCallback(() => setPlaying(false), []);
+  useEffect(() => {
+    if (!botsTurn) return;
+    // After the paint, so the board at rest shows while Hard thinks.
+    const id = setTimeout(() => shoot(capSumo.chooseMove(state, 1, level)));
+    return () => clearTimeout(id);
+  });
+  function undo() {
+    const left = states.slice(0, -1);
+    // Against the bot, back to the person's last turn.
+    while (level && left.length > 1 && left.at(-1)!.turn === 1) left.pop();
+    setStates(left);
+  }
   function nextMatch() {
     if (!result) return;
     const winner = result === 'draw' ? null : result.winner;
     setResults([...results, { starter, winner, shots: state.shots }]);
-    restart(other(starter));
+    // Against the bot the person always starts (ADR 0005).
+    restart(level ? 0 : other(starter));
   }
 
   const status = result
@@ -104,6 +121,7 @@ export default function Lab() {
             last={state.last!}
             shots={shown.shots}
             tuning={tuning}
+            bot={level !== null && state.last!.seat === 1}
             onDone={done}
           />
         ) : (
@@ -112,8 +130,8 @@ export default function Lab() {
             radius={edge.radius}
             next={edge.next}
             soon={isSoon(edge)}
-            player={result ? null : state.turn}
-            onShoot={result ? undefined : shoot}
+            player={result || botsTurn ? null : state.turn}
+            onShoot={result || botsTurn ? undefined : shoot}
           />
         )}
         <footer className="flex min-h-14 items-center justify-between gap-3 p-3 text-sm">
@@ -140,7 +158,7 @@ export default function Lab() {
             type="button"
             className="flex-1 rounded-xl bg-tg-surface py-2 disabled:opacity-50"
             disabled={states.length < 2}
-            onClick={() => setStates(states.slice(0, -1))}
+            onClick={undo}
           >
             Undo shot
           </button>
@@ -162,6 +180,25 @@ export default function Lab() {
             ))}
           </select>
         </div>
+        <label className="flex items-center justify-between gap-3">
+          Orange
+          <select
+            className="flex-1 rounded-xl bg-tg-surface p-2"
+            value={level ?? ''}
+            onChange={(e) => {
+              setLevel(BOT_LEVELS.find((l) => l === e.target.value) ?? null);
+              setResults([]);
+              restart(0);
+            }}
+          >
+            <option value="">A person</option>
+            {BOT_LEVELS.map((l) => (
+              <option key={l} value={l}>
+                Bot, {BOT_LEVEL_NAMES[l]}
+              </option>
+            ))}
+          </select>
+        </label>
         <section className="rounded-2xl bg-tg-surface p-3">
           <h2 className="flex justify-between font-semibold">
             Matches: {results.length}
@@ -193,7 +230,9 @@ export default function Lab() {
               Restore defaults
             </button>
           </h2>
-          <p className="text-tg-hint text-xs">A change restarts the match.</p>
+          <p className="text-tg-hint text-xs">
+            A change restarts the match. The bot always plans with the default numbers.
+          </p>
           {settings.map(([key, label, min, max, step]) => (
             <label key={key} className="mt-3 flex flex-wrap justify-between">
               {label}

@@ -13,6 +13,7 @@ export function ShotReplay({
   shots,
   tuning = DEFAULTS,
   flipped = false,
+  bot = false,
   onFall,
   onDone,
 }: {
@@ -21,11 +22,13 @@ export function ShotReplay({
   shots: number;
   tuning?: Tuning;
   flipped?: boolean;
+  /** The bot's shot: its cap is highlighted first. */
+  bot?: boolean;
   /** The first cap goes over the edge. */
   onFall?: (() => void) | undefined;
   onDone: () => void;
 }) {
-  const run = useMemo(() => replay(last, shots, tuning), [last, shots, tuning]);
+  const run = useMemo(() => replay(last, shots, tuning, bot), [last, shots, tuning, bot]);
   const [ms, setMs] = useState(0);
   const shown = sample(run, ms);
   const fallen = run.falls.some((f) => ms >= f.at);
@@ -51,6 +54,7 @@ export function ShotReplay({
       next={edge.next}
       soon={edge.until === 1}
       falling={shown.falling}
+      highlight={shown.highlight}
       flipped={flipped}
     />
   );

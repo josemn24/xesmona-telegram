@@ -87,6 +87,8 @@ export function simulate(
   radius: number,
   tuning: Tuning = DEFAULTS,
   frame?: (caps: (Point | null)[]) => void,
+  /** Told how each cap was moving, per step, as it fell. In the order of `falls`. */
+  fell?: (velocity: Point) => void,
 ): Simulation {
   const discs: (Disc | null)[] = before.map(
     (p) => p && { x: p.x, y: p.y, vx: 0, vy: 0, radius: CAP, mass: 1 },
@@ -118,6 +120,7 @@ export function simulate(
         if (!p || isOn(p, radius)) continue;
         discs[i] = null;
         falls.push({ index: i, step });
+        fell?.({ x: p.vx, y: p.vy });
       }
       if (!on().length) break;
     }

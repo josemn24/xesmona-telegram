@@ -7,7 +7,7 @@ import {
   type State,
 } from '@xesmona/games/cap-sumo';
 import { describe, expect, it } from 'vitest';
-import { fallMs, replay, sample, shrinkMs } from './replay';
+import { fallMs, highlightMs, replay, sample, shrinkMs } from './replay';
 
 const board = (mine: Point[], theirs: Point[]): Caps => [
   ...Array.from({ length: 4 }, (_, i) => mine[i] ?? null),
@@ -62,6 +62,31 @@ describe('the replay of a shot', () => {
     expect(half.falling[0]!.x).toBeGreaterThan(fall!.from.x);
     expect(half.caps[0]!.x).toBeGreaterThan(start.caps[0]!.x);
     expect(sample(run, fall!.at + fallMs).falling).toEqual([]);
+  });
+
+  it('sends off a resting cap that is hit in the very step it falls', () => {
+    // Touching, with the rival's cap a hair from the edge.
+    const { run } = shoot(board([{ x: 536, y: 300 }], [{ x: 600, y: 300 }]), 0);
+    const [fall] = run.falls;
+    expect(fall).toMatchObject({ index: 4, at: 1000 / 120, from: { x: 600, y: 300 } });
+    expect(sample(run, fall!.at + fallMs / 2).falling[0]!.x).toBeGreaterThan(620);
+  });
+
+  it('shows which cap the bot will shoot, and then plays the same shot', () => {
+    const { state, run } = shoot(push, 5);
+    const bots = replay(state.last!, 5, undefined, true);
+    for (const ms of [0, highlightMs - 1])
+      expect(sample(bots, ms)).toEqual({ ...sample(run, 0), highlight: 0 });
+    // From 3 ms, away from the frames' limits, where rounding decides.
+    for (let ms = 3; ms <= run.duration; ms += 50) {
+      const shown = sample(bots, highlightMs + ms),
+        expected = sample(run, ms);
+      expect(shown.caps).toEqual(expected.caps);
+      expect(shown.radius).toBeCloseTo(expected.radius);
+      expect(shown.highlight).toBeUndefined();
+      expect(shown.falling.map((f) => f.index)).toEqual(expected.falling.map((f) => f.index));
+    }
+    expect(bots.duration).toBeCloseTo(run.duration + highlightMs);
   });
 
   it('shrinks only once the caps are still, and then drops the ones left outside', () => {

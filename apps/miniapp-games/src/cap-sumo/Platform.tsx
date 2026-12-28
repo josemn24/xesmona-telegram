@@ -35,6 +35,8 @@ interface Props {
   /** The platform shrinks after this shot or the next: its next edge stands out. */
   soon?: boolean;
   falling?: readonly Falling[];
+  /** The cap the bot is about to shoot. */
+  highlight?: number | undefined;
   flipped?: boolean;
   /** The seat that may shoot, with `onShoot`. */
   player?: Seat | null;
@@ -47,6 +49,7 @@ export function Platform({
   next,
   soon = false,
   falling = [],
+  highlight,
   flipped = false,
   player = null,
   onShoot,
@@ -72,7 +75,11 @@ export function Platform({
         className="sumo-board"
         style={style}
         role="img"
-        aria-label="Cap Sumo platform. Pull back a cap and release to shoot."
+        aria-label={
+          highlight === undefined
+            ? 'Cap Sumo platform. Pull back a cap and release to shoot.'
+            : 'Cap Sumo platform. The bot is about to shoot.'
+        }
       >
         <defs>
           <TokenDefs />
@@ -129,7 +136,12 @@ export function Platform({
             const seat: Seat = i < TEAM ? 0 : 1;
             return (
               <g key={i} transform={`translate(${p.x} ${p.y})`} data-cap={i}>
-                {index === i ? (
+                {highlight === i ? (
+                  <g data-bot-highlight="">
+                    <circle r="53" fill="#fff" opacity=".35" />
+                    <circle r="42" stroke="#fff" strokeWidth="5" fill="none" />
+                  </g>
+                ) : index === i ? (
                   <circle r="41" fill="#fff" fillOpacity=".4" stroke="#fff" strokeWidth="4" />
                 ) : seat === player && onShoot ? (
                   <circle

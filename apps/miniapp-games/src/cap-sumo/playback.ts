@@ -1,5 +1,5 @@
 // The match on screen lags the one the server has: a shot plays out before its result shows. As in
-// Cap Football (caps/playback.ts), without a ball, goals, timeouts or a bot.
+// Cap Football (caps/playback.ts), without a ball, goals or timeouts.
 import type { GameSnapshot } from '@xesmona/games/api';
 import type { Caps, LastShot, State } from '@xesmona/games/cap-sumo';
 import type { PresentationEvent } from '../games/useGame';
@@ -9,6 +9,8 @@ export type Snapshot = GameSnapshot<State>;
 export interface Clip {
   target: Snapshot;
   shot: LastShot;
+  /** The bot's: its cap is highlighted first. */
+  bot: boolean;
 }
 export interface Playback {
   shown: Snapshot;
@@ -68,5 +70,6 @@ export function playback(current: Playback, event: Action): Playback {
   const shot = b.last;
   if (!shot || b.shots !== a.shots + 1 || shot.seat !== a.turn || !sameCaps(a.caps, shot.before))
     return open(next);
-  return { ...current, queue: [...queue, { target: next, shot }] };
+  const bot = next.players.some((p) => p.seat === shot.seat && p.kind === 'bot');
+  return { ...current, queue: [...queue, { target: next, shot, bot }] };
 }

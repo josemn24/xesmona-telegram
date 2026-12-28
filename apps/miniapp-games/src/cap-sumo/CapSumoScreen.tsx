@@ -60,7 +60,15 @@ export default function CapSumoScreen({ snapshot }: { snapshot: GameLookup }) {
       snapshot={shown}
       outcome={outcome}
       sending={sending}
-      status={recovering ? 'Syncing the match…' : active ? 'Shot in play…' : undefined}
+      status={
+        recovering
+          ? 'Syncing the match…'
+          : active
+            ? active.bot
+              ? 'Bot’s shot…'
+              : 'Shot in play…'
+            : undefined
+      }
       channel={channel}
       notice={recovering || notice === SESSION_EXPIRED ? notice : undefined}
       seatColor={(seat) => colours[seat]}
@@ -104,6 +112,7 @@ export default function CapSumoScreen({ snapshot }: { snapshot: GameLookup }) {
           last={active.shot}
           shots={active.target.state.shots - 1}
           flipped={flipped}
+          bot={active.bot}
           onFall={onFall}
           onDone={onDone}
         />

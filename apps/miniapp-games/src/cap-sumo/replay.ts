@@ -3,6 +3,7 @@
 import {
   DEFAULTS,
   HZ,
+  TEAM,
   isOn,
   radiusAt,
   simulate,
@@ -15,6 +16,8 @@ import {
 /** How long a cap takes to drop out of sight. */
 export const fallMs = 420;
 export const shrinkMs = 700;
+/** How long the bot's cap is highlighted before it shoots, as in Cap Football. */
+export const highlightMs = 500;
 /** How far a dropping cap goes on, in steps at the speed it left with. */
 const DRIFT = 24;
 
@@ -34,37 +37,47 @@ export interface Shown {
   caps: Caps;
   radius: number;
   falling: Falling[];
+  /** The cap the bot is about to shoot. */
+  highlight?: number;
   done: boolean;
 }
 
-/** `shots` is how many had been played before this one. */
-export function replay(last: LastShot, shots: number, tuning: Tuning = DEFAULTS) {
+/** `shots` is how many had been played before this one. A bot's shot waits for the highlight. */
+export function replay(last: LastShot, shots: number, tuning: Tuning = DEFAULTS, bot = false) {
+  const delay = bot ? highlightMs : 0;
   const from = radiusAt(shots, tuning),
     to = radiusAt(shots + 1, tuning);
   const frames: Caps[] = [last.before];
-  const run = simulate(last.before, last, from, tuning, (frame) => frames.push(frame));
-  const falls: Fall[] = run.falls.map(({ index, step }) => {
-    // The last place it was seen, and how it was moving.
-    const p = frames[step - 1]![index]!;
-    const q = frames[step - 2]?.[index] ?? p;
-    return {
-      index,
-      at: (step * 1000) / HZ,
-      from: p,
-      drift: { x: (p.x - q.x) * DRIFT, y: (p.y - q.y) * DRIFT },
-    };
-  });
-  const slidMs = Math.max((run.steps * 1000) / HZ, ...falls.map((f) => f.at + fallMs));
+  const speeds: Point[] = [];
+  const run = simulate(
+    last.before,
+    last,
+    from,
+    tuning,
+    (frame) => frames.push(frame),
+    (velocity) => speeds.push(velocity),
+  );
+  const falls: Fall[] = run.falls.map(({ index, step }, i) => ({
+    index,
+    at: delay + (step * 1000) / HZ,
+    // The last place it was seen, and how it left, even if it was hit in that very step.
+    from: frames[step - 1]![index]!,
+    drift: { x: speeds[i]!.x * DRIFT, y: speeds[i]!.y * DRIFT },
+  }));
+  const slidMs = Math.max(delay + (run.steps * 1000) / HZ, ...falls.map((f) => f.at + fallMs));
   const shrunkMs = slidMs + (to < from ? shrinkMs : 0);
   run.end.forEach((p, index) => {
     if (p && !isOn(p, to)) falls.push({ index, at: shrunkMs, from: p, drift: { x: 0, y: 0 } });
   });
   const lost = falls.some((f) => f.at === shrunkMs);
-  return { frames, falls, from, to, slidMs, shrunkMs, duration: shrunkMs + (lost ? fallMs : 0) };
+  const duration = shrunkMs + (lost ? fallMs : 0);
+  const cap = last.seat * TEAM + last.cap;
+  return { frames, falls, from, to, delay, cap, slidMs, shrunkMs, duration };
 }
 
 export function sample(run: ReturnType<typeof replay>, ms: number): Shown {
-  const frame = run.frames[Math.min(run.frames.length - 1, Math.floor((ms * HZ) / 1000))]!;
+  const step = Math.floor((Math.max(0, ms - run.delay) * HZ) / 1000);
+  const frame = run.frames[Math.min(run.frames.length - 1, step)]!;
   const started = run.falls.filter((f) => ms >= f.at);
   const t = Math.min(1, Math.max(0, (ms - run.slidMs) / shrinkMs));
   return {
@@ -81,6 +94,7 @@ export function sample(run: ReturnType<typeof replay>, ms: number): Shown {
           progress,
         };
       }),
+    ...(ms < run.delay && { highlight: run.cap }),
     done: ms >= run.duration,
   };
 }

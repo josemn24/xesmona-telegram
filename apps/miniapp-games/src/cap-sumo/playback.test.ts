@@ -34,7 +34,7 @@ const began = playback(open(before), { type: 'prediction', snapshot: predicted }
 describe('the match on screen', () => {
   it('plays my shot at once and shows its result at the end', () => {
     expect(began.shown).toBe(before);
-    expect(began.queue).toEqual([{ target: predicted, shot: first.last }]);
+    expect(began.queue).toEqual([{ target: predicted, shot: first.last, bot: false }]);
     const answered = playback(began, { type: 'confirmed', snapshot: confirmed });
     // The same clip goes on, towards the server's state.
     expect(answered.queue).toHaveLength(1);
@@ -76,6 +76,39 @@ describe('the match on screen', () => {
       const next = snapshot(initialState(1, 9), 5, fields);
       expect(playback(began, { type: 'confirmed', snapshot: next })).toEqual(open(next));
     }
+  });
+
+  describe('against the bot', () => {
+    const vsBot: Partial<Snapshot> = {
+      mode: 'vs_bot',
+      botLevel: 'hard',
+      players: [
+        { seat: 0, kind: 'human', displayName: 'Ada' },
+        { seat: 1, kind: 'bot', displayName: 'Bot' },
+      ],
+    };
+    const mine = snapshot(first, 1, vsBot),
+      half = snapshot(structuredClone(first), 2, vsBot),
+      reply = snapshot(structuredClone(second), 3, vsBot);
+    const shot = playback(open(snapshot(start, 1, vsBot)), { type: 'prediction', snapshot: mine });
+
+    it.each([
+      ['the answer alone', [reply]],
+      ['the broadcast of my shot first', [half, reply]],
+      ['the broadcast of my shot last', [reply, half]],
+    ])('plays my shot and then the bot’s, with %s', (_, updates) => {
+      let view = shot;
+      for (const update of updates) view = playback(view, { type: 'confirmed', snapshot: update });
+      expect(view.queue.map((c) => c.bot)).toEqual([false, true]);
+      expect(view.queue[0]!.shot).toBe(shot.queue[0]!.shot);
+      for (const { shot } of view.queue) view = playback(view, { type: 'complete', shot });
+      expect(view).toEqual(open(reply));
+    });
+    it('plays only the bot’s if mine had ended', () => {
+      const done = playback(shot, { type: 'complete', shot: shot.queue[0]!.shot });
+      const view = playback(done, { type: 'confirmed', snapshot: reply });
+      expect(view.queue).toEqual([{ target: reply, shot: second.last, bot: true }]);
+    });
   });
 
   it('ignores older versions and the end of a dropped clip', () => {
