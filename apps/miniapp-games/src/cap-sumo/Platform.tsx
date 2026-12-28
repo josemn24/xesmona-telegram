@@ -62,6 +62,8 @@ export function Platform({
   });
   const index = drag ? drag.seat * TEAM + drag.cap : -1;
   const origin = caps[index];
+  // The board is turned for seat 1, but not the light on the caps.
+  const upright = flipped ? 'rotate(180)' : undefined;
   return (
     <div className="sumo-arena" {...handlers} onContextMenu={(e) => e.preventDefault()}>
       <svg
@@ -138,7 +140,9 @@ export function Platform({
                     strokeWidth="3.5"
                   />
                 ) : null}
-                <Token seat={seat} />
+                <g transform={upright}>
+                  <Token seat={seat} />
+                </g>
               </g>
             );
           })}
@@ -149,7 +153,9 @@ export function Platform({
               opacity={1 - progress}
               data-falling={i}
             >
-              <Token seat={i < TEAM ? 0 : 1} />
+              <g transform={upright}>
+                <Token seat={i < TEAM ? 0 : 1} />
+              </g>
             </g>
           ))}
         </g>

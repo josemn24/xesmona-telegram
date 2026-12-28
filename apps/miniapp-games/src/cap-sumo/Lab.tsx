@@ -9,17 +9,17 @@ import {
   capsLeft,
   initialState,
   outcome,
-  radiusAt,
   type Move,
   type Point,
   type State,
   type Tuning,
 } from '@xesmona/games/cap-sumo';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { colours } from '../slingshot/Token';
 import { tap } from '../telegram';
+import { edgeAt, isSoon, shrinkText } from './edge';
 import { Platform } from './Platform';
-import { replay, sample } from './replay';
+import { ShotReplay } from './ShotReplay';
 
 const names = ['Blue', 'Orange'] as const;
 const points = (...all: [number, number][]): Point[] => all.map(([x, y]) => ({ x, y }));
@@ -44,33 +44,6 @@ interface Result {
   shots: number;
 }
 
-/** Plays a shot, then says so. Remounted for each one. */
-function Replay({ state, tuning, onDone }: { state: State; tuning: Tuning; onDone: () => void }) {
-  const run = useMemo(() => replay(state.last!, state.shots - 1, tuning), [state, tuning]);
-  const [ms, setMs] = useState(0);
-  const shown = sample(run, ms);
-  useEffect(() => {
-    const start = performance.now();
-    let id = requestAnimationFrame(function tick(now) {
-      setMs(Math.max(0, now - start));
-      id = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(id);
-  }, [run]);
-  useEffect(() => {
-    if (shown.done) onDone();
-  }, [shown.done, onDone]);
-  return (
-    <Platform
-      caps={shown.caps}
-      radius={shown.radius}
-      next={radiusAt(state.shots - 1 + tuning.shrinkEvery, tuning)}
-      soon={state.shots % tuning.shrinkEvery === 0}
-      falling={shown.falling}
-    />
-  );
-}
-
 export default function Lab() {
   const [tuning, setTuning] = useState<Tuning>(DEFAULTS);
   const [start, setStart] = useState('Diamond');
@@ -83,11 +56,7 @@ export default function Lab() {
   // While a shot plays, the counters still show the board before it.
   const shown = playing ? states.at(-2)! : state;
   const result = playing ? null : outcome(state);
-  const radius = radiusAt(state.shots, tuning);
-  const untilShrink = tuning.shrinkEvery - (shown.shots % tuning.shrinkEvery);
-  const nextRadius = radiusAt(state.shots + tuning.shrinkEvery, tuning);
-  const shrinks =
-    radiusAt(shown.shots + tuning.shrinkEvery, tuning) < radiusAt(shown.shots, tuning);
+  const edge = edgeAt(shown.shots, tuning);
 
   function restart(seat: Seat, layout = start) {
     setStarter(seat);
@@ -130,13 +99,19 @@ export default function Lab() {
           ))}
         </header>
         {playing ? (
-          <Replay key={state.shots} state={state} tuning={tuning} onDone={done} />
+          <ShotReplay
+            key={state.shots}
+            last={state.last!}
+            shots={shown.shots}
+            tuning={tuning}
+            onDone={done}
+          />
         ) : (
           <Platform
             caps={state.caps}
-            radius={radius}
-            next={nextRadius}
-            soon={untilShrink <= 2}
+            radius={edge.radius}
+            next={edge.next}
+            soon={isSoon(edge)}
             player={result ? null : state.turn}
             onShoot={result ? undefined : shoot}
           />
@@ -153,8 +128,7 @@ export default function Lab() {
             </button>
           ) : (
             <span className="text-tg-hint tabular-nums">
-              {shrinks &&
-                `Shrinks ${untilShrink === 1 ? 'after this shot' : `in ${untilShrink} shots`} · `}
+              {edge.until !== null && `${shrinkText(edge)} · `}
               {SHOT_LIMIT - shown.shots} left
             </span>
           )}
