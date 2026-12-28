@@ -1,7 +1,8 @@
 # Plan: shared physics for the caps games
 
-Status: proposed (2026-12-28), nothing built. Step 2 of 4 towards Cap Sumo; step 1 is the
-[safety net](cap-football-safety-net.md).
+Status: built on `feature/caps-shared-physics` (2026-12-28), on top of step 1, the
+[safety net](cap-football-safety-net.md). To be merged after it, once CI passes. Step 2 of 4 towards
+Cap Sumo.
 
 ## Context
 
@@ -88,14 +89,15 @@ game depends on it.
 
 ## Done when
 
-- [ ] `shots.txt`, `bot.txt`, `golden.json` and the snapshots have no changes in `git diff main`.
-- [ ] No existing test is edited.
-- [ ] The random tunings comparison, repeated on the final code, finds no difference.
-- [ ] The eight mistakes, repeated on the final code, are all caught.
-- [ ] The 5,000 shots take no more than 10% longer than before.
-- [ ] The Lab's reference shots pass in WebKit, the engine Telegram uses on iPhone.
-- [ ] The drag test passes in Chromium and WebKit.
-- [ ] `pnpm check` passes in CI, database tests included.
+- [x] `shots.txt`, `bot.txt`, `golden.json` and the snapshots have no changes since step 1.
+- [x] No existing test is edited.
+- [x] The random tunings comparison, repeated on the final code, finds no difference.
+- [x] The eight mistakes, repeated on the final code, are all caught.
+- [x] The 5,000 shots take no more than 10% longer than before: 445 ms before, 457 ms after.
+- [x] The Lab's reference shots pass in WebKit, the engine Telegram uses on iPhone.
+- [x] The drag test passes in Chromium and WebKit.
+- [ ] `pnpm check` passes in CI, database tests included. Locally on 2026-12-28 everything but the
+      database tests passed.
 
 ## Out of scope
 
