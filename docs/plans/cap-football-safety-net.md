@@ -167,6 +167,9 @@ check by hand on an iPhone and an Android phone.
 
 ## What changed while building it
 
+- **No `drag` job in CI.** It was built and then removed before the merge, to keep CI simple, quick and
+  reliable. The drag test runs locally, in Chromium and WebKit, before merging a change to how a cap
+  is pulled.
 - **Turbo's cache.** `pnpm check` reused a cached pass of the bot and Mini App tests after a change in
   `packages/games`, so it could have missed a broken recording. The `transit` task in `turbo.json`
   links their caches to the packages they use. CI wasn't affected: it starts without a cache.

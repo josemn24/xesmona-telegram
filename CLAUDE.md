@@ -46,6 +46,9 @@ Monorepo of Xesmona Telegram bots and Mini Apps. Vision, stack and roadmap in
 - Database changes: edit `supabase/schemas/`, run `pnpm db:diff <name>`, review the SQL, then
   `pnpm db:reset` and `pnpm db:types`. Don't hand-edit generated migrations; what `db diff`
   can't express (e.g. function privileges) goes in a hand-written migration that says why.
+- CI has no browser tests. Before merging a change to how a cap is pulled (`slingshot/`,
+  `caps/Pitch.tsx` or `caps/aim.ts` in `apps/miniapp-games/src`), run the drag test in Chromium and
+  WebKit ([how](apps/video-capture/README.md#the-drag-test)).
 - Relative imports without extension; internal packages as `@xesmona/<name>`.
 - Code, comments, logs and docs in English.
 - User-facing texts in English for now; when i18n arrives, use Telegram's `language_code`.
