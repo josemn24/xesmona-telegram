@@ -1,6 +1,7 @@
 # Plan: Cap Sumo
 
-Status: parts A and B built (2026-12-28) on `feature/cap-sumo`; the play test is next. Step 4 of 4, after the
+Status: built (2026-12-28) on `feature/cap-sumo`. Still to do: the check in Telegram on phones and the
+release. Step 4 of 4, after the
 [safety net](cap-football-safety-net.md), the [shared physics](caps-shared-physics.md) and the
 [shared slingshot](caps-shared-slingshot.md).
 
@@ -138,10 +139,11 @@ are saved matches.
 
 ## Done when
 
-- [ ] The play test says go on, and the page has the final numbers.
-- [ ] Cap Football's recorded shots and existing tests are unchanged.
-- [ ] The drag test passes in Chromium and WebKit, for both games.
-- [ ] `pnpm check` passes in CI, database tests included.
+- [x] The play test says go on, and the page has the final numbers. Decided on 2026-12-28, with the
+      numbers unchanged.
+- [x] Cap Football's recorded shots and existing tests are unchanged.
+- [x] The drag test passes in Chromium and WebKit, for both games.
+- [ ] `pnpm check` passes in CI, database tests included. They passed locally.
 - [ ] The check in Telegram passes on both phones.
 
 ## Out of scope

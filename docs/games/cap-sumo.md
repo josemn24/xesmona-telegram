@@ -1,6 +1,7 @@
 # Cap Sumo
 
-- **Status:** designed (2026-12-28). The engine and a board for play tests are built, not the game in the bot. The rules are a proposal until the play test in
+- **Status:** built (2026-12-28), casual matches between two people; not released. The check in Telegram on
+  phones is pending. The rules are a proposal until the play test in
   [the plan](../plans/cap-sumo.md).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Name:** "Cap Sumo" is a working name. The art is our own, as in Cap Football.
@@ -64,6 +65,20 @@ Nothing is hidden, so there is no `viewFor` and broadcasts carry the state.
 ## First version
 
 Two people, casual. No bot, and no competitive mode. Both can come later if the game is fun.
+
+## Showing a shot
+
+As in Cap Football, the Mini App plays the shot before it shows the result. The caps slide, the ones
+that cross the edge shrink and fade, and then the platform shrinks if it is due, with the caps left
+outside. Only at the end do the caps left, the turn and the winner change. The code is in
+`apps/miniapp-games/src/cap-sumo/`: `replay.ts` for the timeline and `playback.ts` for the queue of
+shots, which is Cap Football's without a ball, goals, timeouts or a bot.
+
+**Haptics:** a light tap when a shot leaves and a heavier one when the first cap of a shot falls, felt
+as it falls. The rest are the shared ones (ADR 0017).
+
+In development, `/apps/games/?sumoLab=1` lets two people play on one device and change the strength,
+the shrinking and the start.
 
 ## Why these numbers
 

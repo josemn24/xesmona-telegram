@@ -22,6 +22,7 @@ Per-game rules, bots and ideas live in [games/](games/README.md); this is the su
 | Dots and boxes        | Mini App                  | First game with extra turns (ADR 0015).                                                                                               |
 | Sink the Fleet        | Mini App                  | First game with hidden information in the Mini App: clients get per-seat views (ADR 0016).                                            |
 | Cap Football          | Mini App                  | Physics and continuous moves, against a friend or the bot (ADR 0022), with formations and competitive mode (ADR 0023, 0024).          |
+| Cap Sumo              | Mini App                  | Push the other player's caps off a shrinking platform. Second game on the shared caps physics. No bot or competitive mode yet.        |
 | Dice (planned)        | Mini App                  | Dice game with its own name and design (not "Barricade", a registered trademark). Not built yet: Phase 6.                             |
 
 **Walls** (own name and design; don't use "Quoridor", a registered trademark): 9×9 board; each
@@ -184,5 +185,9 @@ competitive mode ([ADR 0024](adr/0024-cap-football-competitive-mode.md)). It use
 the same physics on the server and in the Mini App ([ADR 0022](adr/0022-deterministic-physics.md)).
 [Validation](spikes/cap-football-results.md) includes balance checks and tracks testing on
 iPhone and Mac.
+
+[Cap Sumo](games/cap-sumo.md), the second caps game, is built but not released (2026-12-28): casual
+matches between two people, on the physics and the slingshot it shares with Cap Football
+([plan](plans/cap-sumo.md)).
 
 **Backlog:** chess.
