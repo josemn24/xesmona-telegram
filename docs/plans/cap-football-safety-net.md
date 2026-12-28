@@ -1,7 +1,6 @@
 # Plan: Cap Football safety net
 
-Status: built on `feature/caps-safety-net` (2026-12-28), to be merged once CI passes. Step 1 of 4
-towards Cap Sumo.
+Status: built (2026-12-28), in one pull request with steps 2 and 3. Step 1 of 4 towards Cap Sumo.
 
 ## Context
 

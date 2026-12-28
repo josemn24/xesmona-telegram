@@ -1,8 +1,7 @@
 # Plan: shared physics for the caps games
 
-Status: built on `feature/caps-shared-physics` (2026-12-28), on top of step 1, the
-[safety net](cap-football-safety-net.md). To be merged after it, once CI passes. Step 2 of 4 towards
-Cap Sumo.
+Status: built (2026-12-28), in one pull request with step 1, the
+[safety net](cap-football-safety-net.md), and step 3. Step 2 of 4 towards Cap Sumo.
 
 ## Context
 

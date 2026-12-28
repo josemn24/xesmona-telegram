@@ -1,7 +1,7 @@
 # Plan: shared shooting controls for the caps games
 
-Status: built on `feature/caps-shared-slingshot` (2026-12-28), on top of step 2. To be merged after
-it, once CI and the check by hand pass. Step 3 of 4 towards Cap Sumo, after the
+Status: built (2026-12-28), in one pull request with steps 1 and 2, to be merged once CI and the
+check by hand pass. Step 3 of 4 towards Cap Sumo, after the
 [safety net](cap-football-safety-net.md) and the [shared physics](caps-shared-physics.md).
 
 ## Context
