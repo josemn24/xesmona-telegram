@@ -11,6 +11,7 @@ import {
   timeoutRuleFor,
   type ClockSnapshot,
 } from './clock';
+import { capSumo } from './cap-sumo/index';
 import { caps } from './caps/index';
 import { LINES_OF_BOX } from './dots-and-boxes/engine';
 import { dotsAndBoxes } from './dots-and-boxes/index';
@@ -33,11 +34,12 @@ function seeded(seed: number): () => number {
 }
 
 describe('time controls', () => {
-  it('has a preset for every Mini App game and none for the games played in the chat', () => {
+  it('has a preset for every Mini App game but Cap Sumo, and none for the games played in the chat', () => {
     for (const engine of [fourInARow, dotsAndBoxes, walls, wallRace, fleet, caps]) {
       expect(timeControlFor(engine.type), engine.type).toBeDefined();
     }
-    for (const engine of [ticTacToe, rockPaperScissors]) {
+    // Cap Sumo is casual only for now.
+    for (const engine of [ticTacToe, rockPaperScissors, capSumo]) {
       expect(timeControlFor(engine.type), engine.type).toBeUndefined();
     }
     expect(timeControlFor('toString')).toBeUndefined();

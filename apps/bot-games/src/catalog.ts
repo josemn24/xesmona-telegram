@@ -2,6 +2,7 @@
 // worker's views and the Mini App routes are all built from this list: a new game is one entry.
 import type { BotEnv } from '@xesmona/contracts';
 import type { TurnState } from '@xesmona/games';
+import { capSumoGame } from './cap-sumo/game';
 import { capsGame } from './caps/game';
 import { dotsAndBoxesGame } from './dots-and-boxes/game';
 import { fleetGame } from './fleet/game';
@@ -23,6 +24,7 @@ export const CHAT_GAMES: readonly ChatGame<TurnState>[] = [
   dotsAndBoxesGame,
   fleetGame,
   capsGame,
+  capSumoGame,
 ];
 
 /** The games that can be played here: a Mini App game needs the Mini App URL. */
