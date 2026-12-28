@@ -1,6 +1,7 @@
 # Plan: Cap Football safety net
 
-Status: proposed (2026-12-28), nothing built. Step 1 of 4 towards Cap Sumo.
+Status: built on `feature/caps-safety-net` (2026-12-28), to be merged once CI passes. Step 1 of 4
+towards Cap Sumo.
 
 ## Context
 
@@ -165,6 +166,17 @@ check by hand on an iPhone and an Android phone.
 - In [cap-football.md](../games/cap-football.md), under "Implementation and validation": what is
   recorded and when it may be recorded again. In the `video-capture` README: the new command.
 
+## What changed while building it
+
+- **Turbo's cache.** `pnpm check` reused a cached pass of the bot and Mini App tests after a change in
+  `packages/games`, so it could have missed a broken recording. The `transit` task in `turbo.json`
+  links their caches to the packages they use. CI wasn't affected: it starts without a cache.
+- **Sizes.** `shots.txt` is 103 KB, because each line also has the goal step and a longer checksum.
+  `bot.txt` is 16 KB, with 757 shots. Both tests together take about 2 s.
+- **The finger ends on a whole pixel** in the drag test. WebKit drops the fractions, and a pixel is
+  worth about 25 units of power.
+- **The drag tests run side by side,** four at a time: 10 s instead of 27 s.
+
 ## The rule for the recordings
 
 - **A refactor never changes them.** If one differs, the refactor is wrong.
@@ -174,12 +186,14 @@ check by hand on an iPhone and an Android phone.
 ## Done when
 
 - [ ] `pnpm check` passes locally and in CI, on macOS and Linux, with the same recordings.
-- [ ] The eight mistakes above, put back one at a time, each fail the recorded shots.
-- [ ] Three mistakes in `Pitch.tsx` each fail the drag test: the vector not turned round for seat 1,
-      no edge zoom, and a different full pull.
-- [ ] The drag test passes 20 times in a row in Chromium, and once in WebKit.
-- [ ] `record cap-football` still makes its clip.
-- [ ] `git diff main` shows no change in `packages/games/src` or `apps/miniapp-games/src` other than
+      Locally on 2026-12-28 everything passed except the database tests, which had no database to run
+      against. The recordings also matched in Node on Linux. CI is still to run.
+- [x] The eight mistakes above, put back one at a time, each fail the recorded shots.
+- [x] Three mistakes in `Pitch.tsx` each fail the drag test: the vector not turned round for seat 1,
+      no edge zoom, and a different full pull (this last one is in `aim.ts`).
+- [x] The drag test passes 20 times in a row in Chromium, and once in WebKit.
+- [x] `record cap-football` still makes its clip.
+- [x] `git diff main` shows no change in `packages/games/src` or `apps/miniapp-games/src` other than
       tests.
 
 ## Out of scope
