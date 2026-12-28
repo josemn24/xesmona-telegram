@@ -1,4 +1,3 @@
-import source from './physics.ts?raw';
 import { describe, expect, it } from 'vitest';
 import {
   BALL,
@@ -17,6 +16,7 @@ import {
 import { layout } from './formations';
 
 const kickoff = () => layout(['balanced', 'balanced']);
+import { inexactArithmetic } from './arithmetic';
 import { checkReferences } from './reference';
 import { examples } from './fixtures';
 import golden from './golden.json';
@@ -49,10 +49,35 @@ describe('ADR 0022', () => {
     expect(a.end.ball.y - b.end.ball.y).toBeGreaterThan(0);
     expect(a.end.ball.y - b.end.ball.y).toBeLessThan(BALL);
   });
-  it('only uses reproducible arithmetic', () => {
-    expect(source).not.toContain('**');
-    for (const [, method] of source.matchAll(/Math\.(\w+)/g))
-      expect(['sqrt', 'abs', 'min', 'max', 'floor', 'round']).toContain(method);
+  it('only uses reproducible arithmetic, wherever the code is', () => {
+    const sources = import.meta.glob('../**/*.ts', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    const { files, problems } = inexactArithmetic('./physics.ts', sources);
+    expect(files).toContain('./physics.ts');
+    expect(problems).toEqual([]);
+  });
+  it('finds inexact arithmetic in the files the physics imports', () => {
+    const sources = {
+      './physics.ts':
+        "import type { Seat } from '../engine';\nimport {\n  collide,\n} from '../discs/collide';\n" +
+        '/** Math.cos in a comment is fine. */\nexport const root = Math.sqrt(2);',
+      '../discs/collide.ts':
+        "export * from './angles';\nexport const collide = (n: number) => n ** 2;",
+      '../discs/angles.ts': "import 'some-library';\nconst { sin } = Math;\nMath.hypot(1, sin(1));",
+      '../engine.ts': 'export const any = Math.random();',
+    };
+    expect(inexactArithmetic('./physics.ts', sources)).toEqual({
+      files: ['./physics.ts', '../discs/collide.ts', '../discs/angles.ts'],
+      problems: [
+        '../discs/collide.ts: **',
+        '../discs/angles.ts: Math',
+        '../discs/angles.ts: Math.hypot',
+        '../discs/angles.ts: imports some-library',
+      ],
+    });
   });
   it('matches the recorded positions, steps, scorer and goal step', () => {
     const checks = checkReferences();
