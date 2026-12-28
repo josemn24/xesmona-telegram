@@ -67,15 +67,7 @@ goes last because it depends on designing good tracks.
 
 ### Cap Sumo
 
-- **Status:** idea, proposed first
-- **Rules:** each player has four caps on a round platform with no edge. Flick one per turn to push
-  the opponent's off. A cap whose centre leaves the platform is out, your own included. A player
-  with no caps left loses. The platform shrinks every few turns, so hiding doesn't pay.
-- **Why it's worth it:** explained in one sentence, with short matches.
-- **Physics:** the walls go away; the new check is the distance from the centre of the platform.
-- **To decide:** the starting layout and the first player's advantage, when and how much the
-  platform shrinks, and who wins if both lose their last cap in the same shot.
-- **Cost:** low, plus the shared base it would pay for.
+Designed on its own page: [cap-sumo.md](cap-sumo.md), with [its plan](../plans/cap-sumo.md).
 
 ### Cap Golf
 
