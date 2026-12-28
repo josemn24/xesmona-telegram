@@ -427,6 +427,12 @@ The table reports total simulation time and ball path length for each stock pres
   The [database migration](../../supabase/migrations/20261213204857_cap_football.sql)
   enables `caps` and includes the state in broadcasts to the players. The admin panel
   displays the same game name.
+- [Recordings](../../apps/bot-games/src/caps/recordings/) hold what 5,000 shots and 30 bot games do,
+  to the last bit of every step. A refactor never changes them. A deliberate change to the physics,
+  the formations or the bot records them again in the same commit and says why:
+  `CAPS_RECORD=1 pnpm --filter @xesmona/bot-games exec vitest run src/caps/recording.test.ts`.
+- [The drag test](../../apps/video-capture/README.md#the-drag-test) shoots in the real Mini App in a
+  browser and checks the move the server gets.
 - [Test results and remaining device checks](../spikes/cap-football-results.md) track
   validation. Apply the migration before a future release of the command and Mini App.
   Cloud migration and deployment are outside this test run.

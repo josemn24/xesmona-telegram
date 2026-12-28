@@ -84,3 +84,31 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @xesmona/bot-games test
+
+  # Shooting in Cap Football in a real browser: apart, so that a browser problem is easy to tell
+  # from a broken rule.
+  drag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable corepack (pnpm from packageManager)
+        run: corepack enable
+
+      - name: Get pnpm store path
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @xesmona/video-capture exec playwright install --with-deps chromium-headless-shell
+      - run: pnpm --filter @xesmona/video-capture test:drag
