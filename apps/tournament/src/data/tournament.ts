@@ -28,7 +28,7 @@ export const tournament = defineTournament({
   // Draw: pnpm --filter @xesmona/tournament schedule --seed 632521 --rounds 6 --from 2026-12-27 --time 21:00 --days sun,mon,tue,wed,fri,sat
   rounds: [
     { number: 1, game: 'four', start: '2026-12-27T21:00:00+01:00' },
-    { number: 2, start: '2026-12-28T21:00:00+01:00' },
+    { number: 2, game: 'fleet', start: '2026-12-28T21:00:00+01:00' },
     { number: 3, start: '2026-12-29T21:00:00+01:00' },
     { number: 4, start: '2026-12-30T21:00:00+01:00' },
     { number: 5, start: '2027-01-01T21:00:00+01:00' },
