@@ -92,6 +92,17 @@ async function start(
   page.on('request', (request) => {
     if (request.url().endsWith('/moves')) sent.push(request.postDataJSON().move);
   });
+  // A browser has no haptics: the page counts the light taps it would ask for.
+  await page.route('**/src/telegram.ts*', async (route) => {
+    const response = await route.fetch();
+    const code = await response.text();
+    const counted = code.replace(
+      /export const tap = [^;]*;/,
+      'export const tap = () => { window.taps = (window.taps ?? 0) + 1; };',
+    );
+    if (counted === code) errors.push('The taps are not counted');
+    await route.fulfill({ response, body: counted });
+  });
   const match: Match = {
     engine: caps,
     state: { ...open, ...state },
@@ -130,7 +141,8 @@ async function start(
     );
   /** The player may shoot: their caps glow. */
   const ready = () => page.locator('.caps-ready').first().waitFor();
-  return { page, backend, sent, board, field, onScreen, cap, drawn, ready };
+  const taps = () => page.evaluate(() => (window as { taps?: number }).taps ?? 0);
+  return { page, backend, sent, board, field, onScreen, cap, drawn, ready, taps };
 }
 type Game = Awaited<ReturnType<typeof start>>;
 
@@ -182,6 +194,16 @@ async function expectNoShot(game: Game) {
   await game.page.waitForTimeout(400);
   expect(game.sent).toEqual([]);
 }
+
+/** Which way the x axis of a drawing points on screen, whatever turns it. */
+const heading = (game: Game, selector: string) =>
+  game.page.locator(selector).evaluate((shape) => {
+    const { a, b } = (shape as SVGGraphicsElement).getScreenCTM()!;
+    return (Math.atan2(b, a) * 180) / Math.PI;
+  });
+const ARROW = '.caps-field path[d^="M35 -5"]';
+const RING = '.caps-field circle[stroke-dasharray="5 6"]';
+const DOTS = '.caps-field line[stroke-dasharray="1 13"]';
 
 const PULL = { x: 30, y: 50 };
 const AWAY = { x: -30, y: -50 };
@@ -252,6 +274,98 @@ describe.concurrent('shooting', () => {
     const rim = { x: -0.8 * CAP_RADIUS * scale, y: 0 };
     await expectCurve(game, await pullCap(game, OPEN, pulled(50), rim));
   });
+
+  it('makes room at the wall seat 1 sees', async (test) => {
+    const game = await start(test, { turn: 1 }, 1);
+    const before = await game.field();
+    await pullCap(game, AT_WALL, { x: -FULL_PULL - 1, y: 0 });
+    expect((await game.field()).scale).toBeLessThan(before.scale * 0.95);
+    expect((await game.cap(AT_WALL)).x - FULL_PULL - 1).toBeGreaterThan(0);
+    await game.page.mouse.up();
+    await sentOne(game);
+    expectShot(game.sent[0]!, { x: -1, y: 0 }, MAX_SHOT);
+  });
+
+  it('keeps the pull when the finger leaves the pitch', async (test) => {
+    const caps = open.caps.map((p, i) => (i === OPEN ? { x: 130, y: 60 } : p));
+    const game = await start(test, { caps });
+    await pullCap(game, OPEN, { x: 0, y: -140 });
+    const { x, y } = await game.cap(OPEN);
+    const outside = await game.page.evaluate(
+      ([x, y]) => !document.elementFromPoint(x!, y!)?.closest('.caps-stadium'),
+      [x, y - 140],
+    );
+    expect(outside).toBe(true);
+    await game.page.mouse.up();
+    await sentOne(game);
+    expectShot(game.sent[0]!, { x: 0, y: 1 }, MAX_SHOT);
+  });
+});
+
+describe.concurrent('what the player sees and feels', () => {
+  for (const you of [0, 1] as const) {
+    it(`points the arrow and rings the first contact for seat ${you}`, async (test) => {
+      // The player's cap is 160 units below the ball as they see it, with nothing in between.
+      const [cap, ball, contact] = [
+        { x: 200, y: 760 },
+        { x: 200, y: 600 },
+        { x: 200, y: 650 },
+      ].map(({ x, y }) => (you === 0 ? { x, y } : { x: 600 - x, y: 1000 - y })) as [
+        Point,
+        Point,
+        Point,
+      ];
+      const caps = open.caps.map((p, i) => (i === you * 5 + OPEN ? cap : p));
+      const game = await start(test, { caps, ball, turn: you }, you);
+      expect(await game.page.locator(ARROW).count()).toBe(0);
+      await pullCap(game, OPEN, { x: 0, y: 50 });
+      // Straight up the screen, away from the finger.
+      expect(Math.abs((await heading(game, ARROW)) + 90)).toBeLessThan(1);
+      const ring = (await game.page.locator(RING).boundingBox())!;
+      const expected = await game.onScreen(contact);
+      expect(Math.abs(ring.x + ring.width / 2 - expected.x)).toBeLessThan(2);
+      expect(Math.abs(ring.y + ring.height / 2 - expected.y)).toBeLessThan(2);
+      expect(await game.page.locator(DOTS).count()).toBe(1);
+      await game.page.mouse.up();
+      await sentOne(game);
+    });
+  }
+
+  it('shows MAX upright to seat 1', async (test) => {
+    const game = await start(test, { isKickoff: true, turn: 1 }, 1);
+    await pullCap(game, OPEN, pulled(FULL_PULL));
+    const badge = '.caps-field text';
+    await game.page.locator(badge, { hasText: 'MAX' }).waitFor();
+    expect(Math.abs(await heading(game, badge))).toBeLessThan(1);
+  });
+
+  it('gives one haptic per drag at the kick-off limit, and none in open play', async (test) => {
+    const [kickoff, play] = await Promise.all([start(test, { isKickoff: true }), start(test)]);
+    for (const drag of [1, 2]) {
+      // Eight steps on the way there, then more past the limit.
+      await pullCap(kickoff, OPEN, pulled(FULL_PULL));
+      const { x, y } = await kickoff.cap(OPEN);
+      await kickoff.page.mouse.move(x + 40, y + 70, { steps: 4 });
+      expect(await kickoff.taps()).toBe(drag);
+      await kickoff.page.mouse.move(x, y);
+      await kickoff.page.mouse.up();
+    }
+    await pullCap(play, OPEN, pulled(120));
+    expect(await play.taps()).toBe(0);
+  });
+
+  it('puts everything back when the pull is taken back', async (test) => {
+    const game = await start(test);
+    const before = await game.field();
+    await pullCap(game, AT_WALL, { x: -50, y: 0 });
+    expect(await game.page.locator(ARROW).count()).toBe(1);
+    const { x, y } = await game.cap(AT_WALL);
+    await game.page.mouse.move(x, y);
+    expect(await game.page.locator(ARROW).count()).toBe(0);
+    await game.page.mouse.up();
+    await vi.waitFor(async () => expect((await game.field()).scale).toBeCloseTo(before.scale, 3));
+    await expectNoShot(game);
+  });
 });
 
 describe.concurrent('not shooting', () => {
@@ -276,6 +390,31 @@ describe.concurrent('not shooting', () => {
       await game.page.mouse.up();
     }
     await expectNoShot(game);
+  });
+
+  it('ignores the right mouse button', async (test) => {
+    const game = await start(test);
+    const { x, y } = await game.cap(OPEN);
+    await game.page.mouse.move(x, y);
+    await game.page.mouse.down({ button: 'right' });
+    await game.page.mouse.move(x + 30, y + 50, { steps: 4 });
+    expect(await game.page.locator(ARROW).count()).toBe(0);
+    await game.page.mouse.up({ button: 'right' });
+    await expectNoShot(game);
+  });
+
+  it('drops the drag when the board changes under it', async (test) => {
+    const game = await start(test);
+    await pullCap(game, OPEN, pulled(50));
+    const caps = open.caps.map((p, i) => (i === 0 ? { x: 340, y: 900 } : p));
+    game.backend.jumpTo({ ...open, caps, shots: 20 } as State);
+    await vi.waitFor(async () => expect(await game.drawn()).toEqual(caps));
+    const { x, y } = await game.cap(OPEN);
+    await game.page.mouse.move(x + 30, y + 52, { steps: 3 });
+    expect(await game.page.locator(ARROW).count()).toBe(0);
+    await game.page.mouse.up();
+    await expectNoShot(game);
+    expectShot(await shoot(game, OPEN, pulled(FULL_PULL + 1)), AWAY, MAX_SHOT);
   });
 
   it("waits for the opponent's shot to play out", async (test) => {
@@ -319,6 +458,27 @@ describe.skipIf(inWebKit)('with a finger', { concurrent: true }, () => {
     const { x: px, y: py } = pulled(FULL_PULL + 1);
     await send('touchStart', { x, y });
     for (const t of [0.25, 0.5, 0.75, 1]) await send('touchMove', { x: x + px * t, y: y + py * t });
+    await send('touchEnd');
+    await sentOne(game);
+    expect(game.sent[0]!.cap).toBe(OPEN);
+    expectShot(game.sent[0]!, AWAY, MAX_SHOT);
+  });
+
+  it('leaves the cap with the first finger when a second one arrives', async (test) => {
+    const game = await start(test);
+    const session = await game.page.context().newCDPSession(game.page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: Point[]) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: touchPoints.map((at, id) => ({ ...at, id })),
+      });
+    const { x, y } = await game.cap(OPEN);
+    const other = await game.cap(2);
+    const { x: px, y: py } = pulled(FULL_PULL + 1);
+    await send('touchStart', { x, y });
+    await send('touchMove', { x: x + 15, y: y + 25 });
+    await send('touchStart', { x: x + 15, y: y + 25 }, other);
+    await send('touchMove', { x: x + px, y: y + py }, { x: other.x, y: other.y + 40 });
     await send('touchEnd');
     await sentOne(game);
     expect(game.sent[0]!.cap).toBe(OPEN);
