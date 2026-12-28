@@ -1,6 +1,6 @@
 # Cap Sumo
 
-- **Status:** designed (2026-12-28), not built. The rules are a proposal until the play test in
+- **Status:** designed (2026-12-28). The engine and a board for play tests are built, not the game in the bot. The rules are a proposal until the play test in
   [the plan](../plans/cap-sumo.md).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Name:** "Cap Sumo" is a working name. The art is our own, as in Cap Football.

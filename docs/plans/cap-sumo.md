@@ -1,6 +1,6 @@
 # Plan: Cap Sumo
 
-Status: draft (2026-12-28), nothing built. Step 4 of 4, after the
+Status: parts A and B built (2026-12-28) on `feature/cap-sumo`; the play test is next. Step 4 of 4, after the
 [safety net](cap-football-safety-net.md), the [shared physics](caps-shared-physics.md) and the
 [shared slingshot](caps-shared-slingshot.md).
 
@@ -76,7 +76,15 @@ Both changes to shared code touch Cap Football, so this part runs the
 [drag test](../../apps/video-capture/README.md#the-drag-test) in Chromium and WebKit, with no existing
 case edited.
 
+Tried on 2026-12-28 with a script that plays a whole match in the Lab, in Chromium and WebKit: no
+errors, and the drag test passes in both. Always hitting the nearest rival at full power took no
+cap off with the hit: nearly all of them fell when the platform shrank, five of them at once after
+shot 18. Watch for this in the play test. If people play like that too, try more strength.
+
 ### Play test
+
+Run `pnpm --filter @xesmona/miniapp-games dev --host` and open the address it prints under Network on
+a phone in the same Wi-Fi, with `?sumoLab=1` at the end.
 
 Two people, at least 10 matches on a phone, with notes on the
 [open questions](../games/cap-sumo.md#open-questions). Then choose:
