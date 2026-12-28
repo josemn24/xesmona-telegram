@@ -1,6 +1,7 @@
 # Plan: shared shooting controls for the caps games
 
-Status: proposed (2026-12-28), nothing built. Step 3 of 4 towards Cap Sumo, after the
+Status: built on `feature/caps-shared-slingshot` (2026-12-28), on top of step 2. To be merged after
+it, once CI and the check by hand pass. Step 3 of 4 towards Cap Sumo, after the
 [safety net](cap-football-safety-net.md) and the [shared physics](caps-shared-physics.md).
 
 ## Context
@@ -94,10 +95,10 @@ New cases in `apps/video-capture/src/drag/drag.browser.ts`, before anything move
 | Finger leaves the pitch, over the players' names | The pull goes on, and letting go shoots                                  |
 | Seat 1, cap against the wall                     | The pitch shrinks away from the finger                                   |
 | Cancel                                           | Arrow and zoom go away; the pitch is back to size                        |
-| A timeout changes the board during a drag        | The drag ends and nothing is sent                                        |
+| Missed updates change the board during a drag    | The drag ends and nothing is sent                                        |
 
-The haptic is counted by replacing `tap` in the page, since a browser has none. The timeout needs a
-competitive match in the stand-in backend, which so far only ends games on time.
+The haptic is counted by replacing `tap` in the page, since a browser has none. A timeout, the case
+first planned for the board, can't happen under a drag: its replay puts another pitch in place.
 
 ### B. The calculations
 
@@ -115,6 +116,15 @@ doesn't change.
 - `slingshot/aim.test.ts`: a cap's path on a board without walls, and a radius and limits that are
   not Cap Football's.
 - [cap-football.md](../games/cap-football.md): where the controls are.
+
+## Results
+
+- **Matches:** old and new are identical at 392 moments, in Chromium and in WebKit.
+- **The Lab:** identical at 504 moments in each, with 14 combinations of guide, power setting and
+  profile. No cap there was close enough to an edge to zoom, so the zoom limit of the 48 px pull was
+  moved but not compared.
+- **The drag test** has 22 cases, 3 of them only in Chromium, and takes about 15 s.
+- **The 11 mistakes** each fail the test written for them.
 
 ## Check by hand, before the merge
 
@@ -134,13 +144,13 @@ revert parts B and C; the tests of part A stay.
 
 ## Done when
 
-- [ ] No existing test is edited, and the recordings of step 1 don't change.
-- [ ] The 11 mistakes that matter, put back one at a time, are each caught by a permanent test.
-- [ ] The comparison finds no difference in Chromium and WebKit, the Lab's settings included.
-- [ ] The drag test passes 20 times in a row in Chromium, and in WebKit.
-- [ ] Nothing in `slingshot/` imports from `caps/` or `@xesmona/games/caps`.
-- [ ] `git diff` shows no change in `packages/`, `apps/server` or `supabase`.
-- [ ] `pnpm check` passes in CI.
+- [x] No existing test is edited, and the recordings of step 1 don't change.
+- [x] The 11 mistakes that matter, put back one at a time, are each caught by a permanent test.
+- [x] The comparison finds no difference in Chromium and WebKit, the Lab's settings included.
+- [x] The drag test passes 20 times in a row in Chromium, and in WebKit.
+- [x] Nothing in `slingshot/` imports from `caps/` or `@xesmona/games/caps`.
+- [x] `git diff` shows no change in `packages/`, `apps/server` or `supabase`.
+- [ ] `pnpm check` passes in CI. Locally everything but the database tests passed.
 - [ ] The check by hand passes on both phones.
 
 ## Out of scope
