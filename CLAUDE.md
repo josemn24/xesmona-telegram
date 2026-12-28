@@ -28,7 +28,8 @@ Monorepo of Xesmona Telegram bots and Mini Apps. Vision, stack and roadmap in
 - `packages/games`: pure game engines (`GameEngine`: tic-tac-toe, Four in a row, Walls and Wall
   Race, rock paper scissors, Dots and boxes, Sink the Fleet, Cap Football) and the games API types, shared by
   the server and the Mini Apps. Games with hidden information define `viewFor`: clients get
-  only views (ADR 0016).
+  only views (ADR 0016). `src/discs` holds the physics any caps game can
+  use (ADR 0022).
 - `packages/contracts`: Zod env schemas, `BotDefinition` and shared contracts.
 - `packages/telegram-auth`: `initData` validation (+ `./testing` with `signInitData`).
 - `packages/config`: shared tsconfigs.

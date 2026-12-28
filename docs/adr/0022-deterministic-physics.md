@@ -34,14 +34,20 @@ the position after the shot. On its own that's not enough to animate the opponen
    likely 400–600 lines in `packages/games/src/caps/physics.ts`. Libraries (Matter.js, Planck.js and others) bring much
    more than that, use trigonometry inside, and make no promise of the same result in different
    engines. A small simulation of our own is easy to read, test and keep pure.
+
+   **Split 2026-12-28.** What any caps game needs (collisions, friction, substeps and the
+   separation in point 4) moved to `packages/games/src/discs`, with identical results. `physics.ts`
+   keeps the pitch, the goals and the order of each step.
+
 2. **Only arithmetic that every engine rounds the same way.** ECMAScript Numbers are IEEE-754
    doubles, and `+`, `-`, `*`, `/` and `Math.sqrt` are correctly rounded, so they give the same
    bits in every engine (JavaScript has no extended precision and doesn't fuse multiply and add).
    `Math.sin`, `cos`, `atan2`, `exp`, `pow`, `hypot` and the rest are "implementation-approximated"
    by the spec and may differ between engines, so the simulation never calls them, and the same
    goes for the `**` operator, which is `Math.pow`. Directions are vectors, never angles; a length
-   is `Math.sqrt(x * x + y * y)`. A test that reads `physics.ts` allows only `Math.sqrt`, `abs`,
-   `min`, `max`, `floor` and `round` (all exact) and fails on any other `Math.*` call and on `**`.
+   is `Math.sqrt(x * x + y * y)`. A test that reads `physics.ts` and every
+   file it imports allows only `Math.sqrt`, `abs`, `min`, `max`, `floor` and `round` (all exact) and
+   fails on any other `Math.*` call and on `**`.
 3. **Fixed steps in a fixed order.** The simulation advances in a constant time step, never one
    based on the frame rate. A step is split into substeps so no piece moves more than half the
    ball's radius at once, which stops fast pieces from passing through each other. Contacts are
@@ -135,7 +141,8 @@ the position after the shot. On its own that's not enough to animate the opponen
 ## Consequences
 
 - `physics.ts` becomes the part of the game that needs the most care: any change to it changes
-  where recorded shots end, so the golden files are updated on purpose, in the same commit.
+  where recorded shots end, so the golden files are updated on purpose, in the same commit. The
+  same goes for `discs`, where a change reaches every caps game.
 - A change to the simulation while games are in progress is harmless: each state is already at
   rest, and the next shot is simulated by the new code on both sides once the Mini App is
   reloaded. A Mini App still running the old code may animate a shot slightly differently and then

@@ -416,6 +416,8 @@ The table reports total simulation time and ball path length for each stock pres
 ## Implementation and validation
 
 - [Physics and rules](../../packages/games/src/caps/) are exported as `@xesmona/games/caps`.
+  Collisions, friction and settling are in [`discs`](../../packages/games/src/discs/), for any caps
+  game to use.
   The engine uses 120 steps per second, at most 1,200 steps per shot and a vector length of
   32–460 at kick-off or 32–1,000 otherwise. Each step is split using the total kinetic energy and the lightest disc's mass.
   The simulation accepts only the operations in [ADR 0022](../adr/0022-deterministic-physics.md).
