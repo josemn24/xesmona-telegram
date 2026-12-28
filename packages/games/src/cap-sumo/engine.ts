@@ -43,16 +43,17 @@ export type MoveError =
 // Park–Miller, as in Cap Football: a seed always gives the same start.
 const modulus = 2147483647;
 
-/** A new round. The seed is the only entropy it needs. */
+/** A new round. The seed is the only entropy it needs. The Lab tries other starts. */
 export function initialState(
   turn: Seat,
   seed = 1 + Math.floor(Math.random() * (modulus - 1)),
+  start = START,
 ): State {
   const vary = (n: number) => {
     seed = (seed * 16807) % modulus;
     return n + Math.floor((seed / modulus) * (2 * START_VARIATION + 1)) - START_VARIATION;
   };
-  const team = START.map(({ x, y }) => ({ x: vary(x), y: vary(y) }));
+  const team = start.map(({ x, y }) => ({ x: vary(x), y: vary(y) }));
   return { caps: [...team, ...team.map(mirror)], shots: 0, turn, last: null };
 }
 

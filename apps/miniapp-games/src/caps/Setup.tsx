@@ -6,7 +6,8 @@ import { FORMATION_IDS, type FormationId } from '@xesmona/games/caps';
 import { useState } from 'react';
 import { FormationPreview } from './FormationPreview';
 import { FORMATION_TEXT } from './formations';
-import { PitchDefs, colours } from './Pitch';
+import { colours } from '../slingshot/Token';
+import { PitchDefs } from './Pitch';
 
 interface SetupProps {
   phase: 'choose' | 'waiting' | 'watching';

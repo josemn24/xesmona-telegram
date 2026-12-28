@@ -5,7 +5,8 @@ import type { Seat } from '@xesmona/games';
 import type { FormationId } from '@xesmona/games/caps';
 import { memo } from 'react';
 import { previewCaps } from './formations';
-import { Field, Token } from './Pitch';
+import { Token } from '../slingshot/Token';
+import { Field } from './Pitch';
 
 // The own half from the halfway line, with the lawn's apron and the goal's depth.
 const VIEW = { x: -16, y: 470, width: 632, height: 580 };

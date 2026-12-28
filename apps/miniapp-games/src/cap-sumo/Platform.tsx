@@ -1,0 +1,159 @@
+// Cap Sumo's board: the platform, its next edge, the caps and the pull.
+import type { Seat } from '@xesmona/games';
+import {
+  CAP,
+  CENTRE,
+  MAX_SHOT,
+  MIN_SHOT,
+  SIZE,
+  START_RADIUS,
+  TEAM,
+  mirror,
+  roundedShot,
+  team,
+  type Caps,
+  type Move,
+} from '@xesmona/games/cap-sumo';
+import { firstContact, type Shots } from '../slingshot/aim';
+import { Guide } from '../slingshot/PullGuide';
+import { Token, TokenDefs } from '../slingshot/Token';
+import { useSlingshot } from '../slingshot/useSlingshot';
+import type { Falling } from './replay';
+import './sumo.css';
+
+/** The drawing, with a 16-unit margin around the platform. */
+const VIEW = { left: -16, top: -16, width: SIZE + 32, height: SIZE + 32 };
+const SHOTS: Shots = { radius: CAP, min: MIN_SHOT, max: MAX_SHOT, round: roundedShot };
+/** Nothing stops a cap but another cap, so the path goes on past the edge; the guide fades it. */
+const REACH = 2 * SIZE;
+
+interface Props {
+  caps: Caps;
+  radius: number;
+  /** The radius after the next shrink; the same as `radius` when there are no more. */
+  next: number;
+  /** The platform shrinks after this shot or the next: its next edge stands out. */
+  soon?: boolean;
+  falling?: readonly Falling[];
+  flipped?: boolean;
+  /** The seat that may shoot, with `onShoot`. */
+  player?: Seat | null;
+  onShoot?: ((move: Move) => void) | undefined;
+}
+
+export function Platform({
+  caps,
+  radius,
+  next,
+  soon = false,
+  falling = [],
+  flipped = false,
+  player = null,
+  onShoot,
+}: Props) {
+  const { field, drag, style, handlers } = useSlingshot<Caps, Seat>({
+    shots: SHOTS,
+    view: VIEW,
+    turn: flipped ? mirror : (p) => p,
+    board: caps,
+    player,
+    capsOf: team,
+    onShoot,
+  });
+  const index = drag ? drag.seat * TEAM + drag.cap : -1;
+  const origin = caps[index];
+  return (
+    <div className="sumo-arena" {...handlers} onContextMenu={(e) => e.preventDefault()}>
+      <svg
+        ref={field}
+        viewBox={`${VIEW.left} ${VIEW.top} ${VIEW.width} ${VIEW.height}`}
+        className="sumo-board"
+        style={style}
+        role="img"
+        aria-label="Cap Sumo platform. Pull back a cap and release to shoot."
+      >
+        <defs>
+          <TokenDefs />
+          <radialGradient id="sumo-top">
+            <stop stopColor="#f3dcae" />
+            <stop offset=".75" stopColor="#e5c48b" />
+            <stop offset="1" stopColor="#d3aa6b" />
+          </radialGradient>
+        </defs>
+        <g transform={flipped ? `rotate(180 ${CENTRE.x} ${CENTRE.y})` : undefined}>
+          <circle cx={CENTRE.x} cy={CENTRE.y} r={START_RADIUS} fill="#000" opacity=".16" />
+          {/* The side of the platform is below it for whoever is looking. */}
+          <circle cx={CENTRE.x} cy={CENTRE.y + (flipped ? -12 : 12)} r={radius} fill="#70492a" />
+          <circle cx={CENTRE.x} cy={CENTRE.y} r={radius} fill="url(#sumo-top)" data-platform="" />
+          <circle
+            cx={CENTRE.x}
+            cy={CENTRE.y}
+            r={radius - 3}
+            fill="none"
+            stroke="#fff4d8"
+            strokeWidth="6"
+          />
+          {next < radius && (
+            <circle
+              cx={CENTRE.x}
+              cy={CENTRE.y}
+              r={next}
+              fill="none"
+              stroke={soon ? '#cf2f22' : '#8d623a'}
+              strokeWidth={soon ? 5 : 3}
+              strokeDasharray="12 10"
+              opacity={soon ? 0.95 : 0.6}
+              data-next-edge=""
+            />
+          )}
+          {drag?.move && origin && (
+            <Guide
+              settings={undefined}
+              origin={origin}
+              contact={firstContact(
+                origin,
+                drag.move,
+                CAP,
+                caps.flatMap((p, i) => (p && i !== index ? [{ ...p, radius: CAP }] : [])),
+                REACH,
+              )}
+              radius={CAP}
+              move={drag.move}
+              limit={MAX_SHOT}
+            />
+          )}
+          {caps.map((p, i) => {
+            if (!p) return null;
+            const seat: Seat = i < TEAM ? 0 : 1;
+            return (
+              <g key={i} transform={`translate(${p.x} ${p.y})`} data-cap={i}>
+                {index === i ? (
+                  <circle r="41" fill="#fff" fillOpacity=".4" stroke="#fff" strokeWidth="4" />
+                ) : seat === player && onShoot ? (
+                  <circle
+                    className="sumo-ready"
+                    r="38"
+                    fill="none"
+                    stroke="#1d2b4d"
+                    strokeWidth="3.5"
+                  />
+                ) : null}
+                <Token seat={seat} />
+              </g>
+            );
+          })}
+          {falling.map(({ index: i, x, y, progress }) => (
+            <g
+              key={i}
+              transform={`translate(${x} ${y}) scale(${1 - 0.65 * progress})`}
+              opacity={1 - progress}
+              data-falling={i}
+            >
+              <Token seat={i < TEAM ? 0 : 1} />
+            </g>
+          ))}
+        </g>
+      </svg>
+    </div>
+  );
+}

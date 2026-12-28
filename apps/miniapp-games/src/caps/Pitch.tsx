@@ -1,5 +1,6 @@
 import { panels, type Skin } from './roll';
 import { Guide, PowerBadge } from '../slingshot/PullGuide';
+import { colours, Token, TokenDefs } from '../slingshot/Token';
 import type { GuideSettings } from '../slingshot/guide';
 import { useSlingshot } from '../slingshot/useSlingshot';
 import { memo } from 'react';
@@ -32,8 +33,6 @@ import {
 } from './aim';
 import './pitch.css';
 
-export const colours = ['#3099ff', '#ff8a36'] as const;
-
 // The drawing: the pitch (0–600 × 0–1000), the lawn's 16-unit apron on the sides, which reaches the
 // screen edges, and the goals' depth above and below.
 const VIEW = { left: -16, top: -50, width: 632, height: 1100 };
@@ -60,22 +59,7 @@ const Defs = memo(function Defs() {
         <stop offset=".3" stopColor="#afead1" stopOpacity=".04" />
         <stop offset="1" stopColor="#001a15" stopOpacity=".26" />
       </radialGradient>
-      <linearGradient id="rim" x2=".3" y2="1">
-        <stop stopColor="#f8ffff" />
-        <stop offset=".45" stopColor="#c5dae0" />
-        <stop offset=".9" stopColor="#829cb2" />
-        <stop offset="1" stopColor="#e4faff" />
-      </linearGradient>
-      <linearGradient id="blue" x2=".2" y2="1">
-        <stop stopColor="#49c8ff" />
-        <stop offset=".5" stopColor="#147deb" />
-        <stop offset="1" stopColor="#0c3fa6" />
-      </linearGradient>
-      <linearGradient id="amber" x2=".2" y2="1">
-        <stop stopColor="#ffcf63" />
-        <stop offset=".5" stopColor="#ff8229" />
-        <stop offset="1" stopColor="#bc3b10" />
-      </linearGradient>
+      <TokenDefs />
       <radialGradient id="leather" cx=".35" cy=".29" r=".72">
         <stop stopColor="#fff" />
         <stop offset=".65" stopColor="#f7fcff" />
@@ -138,29 +122,6 @@ export const Field = memo(function Field({ defs = true }: { defs?: boolean }) {
           strokeWidth="2"
         />
       ))}
-    </>
-  );
-});
-
-/** One cap in a seat's colours, centred on the origin. */
-export const Token = memo(function Token({ seat }: { seat: Seat }) {
-  return (
-    <>
-      <circle r={CAP + 1} cy="5" fill="#001b21" opacity=".55" />
-      <circle r={CAP} fill="url(#rim)" stroke="#062e3d" strokeWidth="2" />
-      <circle r="29" stroke="#163252" strokeWidth="4" strokeDasharray="2.2 4.3" opacity=".45" />
-      <circle
-        r="25.8"
-        fill={seat === 0 ? 'url(#blue)' : 'url(#amber)'}
-        stroke={seat === 0 ? '#103890' : '#a64219'}
-        strokeWidth="2.2"
-      />
-      <path d="M-19 -9Q0 -30 19 -9Q0 -16 -19 -9" fill="#fff" opacity=".28" />
-      {seat === 0 ? (
-        <path d="M-13 12L-3 -12H4L-6 12ZM-2 12L8 -12H15L5 12Z" fill="#fff" />
-      ) : (
-        <path d="M0 -15L14 0L0 15L-14 0ZM0 -6L-5 0L0 6L5 0Z" fillRule="evenodd" fill="#fff" />
-      )}
     </>
   );
 });
