@@ -187,6 +187,13 @@ export class Backend {
     this.broadcast();
   }
 
+  /** The page missed some updates: the next one brings the match at `state`. */
+  jumpTo(state: TurnState) {
+    this.state = state;
+    this.version += 2;
+    this.broadcast();
+  }
+
   /** Sends the match as it is now to the page, as a live update. */
   private broadcast() {
     if (!this.socket) throw new Error('The Mini App is not listening for live updates');

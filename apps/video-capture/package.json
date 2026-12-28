@@ -6,7 +6,8 @@
   "scripts": {
     "record": "tsx src/record.ts",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:drag": "vitest run --config vitest.drag.config.ts"
   },
   "dependencies": {
     "@xesmona/games": "workspace:*"

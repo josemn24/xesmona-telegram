@@ -25,6 +25,21 @@ The clips go to `out/`, which git ignores. It needs `ffmpeg` and Playwright's Ch
 | `standings`      | The site's table: players move up and down over the six rounds                    |
 | `bracket`        | The site's bracket: the losers go out one by one, down to the champion            |
 
+## The drag test
+
+Shooting in Cap Football is also tested here, because this app already runs the real Mini App in a
+browser: from the finger to the move the server gets, and what the player sees and feels on the way
+([plan](../../docs/plans/cap-football-safety-net.md)).
+It needs a browser, so neither `pnpm check` nor CI runs it. Run it in both browsers before merging a
+change to how a cap is pulled: `slingshot/`, `caps/Pitch.tsx` or `caps/aim.ts` in the Mini App.
+
+```bash
+pnpm --filter @xesmona/video-capture test:drag
+DRAG_BROWSER=webkit pnpm --filter @xesmona/video-capture test:drag   # the engine of iPhones
+```
+
+WebKit needs `playwright install webkit` once, and skips the three tests that use a real touch.
+
 ## How it works
 
 - **The real Mini App,** from its own Vite dev server on port 5190, with its development mock of

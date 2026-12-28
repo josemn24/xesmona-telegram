@@ -416,6 +416,8 @@ The table reports total simulation time and ball path length for each stock pres
 ## Implementation and validation
 
 - [Physics and rules](../../packages/games/src/caps/) are exported as `@xesmona/games/caps`.
+  Collisions, friction and settling are in [`discs`](../../packages/games/src/discs/), for any caps
+  game to use.
   The engine uses 120 steps per second, at most 1,200 steps per shot and a vector length of
   32–460 at kick-off or 32–1,000 otherwise. Each step is split using the total kinetic energy and the lightest disc's mass.
   The simulation accepts only the operations in [ADR 0022](../adr/0022-deterministic-physics.md).
@@ -423,10 +425,18 @@ The table reports total simulation time and ball path length for each stock pres
   both match modes and the development lab. Open `/apps/games/?capsLab=1` locally or
   `?startapp=caps_lab` on the test Mini App's Telegram link. **Check reference shots** always
   compares the engine defaults with [Node's recordings](../../packages/games/src/caps/golden.json).
+  Pulling a cap (power, edge zoom, guide and pointer) is in
+  [`slingshot`](../../apps/miniapp-games/src/slingshot/), for any caps game to use.
 - [The bot](../../apps/bot-games/src/caps/) uses the shared invitation and Mini App API.
   The [database migration](../../supabase/migrations/20261213204857_cap_football.sql)
   enables `caps` and includes the state in broadcasts to the players. The admin panel
   displays the same game name.
+- [Recordings](../../apps/bot-games/src/caps/recordings/) hold what 5,000 shots and 30 bot games do,
+  to the last bit of every step. A refactor never changes them. A deliberate change to the physics,
+  the formations or the bot records them again in the same commit and says why:
+  `CAPS_RECORD=1 pnpm --filter @xesmona/bot-games exec vitest run src/caps/recording.test.ts`.
+- [The drag test](../../apps/video-capture/README.md#the-drag-test) shoots in the real Mini App in a
+  browser and checks the move the server gets.
 - [Test results and remaining device checks](../spikes/cap-football-results.md) track
   validation. Apply the migration before a future release of the command and Mini App.
   Cloud migration and deployment are outside this test run.

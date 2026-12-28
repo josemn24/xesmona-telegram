@@ -1,5 +1,5 @@
 /* Fills the cell its parent gives it (a flex item) and spans the screen's width: the lawn's apron
-   reaches the edges. Room to pull a cap on the wall comes from the edge zoom (Pitch.tsx). */
+   reaches the edges. Room to pull a cap on the wall comes from the edge zoom (slingshot/). */
 .caps-stadium {
   position: relative;
   display: grid;
