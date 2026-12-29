@@ -25,7 +25,7 @@ function play(state: State, dx: number, dy: number): State {
 }
 const at = (fields: Partial<State>): State => ({ ...initialState(0), ...fields });
 /** On the first hole, straight below the hole: 500 up holes it, 32 across doesn't. */
-const near = { x: 300, y: 340 };
+const near = { x: 430, y: 350 };
 const far = { x: 100, y: 800 };
 const holed = (state: State) => play(state, 0, -500);
 const nudge = (state: State) => play(state, 32, 0);
@@ -98,8 +98,8 @@ describe('finishing a hole', () => {
     const state = at({
       turn: 1,
       caps: [
-        { x: 300, y: 220 },
-        { x: 300, y: 310 },
+        { x: 430, y: 230 },
+        { x: 430, y: 320 },
       ],
       strokes: [
         [2, 0, 0],
@@ -126,12 +126,17 @@ describe('finishing a hole', () => {
     expect(next.strokes[0][0]).toBe(SHOT_LIMIT);
   });
   it('costs a shot and nothing else in the water', () => {
-    const third = at({ hole: 2, caps: [{ x: 300, y: 700 }, far] });
-    const next = play(third, 0, -500);
-    expect(next.caps).toEqual(third.caps);
-    expect(next.strokes[0]).toEqual([0, 0, 1]);
+    const below = at({
+      caps: [
+        { x: 100, y: 700 },
+        { x: 500, y: 800 },
+      ],
+    });
+    const next = play(below, 0, -500);
+    expect(next.caps).toEqual(below.caps);
+    expect(next.strokes[0]).toEqual([1, 0, 0]);
     // After a first shot the cap goes back to the tee.
-    expect(play(at({ hole: 2 }), 0, -600)).toMatchObject({ caps: [null, null], turn: 1 });
+    expect(play(initialState(0), 0, -600)).toMatchObject({ caps: [null, null], turn: 1 });
   });
   it('opens the next hole, which the players take turns starting', () => {
     for (const starting of [0, 1] as const) {

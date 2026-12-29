@@ -141,11 +141,13 @@ describe('walls', () => {
     const { end } = alone({ ...empty, walls: [across] }, { x: 300, y: 500 }, 32, 0);
     expect(Math.abs(end[0]!.y - 500)).toBeGreaterThanOrEqual(CAP + 8);
   });
-  it('stop nothing from getting through at full power, on any hole', () => {
-    // The second hole's walls join the edge: straight up from the tee there is no way past.
+  it('let nothing through at full power', () => {
+    // From the U-turn's tee, straight at its long wall.
     const frames: Caps[] = [];
-    simulate(HOLES[1]!, [null, null], shoot(0, -1000), DEFAULTS, (f) => frames.push(f));
-    for (const [cap] of frames) expect(cap!.y).toBeGreaterThanOrEqual(640 + CAP + 8 - 1e-6);
+    simulate(HOLES[1]!, [null, null], shoot(1000, 0), DEFAULTS, (f) => frames.push(f));
+    const xs = frames.map(([cap]) => cap!.x);
+    expect(Math.max(...xs)).toBeGreaterThan(170);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(230 - CAP - 8 + 1e-6);
   });
 });
 

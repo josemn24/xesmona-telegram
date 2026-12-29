@@ -1,20 +1,17 @@
 // Seeded matches for the tests and the recorded shots.
 import { applyMove, initialState, outcome, roundedShot, type State } from './engine';
 import { HOLES } from './holes';
-import { teeFor } from './physics';
+import { teeFor, type Point } from './physics';
 
 export function random(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-/** Places to go through on each hole, from the tee: straight at the hole there is always something. */
-const ROUTES = [
-  [{ x: 110, y: 480 }],
-  [
-    { x: 480, y: 560 },
-    { x: 130, y: 330 },
-  ],
-  [{ x: 100, y: 400 }],
+/** Where to aim on each hole from a place on it: seldom straight at the hole. */
+const ROUTES: readonly ((from: Point) => Point | null)[] = [
+  ({ y }) => (y > 470 ? { x: 300, y: 430 } : null),
+  ({ x, y }) => (x > 230 ? null : y > 300 ? { x: 110, y: 180 } : { x: 400, y: 180 }),
+  ({ y }) => (y > 480 ? { x: 300, y: 440 } : null),
 ];
 
 /** Every state of a match in which both players shoot more or less at the hole or at each other. */
@@ -27,10 +24,7 @@ export function playMatch(seed: number): State[] {
     const hole = HOLES[state.hole]!;
     const rival = state.caps[state.turn === 0 ? 1 : 0];
     const from = state.caps[state.turn] ?? teeFor(hole, rival);
-    const to =
-      rival && next() < 0.25
-        ? rival
-        : (ROUTES[state.hole]!.find((p) => from.y > p.y + 40) ?? hole.cup);
+    const to = rival && next() < 0.25 ? rival : (ROUTES[state.hole]!(from) ?? hole.cup);
     const x = to.x - from.x + (next() - 0.5) * 120,
       y = to.y - from.y + (next() - 0.5) * 60;
     const length = Math.max(1, Math.sqrt(x * x + y * y));

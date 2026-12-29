@@ -30,7 +30,7 @@ describe('the replay of a shot', () => {
     expect(sample(run, run.duration)).toEqual({ caps: state.caps, dropping: [], done: true });
   });
   it('shows a cap going into the hole, and then without it', () => {
-    const { shot, state } = played({ caps: [{ x: 300, y: 340 }, far] }, 0, -500);
+    const { shot, state } = played({ caps: [{ x: 430, y: 350 }, far] }, 0, -500);
     const run = replay(shot);
     const [drop] = run.drops;
     expect(drop).toMatchObject({ seat: 0, into: 'hole' });
@@ -44,8 +44,8 @@ describe('the replay of a shot', () => {
     expect(run.duration).toBeGreaterThanOrEqual(drop!.at + dropMs);
   });
   it('brings a cap back from the water only once it has sunk', () => {
-    const from = { x: 300, y: 650 };
-    const { shot, state } = played({ hole: 2, caps: [from, far] }, 0, -500);
+    const from = { x: 100, y: 700 };
+    const { shot, state } = played({ caps: [from, { x: 500, y: 800 }] }, 0, -500);
     const run = replay(shot);
     const { at } = run.drops[0]!;
     for (const ms of [at, at + dropMs / 2, at + dropMs - 1]) {
@@ -53,10 +53,13 @@ describe('the replay of a shot', () => {
       expect(sample(run, ms).dropping).toHaveLength(1);
     }
     expect(state.caps[0]).toEqual(from);
-    expect(sample(run, run.duration)).toMatchObject({ caps: [from, far], dropping: [] });
+    expect(sample(run, run.duration)).toMatchObject({
+      caps: [from, { x: 500, y: 800 }],
+      dropping: [],
+    });
   });
   it('shows a cap that goes into the water from the tee', () => {
-    const { shot } = played({ hole: 2 }, 0, -700);
+    const { shot } = played({}, 0, -700);
     const run = replay(shot);
     expect(run.drops).toMatchObject([{ into: 'water' }]);
     expect(sample(run, run.duration).caps).toEqual([null, null]);
@@ -64,7 +67,7 @@ describe('the replay of a shot', () => {
 });
 
 describe('the path of a pull', () => {
-  const hole = HOLES[0]!;
+  const hole = HOLES[1]!;
   it('is where the shot really first touches something', () => {
     // Against the physics itself: up to there it goes straight, at every angle.
     for (let i = 0; i < 48; i++) {
@@ -73,17 +76,17 @@ describe('the path of a pull', () => {
         dx: Math.round(Math.cos(angle) * 990),
         dy: Math.round(Math.sin(angle) * 990),
       };
-      const from = { x: 300, y: 700 };
-      const before: Caps = [from, { x: 420, y: 700 }];
+      const from = { x: 400, y: 700 };
+      const before: Caps = [from, { x: 520, y: 700 }];
       const contact = contactOf(hole, from, before[1], move);
-      const shot: PlayedShot = { seat: 0, hole: 0, before, ...move };
+      const shot: PlayedShot = { seat: 0, hole: 1, before, ...move };
       const reach = Math.hypot(contact.x - from.x, contact.y - from.y);
       const off = (p: { x: number; y: number }) =>
         Math.abs((p.x - from.x) * move.dy - (p.y - from.y) * move.dx) / 990;
       let furthest = 0;
       for (const [p, rival] of replay(shot).frames.slice(0, -1)) {
         // After a head-on hit it goes on straight, but the other cap has moved.
-        if (!p || off(p) > 0.01 || rival!.x !== 420 || rival!.y !== 700) break;
+        if (!p || off(p) > 0.01 || rival!.x !== 520 || rival!.y !== 700) break;
         const d = ((p.x - from.x) * move.dx + (p.y - from.y) * move.dy) / 990;
         if (d < furthest) break;
         furthest = d;
