@@ -71,17 +71,7 @@ Designed on its own page: [cap-sumo.md](cap-sumo.md), with [its plan](../plans/c
 
 ### Cap Golf
 
-- **Status:** idea, proposed second; the most promising
-- **Rules:** one cap each on the same hole, taking turns. The fewest shots over three holes wins. A
-  player may hit the opponent's cap, into the sand or even into the hole, which then counts as
-  holed for them. A cap drops only if it reaches the hole slowly enough.
-- **Why it's worth it:** each hole is a new map, and hitting the opponent makes it a duel rather
-  than two people playing alone.
-- **Physics:** the hole, plus ground that brakes more (sand) or costs a shot (water). Straight walls
-  are enough for the first holes; angled ones would need new collisions.
-- **To decide:** the turn order once one player has holed, a shot limit per hole, the penalty for
-  water, and what happens on a level score.
-- **Cost:** medium; designing the holes is a good part of it.
+Designed on its own page: [cap-golf.md](cap-golf.md), with [its plan](../plans/cap-golf.md).
 
 ### Petanque
 

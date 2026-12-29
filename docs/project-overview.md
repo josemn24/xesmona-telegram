@@ -190,4 +190,7 @@ iPhone and Mac.
 matches between two people or against the bot, on the physics and the slingshot it shares with Cap Football
 ([plan](plans/cap-sumo.md)).
 
+[Cap Golf](games/cap-golf.md), the third, is designed but not built (2026-12-29): three holes, the fewest shots
+wins. A play test decides whether it goes on ([plan](plans/cap-golf.md)).
+
 **Backlog:** chess.
