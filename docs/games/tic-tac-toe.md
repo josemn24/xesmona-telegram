@@ -23,7 +23,7 @@ the three cells (`Outcome.line`) so the message can highlight them.
 5. At the end the message shows the result and a rematch button. In inline mode the callbacks
    arrive with `inline_message_id`, so the bot doesn't need to be in the chat.
 
-Rematch: two players alternate who starts; vs bot the human keeps the first move.
+Rematch: who starts alternates, also vs bot.
 
 ## Bot
 

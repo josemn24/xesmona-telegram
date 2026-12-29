@@ -22,7 +22,10 @@ a single Telegram account.
 - After a human move the server computes the bot's reply and **saves both moves in one
   transaction** (two consecutive versions), then edits the message **once**. With extra turns
   (ADR 0015) the bot may play no move or several, all in that same save.
-- In vs-bot rematches the human keeps the first move.
+- The person starts the first round, and in rematches **both take turns starting**, as between two
+  people. Changed on 2026-12-29: until then the person started every round, which made games
+  against the bot repetitive. A round the bot starts is saved with its first move; where both
+  choose something first (a formation, a fleet, a throw), the bot chooses and moves after the person's choice.
 - Vs-bot games **don't count towards rankings**.
 
 ## Consequences

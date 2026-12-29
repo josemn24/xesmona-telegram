@@ -18,8 +18,8 @@ side of a box takes it and **moves again**. One line can close two boxes at once
 box is taken, the player with more boxes wins; 6–6 is a draw.
 
 - **Board:** 4×5 dots, 3 boxes wide and 4 tall: 12 boxes, 31 lines.
-- **Who starts:** as in every game, vs bot the human starts, and two players take turns starting
-  each round (ADR 0005).
+- **Who starts:** as in every game, players take turns starting each round. Vs bot, the person
+  starts the first one (ADR 0005).
 
 ## Why 4×5 dots
 
@@ -40,8 +40,9 @@ second player, in boxes:
 The exact solver walked every set of drawn lines (retrograde analysis); it reaches boards of up
 to 32 lines. Larger boards (3×8, 3×9, 4×6, 5×5 dots) were not checked.
 
-With the human always starting vs bot, a board the first player wins (3×3) would make every
-level easy, and one the second player wins (4×4) would make Hard unbeatable in theory.
+When this was chosen the person started every round vs bot: a board the first player wins (3×3)
+would have made every level easy, and one the second player wins (4×4) Hard unbeatable in theory.
+Now that they take turns starting (ADR 0005), an even board is still the fair choice.
 
 ## State and moves
 

@@ -37,8 +37,8 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
   optional `chooseMove`: an engine without it has no bot. Engines are pure: no React, grammY or
   Supabase. The contract is v2 and is settled for 2-player games
   ([ADR 0012](../adr/0012-second-mini-app-game.md)).
-- **Two seats.** Seat 0 and seat 1. Two players take turns starting each round; vs bot the human
-  always starts ([ADR 0005](../adr/0005-play-vs-bot.md)).
+- **Two seats.** Seat 0 and seat 1. They take turns starting each round, also vs bot, where the
+  person starts the first one ([ADR 0005](../adr/0005-play-vs-bot.md)).
 - **Server authority.** Every move is validated, versioned and saved in a transaction. A stale
   version is rejected, which is how simultaneous taps are resolved.
 - **Play vs bot.** The bot is a player of kind `bot`, with levels Easy / Normal / Hard. Vs-bot
