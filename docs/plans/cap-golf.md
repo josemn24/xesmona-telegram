@@ -4,6 +4,9 @@ Status: in progress, on `feature/cap-golf`. Parts A to D are built (2026-12-29).
 [a first try](#play-test) it goes on, as a race and with new holes. Next is a match
 between two people in Telegram with the test bot, and then E, the bot opponent.
 
+**On hold since 2026-12-29:** it still feels like a race, so [golf with a ball](cap-golf-ball.md) is being tried in the
+Lab. The bot (part E) is built, up to its balance and play test. If the ball wins, it replaces this version.
+
 ## Context
 
 The rules, the holes and how the numbers were chosen are in [cap-golf.md](../games/cap-golf.md). It is the
