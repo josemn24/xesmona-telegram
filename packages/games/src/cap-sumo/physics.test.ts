@@ -69,6 +69,31 @@ describe('Cap Sumo physics', () => {
     for (const [i, d] of moves.slice(1).entries()) expect(d).toBeLessThan(moves[i]!);
   });
 
+  it('lets a cap hit another only if it touches it before it leaves, even within one step', () => {
+    // The shooter starts 1 unit from the edge and crosses it halfway through the first step.
+    const shot = shoot(300, 950);
+    const play = (rival: Point) =>
+      simulate(
+        board(
+          [
+            { x: 399, y: 300 },
+            { x: 300, y: 300 },
+          ],
+          [rival],
+        ),
+        shot,
+        100,
+      );
+    // They would touch at the end of the step: too late.
+    const late = play({ x: 366, y: 360 });
+    expect(late.falls).toEqual([{ index: 0, step: 1 }]);
+    expect(late.end[4]).toEqual({ x: 366, y: 360 });
+    // Closer, they touch before the shooter leaves.
+    const early = play({ x: 366, y: 355 });
+    expect(early.falls[0]).toEqual({ index: 0, step: 1 });
+    expect(early.end[4]).not.toEqual({ x: 366, y: 355 });
+  });
+
   it('hits from both seats alike', () => {
     const a = simulate(board([{ x: 300, y: 400 }], [{ x: 290, y: 250 }]), shoot(0, -900), 300);
     const b = simulate(

@@ -80,6 +80,45 @@ const platform = (radius: number): Board => ({
 
 const read = (discs: readonly (Disc | null)[]) => discs.map((p) => p && { x: p.x, y: p.y });
 
+/** A cap's straight path in one part of a step. Times on it go from 0 to 1. */
+interface Path extends Point {
+  dx: number;
+  dy: number;
+  /** When the cap crosses the edge, or Infinity if it ends on the platform. */
+  leaves: number;
+}
+
+/** The path of a cap that has just moved. */
+function pathOf(p: Disc, parts: number, radius: number): Path {
+  const dx = p.vx / parts,
+    dy = p.vy / parts;
+  const path = { x: p.x - dx, y: p.y - dy, dx, dy, leaves: Infinity };
+  if (isOn(p, radius)) return path;
+  const x = path.x - CENTRE.x,
+    y = path.y - CENTRE.y;
+  const a = square(dx) + square(dy),
+    b = x * dx + y * dy,
+    c = square(x) + square(y) - square(radius);
+  return { ...path, leaves: c >= 0 ? 0 : (Math.sqrt(b * b - a * c) - b) / a };
+}
+
+/** Whether one of two caps leaves the platform before they touch. */
+function leftFirst(p: Path, q: Path): boolean {
+  const leaves = Math.min(p.leaves, q.leaves);
+  if (leaves === Infinity) return false;
+  const x = q.x - p.x,
+    y = q.y - p.y,
+    dx = q.dx - p.dx,
+    dy = q.dy - p.dy;
+  const a = square(dx) + square(dy),
+    b = x * dx + y * dy,
+    c = square(x) + square(y) - square(2 * CAP);
+  if (c <= 0) return false;
+  const root = b * b - a * c;
+  // Paths that never meet: only another cap's push can bring these two together, after this one left.
+  return b >= 0 || root < 0 || leaves < (-b - Math.sqrt(root)) / a;
+}
+
 /** Plays a shot on a platform of `radius`. The platform shrinks after it, not here. */
 export function simulate(
   before: Caps,
@@ -102,16 +141,23 @@ export function simulate(
   for (let step = 1; step <= STEP_LIMIT; step++) {
     const parts = substeps(on(), CAP / 4);
     for (let part = 0; part < parts; part++) {
+      let leaving = false;
       for (const p of discs) {
         if (!p) continue;
         p.x += p.vx / parts;
         p.y += p.vy / parts;
+        if (!isOn(p, radius)) leaving = true;
       }
+      // Only needed when a cap leaves in this part, which is rare.
+      const paths = leaving ? discs.map((p) => p && pathOf(p, parts, radius)) : null;
       for (let i = 0; i < discs.length; i++) {
         for (let j = i + 1; j < discs.length; j++) {
           const a = discs[i],
             b = discs[j];
-          if (a && b) collide(a, b, tuning.bounce);
+          if (!a || !b) continue;
+          // A cap that leaves before they touch is already falling: it hits nothing.
+          if (paths && leftFirst(paths[i]!, paths[j]!)) continue;
+          collide(a, b, tuning.bounce);
         }
       }
       // Out at once: it hits nothing from here on and can't come back.

@@ -45,7 +45,7 @@ New `packages/games/src/cap-sumo/`, exported as `@xesmona/games/cap-sumo`.
 | `index.ts`   | `parseMove` with Zod and the `GameEngine` object, without `chooseMove`                  |
 
 - **`simulate`** checks for fallen caps in every substep, after the collisions. A cap that is out takes
-  no further part. It also says at which step each cap fell, for the replay.
+  no further part, and one that leaves before touching another in the same substep doesn't hit it. It also says at which step each cap fell, for the replay.
 - **`settle`** gets only the caps still on, with the current radius, so rounding never pushes one off.
 - **The seed** for the start is drawn once in `initialState` and can be passed in tests.
 - **`roundedShot`** moves from `caps/engine.ts` to `discs/shot.ts`, with the shortest shot as a
