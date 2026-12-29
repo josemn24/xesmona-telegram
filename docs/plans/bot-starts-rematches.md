@@ -1,7 +1,7 @@
 # Plan: the bot starts every other rematch
 
-Status: A–C built (2026-12-29) on `feature/bot-starts-rematches`. Still to do: the check in Telegram on
-phones and the release.
+Status: A–C built (2026-12-29) on `feature/bot-starts-rematches`, and tried in Telegram with the test
+bot. Still to do: CI and the release.
 
 ## Context
 
