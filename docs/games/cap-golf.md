@@ -1,7 +1,7 @@
 # Cap Golf
 
-- **Status:** two people can play it with `/golf` (2026-12-29), on `feature/cap-golf` only: it isn't released, or tried in
-  Telegram yet, and it has no bot opponent ([plan](../plans/cap-golf.md)). It was tried and liked in the Lab.
+- **Status:** two people can play it with `/golf`, or one against the [bot](#bot) (2026-12-29), on `feature/cap-golf` only: it isn't released, or tried in
+  Telegram yet ([plan](../plans/cap-golf.md)). It was tried and liked in the Lab.
   The numbers are first values from simulations and can still change. Each round is played on
   one of six holes, drawn at random; which of them stay is still to be chosen.
 - **Where:** invited to in the chat, played in the Mini App.
@@ -75,6 +75,38 @@ without it, most matches ended in 2 shots.
 A move is `{ dx, dy }`: integers, with a length from 32 to 1,000. There is no cap to name. Nothing is hidden, so there is
 no `viewFor` and broadcasts carry the state.
 
+## Bot
+
+[The server chooses the shot](../../packages/games/src/cap-golf/ai.ts) by trying some with the real rules. Its shot follows
+the same rules as a person's.
+
+| Level  | Shots it compares | How it chooses                                              | Aim error | Strength error |
+| ------ | ----------------- | ----------------------------------------------------------- | --------: | -------------: |
+| Easy   | 40 at random      | The best one                                                |      ±12° |           ±25% |
+| Normal | All 305           | The best one                                                |       ±7° |           ±15% |
+| Hard   | All 305           | Of its 10 best, the best on average over 6 tries with error |       ±5° |           ±10% |
+
+- **The shots:** 48 directions all around and 13 at its ball, from one side to the other, at 5 strengths.
+- **The best one** wins the match if it can. Otherwise, it leaves its ball nearest to the hole, going round walls and water, and
+  its cap near the ball and behind it. It avoids holing the other's ball.
+- **The error** is uniform and is added after choosing. Hard's tries with error keep it away from shots that end in the
+  water if they are slightly off.
+- **It doesn't try to spoil** the other's position: in a prototype it gained nothing (50 and 51 points of 100).
+
+**Balance.** Points per 100 matches for the first one, on 2026-12-29, on the six holes and taking turns to start:
+
+| Match               | Points | Lowest and highest hole | Matches |
+| ------------------- | -----: | ----------------------: | ------: |
+| Normal against Easy |     66 |                 62 – 71 |     835 |
+| Hard against Normal |     71 |                 61 – 81 |     627 |
+| Hard against Easy   |     84 |                 78 – 90 |     922 |
+
+The points can be off by about 4 either way, and by 10 for one hole. The goal was 65–80 against the level below, and over 80 for Hard
+against Easy. Two Easy bots took all 24 shots in 30% of matches, and Hard against Normal in 5%. These are bots against
+bots: they show that the levels are apart, not how hard each one is for a person. Repeat them if the holes or the
+strength change. A shot of Hard's took about 20 ms on a Mac, and 429 ms at worst with six runs at once. It isn't measured on
+the server yet.
+
 ## On screen
 
 - As in the other caps games, the Mini App plays each shot before it shows its result. If it missed one, it jumps to the
@@ -85,8 +117,8 @@ no `viewFor` and broadcasts carry the state.
   soft ones need to stay easy to measure.
 - **Balls roll,** with a stripe in their owner's colour, so that they don't look like one more disc.
 - In development, `pnpm --filter @xesmona/video-capture lab` lets two phones on the same Wi-Fi play each other on the real
-  match screen, on the hole they choose, from the address it prints. On the same server, `/apps/games/?golfLab=1` is a board on one device for two
-  people, with the six holes to choose from, where the strength, the size of the hole, the ball and the curve of
+  match screen, or one play the bot, on the hole they choose, from the address it prints. On the same server, `/apps/games/?golfLab=1` is a board on one device for two
+  people or against the bot, with the six holes to choose from, where the strength, the size of the hole, the ball and the curve of
   the pull can be changed. It starts with the game's values and counts the results of each hole apart.
 
 ## Why a ball
