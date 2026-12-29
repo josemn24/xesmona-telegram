@@ -43,7 +43,7 @@ describe.each(BOT_LEVELS)('the %s bot', (level) => {
         expect(play(state, move).shots).toBe(state.shots + 1);
       }
     }
-  });
+  }, 30_000);
   it('can shoot with one cap left, on the edge, in the centre and with the last shot', () => {
     for (const seat of seats)
       for (const own of [

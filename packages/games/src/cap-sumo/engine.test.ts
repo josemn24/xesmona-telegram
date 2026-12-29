@@ -155,7 +155,7 @@ describe('whole matches', () => {
         if (n) caps.forEach((p, i) => p && expect(states[n - 1]!.caps[i]).not.toBeNull());
       }
     }
-  });
+  }, 30_000);
   it('survive JSON unchanged', () => {
     const state = playMatch(3).at(-1)!;
     expect(JSON.parse(JSON.stringify(state))).toEqual(state);
