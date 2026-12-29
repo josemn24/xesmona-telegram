@@ -1,6 +1,6 @@
 // Cap Golf: invited to in the chat, played in the Mini App (docs/games/cap-golf.md).
 import { BOT_LEVEL_NAMES, other, startingSeat, type Seat } from '@xesmona/games';
-import { SHOT_LIMIT, capGolf, isHoled, type State } from '@xesmona/games/cap-golf';
+import { SHOT_LIMIT, ballOf, capGolf, isHoled, type State } from '@xesmona/games/cap-golf';
 import { miniAppGameKeyboard, type ChatGame } from '../games/invitations';
 import type { Game } from '../games/model';
 
@@ -21,8 +21,10 @@ export function gameText(game: Game<State>): string {
   if (game.status === 'expired') return `${title}\n\nThis game expired: nobody played for a week.`;
   if (game.status !== 'finished')
     return `${title}\n\nHit your ball with your cap. The first ball in the hole wins.`;
-  const { shots } = game.state;
   const holed = [first, second].filter((seat) => isHoled(game.state, seat));
+  // A ball that was already in before the last shot went in one earlier: that shot was the reply.
+  const replied = holed.length === 1 && game.state.last?.before[ballOf(holed[0]!)] === null;
+  const shots = game.state.shots - (replied ? 1 : 0);
   const how =
     holed.length === 2
       ? 'Both balls went in.'

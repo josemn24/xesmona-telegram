@@ -1,4 +1,4 @@
-import { capGolf, type State } from '@xesmona/games/cap-golf';
+import { applyMove, capGolf, initialState, outcome, type State } from '@xesmona/games/cap-golf';
 import { expect, it } from 'vitest';
 import { gameOf } from '../games/fixtures';
 import { inlineResults, invitationKeyboard, miniAppGameKeyboard } from '../games/invitations';
@@ -63,6 +63,32 @@ it('says how it ended, the winner and the rematch, whoever started', () => {
   );
   expect(gameText(ended({ shots: 24 }, 1))).toContain(
     'No ball went in after 12 shots each, so the nearest one decides.\nBen wins! 🎉',
+  );
+});
+
+it('counts the shots up to the one that holed, without the last reply', () => {
+  const near = { x: 300, y: 330 },
+    ball = { x: 300, y: 270 };
+  const far = { x: 500, y: 900 },
+    farBall = { x: 500, y: 700 };
+  const play = (state: State, dx: number, dy: number) => {
+    const result = applyMove(state, state.turn, { dx, dy });
+    if (!result.ok) throw new Error(result.reason);
+    return result.state;
+  };
+  // Ada starts and holes, and Ben misses his last shot.
+  const holed = play({ ...initialState(0), pieces: [near, far, ball, farBall] }, 0, -500);
+  const missed = play(holed, 0, 100);
+  expect(outcome(missed)).toEqual({ winner: 0 });
+  expect(gameText({ ...ended(missed, 0), round: 0 })).toContain(
+    '🔵 The ball went in after 1 shot.',
+  );
+  // Ben holes with the second shot, which ends the match.
+  const start = { ...initialState(0), pieces: [far, near, farBall, ball] } satisfies State;
+  const second = play(play(start, 0, 50), 0, -500);
+  expect(outcome(second)).toEqual({ winner: 1 });
+  expect(gameText({ ...ended(second, 1), round: 0 })).toContain(
+    '🟠 The ball went in after 2 shots.',
   );
 });
 
