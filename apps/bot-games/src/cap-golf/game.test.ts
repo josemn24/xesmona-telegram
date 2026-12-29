@@ -15,7 +15,7 @@ const game = gameOf(capGolf.initialState(0), {
   ],
 });
 
-it('is for two people, without bot or competitive mode, even in a group', () => {
+it('is for two people or against the bot, without competitive mode, even in a group', () => {
   const buttons = invitationKeyboard(
     capGolfGame,
     { ...game, status: 'waiting' },
@@ -23,11 +23,12 @@ it('is for two people, without bot or competitive mode, even in a group', () => 
   ).inline_keyboard.flat();
   expect(buttons).toEqual([
     expect.objectContaining({ callback_data: expect.stringMatching(/^cgj:/) }),
+    expect.objectContaining({ callback_data: expect.stringMatching(/^cgb:/) }),
   ]);
-  expect(invitationText(capGolfGame, 'Ada')).not.toContain('bot');
+  expect(invitationText(capGolfGame, 'Ada')).toContain('bot');
   const inline = JSON.stringify(inlineResults(capGolfGame, link, 'Ada', 1));
   expect(inline).toContain('cgi:j:1');
-  expect(inline).not.toContain('cgi:b:1');
+  expect(inline).toContain('cgi:b:1');
 });
 
 it('names both players and the idea of the game', () => {
@@ -57,4 +58,30 @@ it('shows both totals, the winner and the rematch, whoever started', () => {
   );
   expect(gameText({ ...end, winnerSeat: null, result: 'draw' })).toContain('Draw! 🤝');
   expect(JSON.stringify(miniAppGameKeyboard('cg', end, link))).toContain('cgr:');
+});
+
+it('names the bot with its level, first in the rounds it starts', () => {
+  const match: typeof game = {
+    ...game,
+    mode: 'vs_bot',
+    botLevel: 'hard',
+    round: 1,
+    players: [game.players[0]!, { seat: 1, kind: 'bot', displayName: 'Bot', telegramUserId: null }],
+  };
+  expect(gameText(match)).toContain('Cap Golf · round 2\n🟠 Bot (Hard) vs 🔵 Ada\n');
+  const end: typeof game = {
+    ...match,
+    status: 'finished',
+    result: 'win',
+    winnerSeat: 1,
+    state: {
+      ...game.state,
+      strokes: [
+        [2, 4, 3],
+        [2, 3, 2],
+      ],
+    },
+  };
+  expect(gameText(end)).toContain('Shots: 🟠 7 – 9 🔵\nThe bot wins! 🤖');
+  expect(gameText({ ...end, winnerSeat: 0 })).toContain('Ada wins! 🎉');
 });

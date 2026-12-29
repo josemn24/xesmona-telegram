@@ -1,6 +1,7 @@
 // The turn logic without a database: the save it builds, the refusals, and the bot's reply.
 // Saving itself is covered by the *.db.test.ts suites.
 import type { GameEngine, Seat, TurnState } from '@xesmona/games';
+import { capGolf } from '@xesmona/games/cap-golf';
 import { capSumo } from '@xesmona/games/cap-sumo';
 import { caps } from '@xesmona/games/caps';
 import type { ClockSnapshot } from '@xesmona/games/api';
@@ -49,7 +50,7 @@ describe('nextRound', () => {
     });
   });
 
-  it.each([fourInARow, walls, wallRace, dotsAndBoxes, capSumo])(
+  it.each([fourInARow, walls, wallRace, dotsAndBoxes, capSumo, capGolf])(
     'takes turns starting in $type',
     (engine: GameEngine<TurnState, unknown, string>) => {
       const opened = nextRound(engine, over(engine.initialState(0), 0), first);

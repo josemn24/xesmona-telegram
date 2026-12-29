@@ -1,7 +1,8 @@
 # Cap Golf
 
 - **Status:** two people can play it with `/golf` (2026-12-29), on `feature/cap-golf` only: it isn't released, or tried in
-  Telegram yet, and there is no bot opponent ([plan](../plans/cap-golf.md)).
+  Telegram yet, and nobody has played the bot opponent ([plan](../plans/cap-golf.md),
+  [the bot's](../plans/cap-golf-bot.md)).
   The numbers are first values from simulations and can still change.
 - **Where:** invited to in the chat, played in the Mini App.
 - **Name:** "Cap Golf" is a working name. The art is our own, as in the other caps games.
@@ -100,8 +101,8 @@ Each player's shots, on the hole and in all, go up when a shot ends. Between hol
 before moving on, and it stays at the end of the match.
 
 In development, `pnpm --filter @xesmona/video-capture lab` lets two phones on the same Wi-Fi play each other on the
-real match screen, from the address it prints, or one person play a simple computer opponent, and
-keeps each match's result until it stops. There is no Telegram or database. On the same server, `/apps/games/?golfLab=1` is a board on one device for two people, where the strength, the hole, the
+real match screen, from the address it prints, or one person play the bot, and
+keeps each match's result until it stops. There is no Telegram or database. On the same server, `/apps/games/?golfLab=1` is a board on one device for two people or against the bot, where the strength, the hole, the
 sand and the bounces can be changed.
 
 ## First version

@@ -146,6 +146,9 @@ with `supabase migration up --local` instead of `pnpm db:reset`.
 
 ## E. Bot opponent
 
+In detail, with the levels already tried in a prototype: [the bot's plan](cap-golf-bot.md). Where they differ, that one
+counts.
+
 `packages/games/src/cap-golf/ai.ts`, with Easy, Normal and Hard.
 
 - **A route map per hole:** the distance to the hole from each point, going round walls and water. Aiming straight

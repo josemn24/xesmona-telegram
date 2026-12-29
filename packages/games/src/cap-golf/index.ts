@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { GameEngine } from '../engine';
+import { chooseMove } from './ai';
 import { applyMove, initialState, legalMoves, outcome, type MoveError, type State } from './engine';
 import type { Move } from './physics';
 
@@ -9,7 +10,7 @@ export * from './physics';
 
 const moveSchema = z.strictObject({ dx: z.int(), dy: z.int() });
 
-/** Nothing is hidden, so no `viewFor`. No bot yet (docs/plans/cap-golf.md, part E). */
+/** Nothing is hidden, so no `viewFor`. */
 export const capGolf = {
   type: 'cap-golf',
   initialState,
@@ -18,4 +19,5 @@ export const capGolf = {
   applyMove: (state, seat, move) => applyMove(state, seat, move),
   outcome,
   legalMoves,
+  chooseMove,
 } satisfies GameEngine<State, Move, MoveError>;
