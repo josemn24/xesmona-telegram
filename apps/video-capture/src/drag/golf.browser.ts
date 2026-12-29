@@ -261,4 +261,18 @@ describe.concurrent('what the player sees', () => {
     expect(await game.drawn()).toEqual({ ...game.saved().pieces });
     expect(game.sent).toHaveLength(1);
   });
+
+  it('plays against the real bot, which answers each shot', async (test) => {
+    // The maze, where nobody can hole in two shots.
+    const game = await start(test, { hole: 4 }, 0, 'hard');
+    await game.page.getByText('Bot (Hard)').waitFor();
+    for (const shots of [2, 4]) {
+      await game.shoot(game.saved().pieces[0], { x: 0, y: HALF_PULL });
+      await game.page.getByText('Bot’s shot…').waitFor();
+      await game.ready();
+      expect(game.saved().shots).toBe(shots);
+      expect(await game.score(1)).toBe(`Shots ${shots / 2} of ${SHOT_LIMIT}`);
+      expect(await game.drawn()).toEqual({ ...game.saved().pieces });
+    }
+  });
 });

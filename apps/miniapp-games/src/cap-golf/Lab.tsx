@@ -1,12 +1,13 @@
-// Only reachable in a Vite development build, at `?golfLab=1`: Cap Golf for two people on one
-// device, to try it and to tune it (docs/games/cap-golf.md). No server.
-import { other, type Seat } from '@xesmona/games';
+// Only reachable in a Vite development build, at `?golfLab=1`: Cap Golf on one device, for two
+// people or against the bot, to try it and to tune it (docs/games/cap-golf.md). No server.
+import { BOT_LEVELS, BOT_LEVEL_NAMES, other, type BotLevel, type Seat } from '@xesmona/games';
 import {
   DEFAULTS,
   HOLES,
   SHOT_LIMIT,
   applyMove,
   ballOf,
+  capGolf,
   holeOf,
   initialState,
   isHoled,
@@ -20,7 +21,7 @@ import {
   type State,
   type Tuning,
 } from '@xesmona/games/cap-golf';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { colours } from '../slingshot/Token';
 import { feel, tap } from '../telegram';
 import { CURVE } from './aim';
@@ -64,6 +65,8 @@ export default function Lab() {
   const [states, setStates] = useState<State[]>(() => [initialState(0)]);
   const [skins, setSkins] = useState(initialSkins);
   const [playing, setPlaying] = useState(false);
+  /** Who plays Orange: the bot at this level, or a person. */
+  const [level, setLevel] = useState<BotLevel | null>(null);
   const [startedAt, setStartedAt] = useState(0);
   const [allResults, setResults] = useState<Result[]>([]);
   const state = states.at(-1)!;
@@ -73,6 +76,7 @@ export default function Lab() {
   // While a shot plays, the counters still show the board before it.
   const shown = playing ? states.at(-2)! : state;
   const result = playing ? null : outcome(state);
+  const botsTurn = level !== null && !playing && !result && state.turn === 1;
 
   function restart(seat: Seat, at = state.hole) {
     setStates([initialState(seat, at)]);
@@ -82,10 +86,22 @@ export default function Lab() {
   function shoot(move: Move) {
     const next = applyMove(state, state.turn, move, tuning);
     if (!next.ok) return;
-    tap();
+    if (!botsTurn) tap();
     if (states.length === 1) setStartedAt(minutesNow());
     setStates([...states, next.state]);
     setPlaying(true);
+  }
+  useEffect(() => {
+    if (!botsTurn) return;
+    // After the paint, so the board at rest shows while the bot thinks.
+    const id = setTimeout(() => shoot(capGolf.chooseMove(state, 1, level)));
+    return () => clearTimeout(id);
+  });
+  function undo() {
+    const left = states.slice(0, -1);
+    // Against the bot, back to the person's last turn.
+    while (level && left.length > 1 && left.at(-1)!.turn === 1) left.pop();
+    setStates(left);
   }
   const done = useCallback((left: Skins) => {
     setSkins(left);
@@ -140,6 +156,7 @@ export default function Lab() {
             shot={state.last!}
             tuning={tuning}
             start={skins}
+            bot={level !== null && state.last!.seat === 1}
             onHoled={onHoled}
             onDone={done}
           />
@@ -150,8 +167,8 @@ export default function Lab() {
             skins={skins}
             cup={tuning.cup}
             curve={curve}
-            player={result ? null : state.turn}
-            onShoot={result ? undefined : shoot}
+            player={result || botsTurn ? null : state.turn}
+            onShoot={result || botsTurn ? undefined : shoot}
           />
         )}
         <footer className="flex min-h-16 items-center justify-between gap-3 p-3 text-sm">
@@ -175,7 +192,7 @@ export default function Lab() {
             type="button"
             className="flex-1 rounded-xl bg-tg-surface py-2 disabled:opacity-50"
             disabled={states.length < 2}
-            onClick={() => setStates(states.slice(0, -1))}
+            onClick={undo}
           >
             Undo shot
           </button>
@@ -187,6 +204,25 @@ export default function Lab() {
             Restart
           </button>
         </div>
+        <label className="flex items-center justify-between gap-3">
+          Orange
+          <select
+            className="flex-1 rounded-xl bg-tg-surface p-2"
+            value={level ?? ''}
+            onChange={(e) => {
+              setLevel(BOT_LEVELS.find((l) => l === e.target.value) ?? null);
+              setResults([]);
+              restart(0);
+            }}
+          >
+            <option value="">A person</option>
+            {BOT_LEVELS.map((l) => (
+              <option key={l} value={l}>
+                Bot, {BOT_LEVEL_NAMES[l]}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="grid grid-cols-3 gap-2 text-center text-xs" role="group" aria-label="Hole">
           {HOLES.map((option, i) => (
             <button
@@ -260,7 +296,8 @@ export default function Lab() {
             />
           </label>
           <p className="text-tg-hint text-xs">
-            Higher: finer soft shots, and the same strongest one. The rest restarts the match.
+            Higher: finer soft shots, and the same strongest one. The rest restarts the match. The
+            bot always plans with the default numbers.
           </p>
           {settings.map(([key, label, min, max, step]) => (
             <label key={key} className="mt-3 flex flex-wrap justify-between">
