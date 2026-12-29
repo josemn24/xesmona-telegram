@@ -15,7 +15,7 @@ export const GOLDEN_MATCHES = [
   [8, 5],
 ] as const;
 
-function random(seed: number) {
+export function random(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 

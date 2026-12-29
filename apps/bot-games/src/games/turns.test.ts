@@ -50,7 +50,7 @@ describe('nextRound', () => {
     });
   });
 
-  it.each([fourInARow, walls, wallRace, dotsAndBoxes, capSumo])(
+  it.each([fourInARow, walls, wallRace, dotsAndBoxes, capSumo, capGolf])(
     'takes turns starting in $type',
     (engine: GameEngine<TurnState, unknown, string>) => {
       const opened = nextRound(engine, over(engine.initialState(0), 0), first);
@@ -80,6 +80,14 @@ describe('nextRound', () => {
       return saved.state.hole;
     });
     expect(holes).toEqual([0, 1, 3, 4, 5]);
+  });
+
+  it('plays the bot’s first shot on the new hole of Cap Golf', () => {
+    const ended = { ...capGolf.initialState(0), hole: 0, shots: 5 };
+    const opened = nextRound(capGolf, over(ended, 0), first);
+    expect(opened.moves.map((m) => m.seat)).toEqual([1]);
+    expect(opened.state).toMatchObject({ hole: 1, starting: 1, turn: 0, shots: 1 });
+    expect(opened.state.last).toMatchObject({ seat: 1, ...opened.moves[0]!.move });
   });
 
   it('plays no move between two people', () => {

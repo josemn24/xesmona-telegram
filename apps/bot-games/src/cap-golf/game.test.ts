@@ -29,7 +29,7 @@ const ended = (state: Partial<State>, winnerSeat: 0 | 1 | null): typeof game => 
   state: { ...game.state, ...state },
 });
 
-it('is for two people, without bot or competitive mode, even in a group', () => {
+it('is for two people or against the bot, without competitive mode, even in a group', () => {
   const buttons = invitationKeyboard(
     capGolfGame,
     { ...game, status: 'waiting' },
@@ -37,11 +37,12 @@ it('is for two people, without bot or competitive mode, even in a group', () => 
   ).inline_keyboard.flat();
   expect(buttons).toEqual([
     expect.objectContaining({ callback_data: expect.stringMatching(/^cgj:/) }),
+    expect.objectContaining({ callback_data: expect.stringMatching(/^cgb:/) }),
   ]);
-  expect(invitationText(capGolfGame, 'Ada')).not.toContain('bot');
+  expect(invitationText(capGolfGame, 'Ada')).toContain('bot');
   const inline = JSON.stringify(inlineResults(capGolfGame, link, 'Ada', 1));
   expect(inline).toContain('cgi:j:1');
-  expect(inline).not.toContain('cgi:b:1');
+  expect(inline).toContain('cgi:b:1');
 });
 
 it('names both players and the idea of the game', () => {
@@ -63,4 +64,19 @@ it('says how it ended, the winner and the rematch, whoever started', () => {
   expect(gameText(ended({ shots: 24 }, 1))).toContain(
     'No ball went in after 12 shots each, so the nearest one decides.\nBen wins! 🎉',
   );
+});
+
+it('names the bot with its level, first in the rounds it starts', () => {
+  const players: typeof game.players = [
+    game.players[0]!,
+    { seat: 1, kind: 'bot', displayName: 'Bot', telegramUserId: null },
+  ];
+  const vsBot = { mode: 'vs_bot', botLevel: 'hard', players } as const;
+  expect(gameText({ ...game, ...vsBot, round: 1 })).toContain(
+    'Cap Golf · round 2\n🟠 Bot (Hard) vs 🔵 Ada\n',
+  );
+  const lost = { ...ended({ pieces: balls(false, true), shots: 6 }, 1), ...vsBot };
+  expect(gameText(lost)).toContain('🟠 The ball went in after 6 shots.\nThe bot wins! 🤖');
+  const won = { ...ended({ pieces: balls(true, false), shots: 6 }, 0), ...vsBot };
+  expect(gameText(won)).toContain('Ada wins! 🎉');
 });

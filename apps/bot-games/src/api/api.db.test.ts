@@ -341,6 +341,66 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
     });
   });
 
+  it('saves a Cap Golf shot with the bot’s reply, and none once the match is over', async () => {
+    /** Ada, vs bot, shoots `dy` straight up from `state`, and who shot in what is saved. */
+    const shoot = async (state: Partial<GolfState>, dy: number) => {
+      const game = await createGame<GolfState>(db, {
+        statePublic: false,
+        botId: 'games',
+        gameType: capGolf.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'vs_bot',
+        botLevel: 'normal',
+        state: { ...capGolf.initialState(0), hole: 0, ...state },
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME },
+        ],
+      });
+      if (!game) throw Error('no game');
+      created.push(game.id);
+      const res = await app.request(`/cap-golf/${game.id}/moves`, {
+        method: 'POST',
+        headers: { ...auth(ADA), 'content-type': 'application/json' },
+        body: JSON.stringify({ version: 0, move: { dx: 0, dy } }),
+      });
+      expect(res.status).toBe(200);
+      const { data } = await db.from('game_moves').select('seat').eq('game_id', game.id);
+      return { snapshot: await res.json(), seats: data?.map((m) => m.seat).sort() };
+    };
+    const open = await shoot({}, -100);
+    expect(open.snapshot).toMatchObject({
+      status: 'playing',
+      state: { shots: 2, turn: 0, last: { seat: 1 } },
+    });
+    expect(open.seats).toEqual([0, 1]);
+
+    // Ada's cap and ball are in line with the hole, and the bot's are too far to hole in one.
+    const pieces: GolfState['pieces'] = [
+      { x: 300, y: 330 },
+      { x: 500, y: 900 },
+      { x: 300, y: 270 },
+      { x: 560, y: 960 },
+    ];
+    // She started, so the bot has one last shot, in the same save.
+    const answered = await shoot({ pieces }, -500);
+    expect(answered.snapshot).toMatchObject({
+      status: 'finished',
+      winnerSeat: 0,
+      state: { shots: 2, last: { seat: 1 } },
+    });
+    expect(answered.seats).toEqual([0, 1]);
+    // The bot started, so her ball ends the match.
+    const won = await shoot({ pieces, starting: 1, shots: 1 }, -500);
+    expect(won.snapshot).toMatchObject({
+      status: 'finished',
+      winnerSeat: 0,
+      state: { shots: 2, last: { seat: 0 } },
+    });
+    expect(won.seats).toEqual([0]);
+  });
+
   describe('moves', () => {
     it('returns the snapshot with the caller seat, read only for outsiders', async () => {
       const game = await pvp();
