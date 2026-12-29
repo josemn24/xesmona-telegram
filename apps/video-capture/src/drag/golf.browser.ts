@@ -20,7 +20,7 @@ const FULL_PULL = 64;
 /** Pulls about half the strength: from `NEAR`, it holes the cap. */
 const HALF_PULL = 44;
 const NEAR = { x: 430, y: 350 };
-/** The game's bot doesn't exist yet: this one always gives its cap a nudge. */
+/** A bot that only gives its cap a nudge, so it takes every shot it can in one save. */
 const nudger: AnyEngine = { ...capGolf, chooseMove: () => ({ dx: 32, dy: 0 }) };
 
 let server: DevServer;
@@ -44,6 +44,7 @@ async function start(
   state: Partial<State> = {},
   you: Match['you'] = 0,
   bot?: Match['bot'],
+  engine: AnyEngine = capGolf,
 ) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -63,7 +64,7 @@ async function start(
     if (request.url().endsWith('/moves')) sent.push(request.postDataJSON().move);
   });
   const match: Match = {
-    engine: bot ? nudger : capGolf,
+    engine,
     state: { ...initialState(0), ...state },
     players: ['Alex', 'Sam'],
     you,
@@ -202,7 +203,7 @@ describe.concurrent('what the player sees', () => {
   });
 
   it('plays every shot the bot took in one save, into the next hole', async (test) => {
-    const game = await start(test, { caps: [NEAR, null] }, 0, 'hard');
+    const game = await start(test, { caps: [NEAR, null] }, 0, 'hard', nudger);
     await game.shoot(NEAR, { x: 0, y: HALF_PULL });
     await vi.waitFor(() =>
       expect(game.saved()).toMatchObject({ hole: 1, shots: SHOT_LIMIT + 2, turn: 0 }),
@@ -221,6 +222,38 @@ describe.concurrent('what the player sees', () => {
     await game.ready();
     expect(await game.score(1)).toBe(`This hole 1 · Total ${SHOT_LIMIT + 1}`);
     expect((await game.drawn())[1]).toEqual(game.saved().caps[1]);
+    expect(game.sent).toHaveLength(1);
+  });
+
+  it('watches the real bot finish the last hole alone, to the final score', async (test) => {
+    const from = { x: 300, y: 300 };
+    const game = await start(
+      test,
+      {
+        hole: 2,
+        // The bot is behind a wall of the alley, so one shot isn't enough.
+        caps: [from, { x: 60, y: 60 }],
+        strokes: [
+          [2, 3, 1],
+          [2, 3, 1],
+        ],
+        shots: 12,
+      },
+      0,
+      'hard',
+    );
+    await game.page.getByText('Bot (Hard)').waitFor();
+    await game.shoot(from, { x: 0, y: HALF_PULL });
+    await vi.waitFor(() => expect(capGolf.outcome(game.saved())).not.toBeNull());
+    const { shots, strokes } = game.saved();
+    expect(shots).toBeGreaterThan(14);
+    await game.page.locator('[data-cap="1"] [data-bot-highlight]').waitFor();
+    await game.page.getByText('Bot’s shot…').waitFor();
+    expect(await game.card.count()).toBe(0);
+    await game.card.waitFor({ timeout: 20_000 });
+    await game.page.getByText('You win!').waitFor();
+    expect(await game.score(0)).toBe('This hole 2 · Total 7');
+    expect(await game.score(1)).toBe(`This hole ${strokes[1][2]} · Total ${5 + strokes[1][2]!}`);
     expect(game.sent).toHaveLength(1);
   });
 

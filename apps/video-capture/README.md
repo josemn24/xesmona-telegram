@@ -45,8 +45,7 @@ WebKit needs `playwright install webkit` once, and skips the three tests that us
 
 `pnpm --filter @xesmona/video-capture lab` serves the Mini App to this machine and to phones on the same Wi-Fi, on port
 5195, with a Cap Golf match between two of them: open the address it prints on each phone and choose a colour. One person
-can also play against a simple computer opponent (`src/lab-rival.ts`), which is not the game's bot. The match
-is in memory (`src/lab.ts`), with no Telegram, bot or database, and anyone on the network can play it. The other caps
+can also play against the game's bot, at any level. The match is in memory (`src/lab.ts`), with no Telegram or database, and anyone on the network can play it. The other caps
 games' boards for one device are there too, at `/apps/games/?sumoLab=1` and `?capsLab=1`.
 
 ## How it works

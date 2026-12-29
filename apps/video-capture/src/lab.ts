@@ -1,7 +1,14 @@
-// The games' Labs, open to phones on the same Wi-Fi, and a Cap Golf match between two of them on the
-// real match screen (docs/games/cap-golf.md). The match is kept in memory: no bot, database or
+// The games' Labs, open to phones on the same Wi-Fi, and a Cap Golf match on the real match screen,
+// between two of them or against the bot (docs/games/cap-golf.md). The match is kept in memory: no database or
 // Telegram, and anyone on the network can play. For development only.
-import { other, startingSeat, type Seat } from '@xesmona/games';
+import {
+  BOT_LEVELS,
+  BOT_LEVEL_NAMES,
+  other,
+  startingSeat,
+  type BotLevel,
+  type Seat,
+} from '@xesmona/games';
 import {
   SERVER_TIME_HEADER,
   type GameBroadcast,
@@ -13,7 +20,6 @@ import { capGolf, totalOf, type State } from '@xesmona/games/cap-golf';
 import { createServer, type IncomingMessage } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { rivalShot } from './lab-rival';
 import { startVite } from './servers';
 import { acceptSocket } from './socket';
 
@@ -24,11 +30,12 @@ const MATCH_URL = `http://127.0.0.1:${MATCH_PORT}`;
 const GAME_ID = '00000000-0000-4000-8000-000000000002';
 const NAMES = ['Blue', 'Orange'] as const;
 const SEATS = [0, 1] as const;
-/** The computer's seat when one person plays alone. */
-const COMPUTER = 1;
+/** The bot's seat when one person plays against it. */
+const BOT = 1;
 
 let round = 0;
-let alone = false;
+/** The bot's level, or null in a match for two. */
+let level: BotLevel | null = null;
 let state: State = capGolf.initialState(startingSeat(round));
 // Higher than any before a restart, so that a page left open still takes the updates.
 let version = Math.floor(Date.now() / 1000);
@@ -45,8 +52,8 @@ function snapshot(you: Seat | null): GameSnapshot<State> {
     id: GAME_ID,
     gameType: capGolf.type,
     status: outcome ? 'finished' : 'playing',
-    mode: alone ? 'vs_bot' : 'pvp',
-    botLevel: null,
+    mode: level ? 'vs_bot' : 'pvp',
+    botLevel: level,
     version,
     round,
     state,
@@ -54,8 +61,8 @@ function snapshot(you: Seat | null): GameSnapshot<State> {
     winnerSeat: outcome && outcome !== 'draw' ? outcome.winner : null,
     players: SEATS.map((seat) => ({
       seat,
-      kind: alone && seat === COMPUTER ? 'bot' : 'human',
-      displayName: NAMES[seat],
+      kind: level && seat === BOT ? 'bot' : 'human',
+      displayName: level && seat === BOT ? 'Bot' : NAMES[seat],
     })),
     you,
     clock: null,
@@ -94,26 +101,26 @@ function play(seat: Seat, value: unknown) {
     const minutes = ((Date.now() - startedAt) / 60_000).toFixed(1);
     const score = `${totalOf(state, 0)}–${totalOf(state, 1)}`;
     results.push(
-      `${alone ? 'Alone: ' : ''}${winner} ${score} · ${NAMES[state.starting]} started · ${hits} shots moved the other cap · ${minutes} min`,
+      `${level ? `Bot, ${BOT_LEVEL_NAMES[level]}: ` : ''}${winner} ${score} · ${NAMES[state.starting]} started · ${hits} shots moved the other cap · ${minutes} min`,
     );
     console.log(`Match ${results.length}: ${results.at(-1)}`);
   }
   return true;
 }
 
-/** The computer shoots for as long as it has the turn, all in the same save (ADR 0015). */
-function computerPlays() {
-  while (alone && state.turn === COMPUTER && !capGolf.outcome(state))
-    play(COMPUTER, rivalShot(state));
+/** The bot shoots for as long as it has the turn, all in the same save (ADR 0015). */
+function botPlays() {
+  while (level && state.turn === BOT && !capGolf.outcome(state))
+    if (!play(BOT, capGolf.chooseMove(state, BOT, level))) throw new Error('Illegal bot shot');
 }
 
-function newMatch(solo: boolean) {
-  alone = solo;
+function newMatch(against: BotLevel | null) {
+  level = against;
   round++;
   version++;
   hits = 0;
   state = capGolf.initialState(startingSeat(round));
-  computerPlays();
+  botPlays();
   broadcast();
 }
 
@@ -155,14 +162,14 @@ const home = () => `<!doctype html><html lang="en"><meta charset="utf-8">
   button { background: #3a4a5c } p, li { color: #a9bccd; line-height: 1.5 }
 </style>
 <h1>Cap Golf Lab</h1>
-<h2>Alone</h2>
-<form method="post" action="/api/alone"><button style="background:#2f7d43">Play against the computer</button></form>
+<h2>Against the bot</h2>
+<form method="post" action="/api/bot">${BOT_LEVELS.map((l) => `<button name="level" value="${l}" style="background:#2f7d43">${BOT_LEVEL_NAMES[l]}</button>`).join('')}</form>
 <h2>Two people</h2>
 <p>One phone each: tap “New match”, then each choose a colour.</p>
 <form method="post" action="/api/new"><button>New match</button></form>
 <a href="/api/play/0" style="background:#1769c2">Play as Blue</a>
 <a href="/api/play/1" style="background:#b8500f">Play as Orange</a>
-<p>${state.shots === 0 ? 'A match is ready to start.' : capGolf.outcome(state) ? 'The last match has ended.' : `${alone ? 'A match against the computer' : 'A match for two'} is in progress. Starting another ends it.`}</p>
+<p>${state.shots === 0 ? 'A match is ready to start.' : capGolf.outcome(state) ? 'The last match has ended.' : `${level ? 'A match against the bot' : 'A match for two'} is in progress. Starting another ends it.`}</p>
 <h2>Matches: ${results.length}</h2><ol>${results.map((r) => `<li>${r}</li>`).join('')}</ol>`;
 
 async function bodyOf(request: IncomingMessage) {
@@ -184,11 +191,14 @@ const server = createServer((request, response) => {
       response.writeHead(303, { location, 'cache-control': 'no-store' }).end();
     const path = new URL(request.url ?? '/', MATCH_URL).pathname;
     if (path === '/api/new' && request.method === 'POST') {
-      newMatch(false);
+      newMatch(null);
       return go('/api/');
     }
-    if (path === '/api/alone' && request.method === 'POST') {
-      newMatch(true);
+    if (path === '/api/bot' && request.method === 'POST') {
+      const chosen = new URLSearchParams(await bodyOf(request)).get('level');
+      const against = BOT_LEVELS.find((l) => l === chosen);
+      if (!against) return reply(422, { code: 'invalid_level' });
+      newMatch(against);
       return go(pageOf(0));
     }
     if (path === '/api/play/0') return go(pageOf(0));
@@ -206,7 +216,7 @@ const server = createServer((request, response) => {
       const { version: seen, move } = JSON.parse(await bodyOf(request)) as MoveRequest;
       if (seen !== version) return reply(409, { code: 'stale' });
       if (seat === null || !play(seat, move)) return reply(422, { code: 'invalid_move' });
-      computerPlays();
+      botPlays();
       broadcast();
     }
     return reply(200, snapshot(seat));
