@@ -1,8 +1,8 @@
 # Plan: Cap Golf
 
 Status: in progress, on `feature/cap-golf`. Two people can play it (2026-12-29). Each round
-draws its hole, and there is a bot. It was tried in Telegram with the test bot, and works well. Next is choosing which
-holes stay, the rest of the check in Telegram and the release.
+draws its hole, and there is a bot. It was tried in Telegram with the test bot, and works well. All six
+holes stay. Next are the rest of the check in Telegram and the release.
 
 The rules and how the numbers were chosen are in [cap-golf.md](../games/cap-golf.md). It is the third game on the
 [shared physics](caps-shared-physics.md) and the [shared slingshot](caps-shared-slingshot.md), after Cap Football and
@@ -22,10 +22,10 @@ The rules and how the numbers were chosen are in [cap-golf.md](../games/cap-golf
 - **The bot,** with [three levels](../games/cap-golf.md#bot) that meet the goals between bots.
 - **Browser tests,** `golf.browser.ts`, and a Lab for two phones, `lab.ts`, both in `apps/video-capture`.
 
-## 1. Settle the holes and the rules
+## 1. The holes and the rules
 
-Matches on each of the six holes, in the Labs, to choose which stay. About 10 of them with another person on a phone, for the [open questions](../games/cap-golf.md#open-questions). If the
-numbers change, repeat the simulations and the bot's balance, and record the shots again. Until then `/golf` draws from all six. Matches save
+The six holes stay (decided 2026-12-29). About 10 matches with another person on a phone would answer the [open questions](../games/cap-golf.md#open-questions) about the rules. If the
+numbers change, repeat the simulations and the bot's balance, and record the shots again. Matches save
 their hole by its place in the list, so taking one out needs care with the matches already saved.
 
 ## 2. Telegram

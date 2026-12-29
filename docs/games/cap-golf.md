@@ -3,7 +3,7 @@
 - **Status:** two people can play it with `/golf`, or one against the [bot](#bot) (2026-12-29), on `feature/cap-golf` only: it isn't released
   yet ([plan](../plans/cap-golf.md)). It was tried and liked in the Lab, and works well in Telegram with the test bot.
   The numbers are first values from simulations and can still change. Each round is played on
-  one of six holes, drawn at random; which of them stay is still to be chosen.
+  one of six holes, drawn at random. All six stay (2026-12-29).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Name:** "Cap Golf" is a working name. The art is our own, as in the other caps games.
 - **Telegram:** game type `cap-golf`, command `/golf`, callback prefix `cg`.
@@ -175,7 +175,6 @@ aren't people: this rules out bad values and doesn't prove good ones.
 
 ## Open questions
 
-- Which holes are fun, and is any too long or too easy?
 - Is holing the ball too hard without the line?
 - Do people want to hit the other's ball, and is it worth a turn?
 - Does it feel different from Cap Football?
