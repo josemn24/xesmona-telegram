@@ -1,4 +1,4 @@
-import { other } from '@xesmona/games';
+import { other, type Seat } from '@xesmona/games';
 import type { GameSnapshot } from '@xesmona/games/api';
 import {
   simulate,
@@ -9,6 +9,7 @@ import {
   TEAM,
   DEFAULTS,
   outcome,
+  isSetup,
   isTimeout,
   celebrationMs,
   resetMs,
@@ -21,7 +22,13 @@ import type { PresentationEvent } from '../games/useGame';
 /** A player's view: during the formation setup it hides the opponent's choice (ADR 0023). */
 export type Snapshot = GameSnapshot<CapsView>;
 /** What a clip plays to reach `target`: a shot, or a timeout (ADR 0024). */
-export type Clip = { target: Snapshot; shot: LastShot | LastTimeout; bot: boolean };
+export type Clip = {
+  target: Snapshot;
+  shot: LastShot | LastTimeout;
+  bot: boolean;
+  /** The bot's first shot of a round it starts (`enter`). */
+  opening?: true;
+};
 export type Playback = {
   shown: Snapshot;
   queue: Clip[];
@@ -38,6 +45,41 @@ export type Action =
 export function open(shown: Snapshot): Playback {
   return { shown, queue: [], recovering: false, base: shown };
 }
+
+/**
+ * A pitch seen for the first time. If the bot started the round and nobody has shot since, its
+ * shot is still to be seen: the kick-off, and the shot to play. Otherwise, the pitch as it is.
+ */
+export function enter(target: Snapshot): Playback {
+  const { state } = target;
+  const shot = state.last;
+  if (
+    target.status !== 'playing' ||
+    state.shots !== 1 ||
+    !shot ||
+    isTimeout(shot) ||
+    !isBot(target, shot.seat)
+  )
+    return open(target);
+  const kickoff: CapsView = {
+    ...state,
+    ...shot.before,
+    score: [0, 0],
+    shots: 0,
+    turn: shot.seat,
+    isKickoff: true,
+    last: null,
+  };
+  return {
+    shown: { ...target, state: kickoff },
+    queue: [{ target, shot, bot: true, opening: true }],
+    recovering: false,
+    base: target,
+  };
+}
+
+const isBot = ({ mode, players }: Snapshot, seat: Seat) =>
+  mode === 'vs_bot' && players.some((p) => p.seat === seat && p.kind === 'bot');
 
 function samePosition(a: Position, b: Position) {
   return (
@@ -100,6 +142,19 @@ function follow(current: Playback, event: Action): Playback {
   const tail = queue.at(-1)?.target ?? shown;
   if (next.round < tail.round || next.version < tail.version) return current;
   if (event.type === 'rejected') return { ...open(next), recovering: true };
+  if (!current.recovering) {
+    // A rematch while the match is open, or the end of a setup: the pitch is new.
+    const placed = isSetup(tail.state) && !isSetup(next.state);
+    if (next.round !== tail.round || placed) return enter(next);
+    // Connecting asks for the same pitch again, which must not cut the bot's first shot.
+    if (
+      event.type === 'refresh' &&
+      queue[0]?.opening &&
+      next.version === tail.version &&
+      next.status === 'playing'
+    )
+      return current;
+  }
   // The initial Realtime subscription refreshes the lookup. Pitch ties a drag to
   // its board object, so replacing an unchanged board would cancel the first pull.
   if (
@@ -116,12 +171,7 @@ function follow(current: Playback, event: Action): Playback {
     samePosition(next.state, shown.state)
   )
     return open({ ...next, state: shown.state });
-  if (
-    event.type === 'refresh' ||
-    current.recovering ||
-    next.round !== tail.round ||
-    next.status === 'expired'
-  )
+  if (event.type === 'refresh' || current.recovering || next.status === 'expired')
     return open(next);
   const a = tail.state,
     b = next.state;
@@ -150,10 +200,7 @@ function follow(current: Playback, event: Action): Playback {
   const shot = b.last;
   if (!shot || b.shots !== a.shots + 1 || shot.seat !== a.turn || !samePosition(a, shot.before))
     return open(next);
-  const bot =
-    event.type === 'confirmed' &&
-    next.mode === 'vs_bot' &&
-    next.players.some((p) => p.seat === shot.seat && p.kind === 'bot');
+  const bot = event.type === 'confirmed' && isBot(next, shot.seat);
   return { ...current, queue: [...queue, { target: next, shot, bot }] };
 }
 

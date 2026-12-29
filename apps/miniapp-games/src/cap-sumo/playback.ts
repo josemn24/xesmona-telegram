@@ -1,5 +1,6 @@
 // The match on screen lags the one the server has: a shot plays out before its result shows. As in
 // Cap Football (caps/playback.ts), without a ball, goals or timeouts.
+import type { Seat } from '@xesmona/games';
 import type { GameSnapshot } from '@xesmona/games/api';
 import type { Caps, LastShot, State } from '@xesmona/games/cap-sumo';
 import type { PresentationEvent } from '../games/useGame';
@@ -11,6 +12,8 @@ export interface Clip {
   shot: LastShot;
   /** The bot's: its cap is highlighted first. */
   bot: boolean;
+  /** The bot's first shot of a round it starts (`enter`). */
+  opening?: true;
 }
 export interface Playback {
   shown: Snapshot;
@@ -21,6 +24,26 @@ export interface Playback {
 export type Action = PresentationEvent<State> | { type: 'complete'; shot: LastShot };
 
 export const open = (shown: Snapshot): Playback => ({ shown, queue: [], recovering: false });
+
+/**
+ * A round seen for the first time. If the bot started it and nobody has shot since, its shot is
+ * still to be seen: the board before it, and the shot to play. Otherwise, the board as it is.
+ */
+export function enter(target: Snapshot): Playback {
+  const { state } = target;
+  const shot = state.last;
+  if (target.status !== 'playing' || state.shots !== 1 || !shot || !isBot(target, shot.seat))
+    return open(target);
+  const before: State = { caps: shot.before, shots: 0, turn: shot.seat, last: null };
+  return {
+    shown: { ...target, state: before },
+    queue: [{ target, shot, bot: true, opening: true }],
+    recovering: false,
+  };
+}
+
+const isBot = ({ players }: Snapshot, seat: Seat) =>
+  players.some((p) => p.seat === seat && p.kind === 'bot');
 
 const sameCaps = (a: Caps, b: Caps) =>
   a.length === b.length && a.every((p, i) => p?.x === b[i]?.x && p?.y === b[i]?.y);
@@ -46,7 +69,12 @@ export function playback(current: Playback, event: Action): Playback {
   const tail = queue.at(-1)?.target ?? shown;
   if (next.round < tail.round || next.version < tail.version) return current;
   if (event.type === 'rejected') return { ...open(next), recovering: true };
+  // A rematch while the match is open.
+  if (next.round !== tail.round && !recovering) return enter(next);
   if (event.type === 'refresh') {
+    // Connecting asks for the same board again, which must not cut the bot's first shot.
+    if (queue[0]?.opening && next.version === tail.version && next.status === 'playing')
+      return current;
     // The same board: keep its object, because a new one ends the player's drag.
     const unchanged =
       !queue.length &&
@@ -58,7 +86,7 @@ export function playback(current: Playback, event: Action): Playback {
       sameCaps(next.state.caps, shown.state.caps);
     return open(unchanged ? { ...next, state: shown.state } : next);
   }
-  if (recovering || next.round !== tail.round || next.status === 'expired') return open(next);
+  if (recovering || next.status === 'expired') return open(next);
   const a = tail.state,
     b = next.state;
   if (b.shots === a.shots) {
@@ -70,6 +98,8 @@ export function playback(current: Playback, event: Action): Playback {
   const shot = b.last;
   if (!shot || b.shots !== a.shots + 1 || shot.seat !== a.turn || !sameCaps(a.caps, shot.before))
     return open(next);
-  const bot = next.players.some((p) => p.seat === shot.seat && p.kind === 'bot');
-  return { ...current, queue: [...queue, { target: next, shot, bot }] };
+  return {
+    ...current,
+    queue: [...queue, { target: next, shot, bot: isBot(next, shot.seat) }],
+  };
 }

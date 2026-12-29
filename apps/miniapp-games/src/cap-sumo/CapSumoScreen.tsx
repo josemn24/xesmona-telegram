@@ -9,7 +9,7 @@ import { colours } from '../slingshot/Token';
 import { enterFullscreen, exitFullscreen, feel, tap } from '../telegram';
 import { edgeAt, isSoon, shrinkText } from './edge';
 import { Platform } from './Platform';
-import { open, playback, type Snapshot } from './playback';
+import { enter, playback, type Snapshot } from './playback';
 import { ShotReplay } from './ShotReplay';
 
 /** The limit is only worth mentioning when it is near. */
@@ -17,7 +17,7 @@ const LAST_SHOTS = 10;
 
 export default function CapSumoScreen({ snapshot }: { snapshot: GameLookup }) {
   const initial = snapshot as Snapshot;
-  const [view, dispatch] = useReducer(playback, initial, open);
+  const [view, dispatch] = useReducer(playback, initial, enter);
   const { shown, queue, recovering } = view;
   const { outcome, notice, channel, sending, play, refresh } = useGame(
     capSumo,

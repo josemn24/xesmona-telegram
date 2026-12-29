@@ -1,7 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { initialState, applyMove, replayMs, timeout, type State } from '@xesmona/games/caps';
 import { examples } from '@xesmona/games/caps/reference';
-import { animate, celebrationMs, open, playback, resetMs, sample, type Snapshot } from './playback';
+import {
+  animate,
+  celebrationMs,
+  enter,
+  open,
+  playback,
+  resetMs,
+  sample,
+  type Snapshot,
+} from './playback';
 
 function snapshot(state: State, version = state.shots): Snapshot {
   return {
@@ -371,5 +380,55 @@ describe('timeouts (ADR 0024)', () => {
   it("jumps to a timeout it can't follow", () => {
     const after = timedOut(second);
     expect(playback(open(initial), { type: 'confirmed', snapshot: after })).toEqual(open(after));
+  });
+});
+
+describe('a round the bot starts', () => {
+  const vsBot = {
+    mode: 'vs_bot' as const,
+    round: 1,
+    players: [
+      { seat: 0 as const, displayName: 'Ada', kind: 'human' as const },
+      { seat: 1 as const, displayName: 'Bot', kind: 'bot' as const },
+    ],
+  };
+  const choosing = { ...snapshot(initialState(1, undefined, 777, true), 5), ...vsBot };
+  const placed = choose(choose(choosing, 0, 'balanced', 6), 1, 'diamond', 7);
+  const opened = { ...step(placed), ...vsBot, version: 8 };
+  const view = enter(opened);
+
+  it('plays the kick-off from the formations and ends at the saved pitch', () => {
+    expect(view.shown.state).toEqual(placed.state);
+    expect(view.queue).toMatchObject([{ target: opened, shot: opened.state.last, bot: true }]);
+    const done = playback(view, { type: 'complete', shot: view.queue[0]!.shot });
+    expect(done).toEqual(open(opened));
+    const same = structuredClone(opened);
+    expect(playback(done, { type: 'refresh', snapshot: same })).toEqual(open(opened));
+  });
+
+  it.each(['confirmed', 'refresh'] as const)('plays when the setup ends (%s)', (type) => {
+    const started = playback(open(choosing), { type, snapshot: opened });
+    expect(started).toEqual(view);
+    // The answer and its broadcast both arrive: the shot goes on.
+    const again = playback(started, { type: 'confirmed', snapshot: structuredClone(opened) });
+    expect(again.queue).toHaveLength(1);
+    expect(again.queue[0]!.shot).toBe(started.queue[0]!.shot);
+  });
+
+  it('is not cut by the refresh on connecting, but gives way to a newer pitch', () => {
+    const same = structuredClone(opened);
+    expect(playback(view, { type: 'refresh', snapshot: same })).toBe(view);
+    const newer = { ...step(step(opened)), ...vsBot, version: 10 };
+    expect(playback(view, { type: 'refresh', snapshot: newer })).toEqual(open(newer));
+  });
+
+  it('plays nothing for a person’s first shot, two people or a later pitch', () => {
+    const boards = [
+      { ...first, ...vsBot, round: 0 },
+      { ...opened, mode: 'pvp' as const },
+      { ...step(opened), ...vsBot },
+      choosing,
+    ];
+    for (const next of boards) expect(enter(next)).toEqual(open(next));
   });
 });
