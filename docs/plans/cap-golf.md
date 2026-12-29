@@ -1,7 +1,8 @@
 # Plan: Cap Golf
 
-Status: in progress, on `feature/cap-golf`. Parts A and B are built (2026-12-29). Next is the
-[play test](#play-test).
+Status: in progress, on `feature/cap-golf`. Parts A to D are built (2026-12-29). After
+[a first try](#play-test) it goes on, as a race and with new holes. Next is a match
+between two people in Telegram with the test bot, and then E, the bot opponent.
 
 ## Context
 
@@ -64,7 +65,7 @@ Tests:
 - Random matches always end, with integer positions, no overlaps and no cap in a wall, water or the hole.
 - Recorded shots with their end and steps, on every hole, and the arithmetic rule on `physics.ts` and `holes.ts`.
 
-Built on 2026-12-29. The 88 recorded shots come from `playMatch` in `fixtures.ts`, seeds 1 to 3. Eight deliberately
+Built on 2026-12-29. The 93 recorded shots come from `playMatch` in `fixtures.ts`, seeds 1 to 3. Eight deliberately
 broken engines each fail a test.
 
 ## B. Playable board in the Lab
@@ -98,6 +99,11 @@ Then choose:
   strength; last, scoring by holes won, which gives more draws.
 - **Stop.** The page records why. Nothing has reached the bot or the database.
 
+**Result, 2026-12-29: go on.** It was tried and liked. How many matches, and whether against somebody, wasn't
+noted. The holes were tuned: new ones didn't make hitting the other cap pay, and a free shot for it did, but the game
+stays a race. The three holes were [replaced](../games/cap-golf.md#why-these-holes). The other open questions are for
+the check in Telegram.
+
 ## C. Replay and match screen
 
 - **The queue of shots.** Cap Sumo's plan left sharing it for a third caps game, and this is the third. First
@@ -114,6 +120,15 @@ Then choose:
 Tests: the queue, following Cap Sumo's cases; one update with 10 shots and with a change of hole; an update that
 confirms my shot and brings the bot's; and that each replay ends exactly at the saved state.
 
+Built on 2026-12-29:
+
+- **Shared queue:** `slingshot/playback.ts`, used by Cap Sumo, with its tests unchanged, and by Cap Golf. Each game only
+  says which saved shots lead from one board to another. Cap Football keeps its own, with goals and timeouts.
+- **Boards between shots:** only the shots are saved, so the queue gets them from the engine.
+- **Browser tests:** `golf.browser.ts` in `apps/video-capture`, brought forward from part F. Part E's bot doesn't exist
+  yet, so a stand-in takes 9 shots in one save there.
+- **Lab for two phones:** `lab.ts` in `apps/video-capture`, a match in memory behind the real screen.
+
 ## D. Bot command and database
 
 - `apps/bot-games/src/cap-golf/game.ts` and an entry in `CHAT_GAMES`. The final message has both totals. Without
@@ -125,6 +140,9 @@ confirms my shot and brings the bot's; and that each replay ends exactly at the 
 
 Tests: the lists of commands and screens, the messages, a match through the API, and `realtime.db.test.ts`, which
 checks the public list.
+
+Built on 2026-12-29, with the migration `20261229113243_cap_golf.sql`. To keep the matches in a local database, apply it
+with `supabase migration up --local` instead of `pnpm db:reset`.
 
 ## E. Bot opponent
 
@@ -146,8 +164,7 @@ against Easy.
 
 ## F. Checks, docs and release
 
-- Drag cases for Cap Golf in `apps/video-capture`: a shot from the tee, one next to a wall and one while playing
-  alone. The whole drag test in Chromium and WebKit.
+- The whole drag test in Chromium and WebKit, with Cap Golf's cases from part C.
 - Recorded shots in WebKit, the engine Telegram uses on iPhone.
 - In Telegram with the test bot and two accounts, on iPhone and Android: a whole match, a rematch, a cap in the
   water, a cap holed by the other player, closing and reopening, and the result in the chat. Then a match against
@@ -163,7 +180,8 @@ matches.
 
 ## Done when
 
-- [ ] The play test says go on, and the page has the final holes and numbers.
+- [x] The play test says go on.
+- [ ] The page has the final holes and numbers.
 - [ ] Cap Football's and Cap Sumo's recorded shots and existing tests are unchanged.
 - [ ] The three bot levels meet the goal.
 - [ ] The drag test passes in Chromium and WebKit, for the three games.

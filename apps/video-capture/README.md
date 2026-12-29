@@ -27,11 +27,12 @@ The clips go to `out/`, which git ignores. It needs `ffmpeg` and Playwright's Ch
 
 ## The drag test
 
-Shooting in Cap Football and Cap Sumo is also tested here, because this app already runs the real Mini App in a
+Shooting in Cap Football, Cap Sumo and Cap Golf is also tested here, because this app already runs the real Mini App in a
 browser: from the finger to the move the server gets, and what the player sees and feels on the way
 ([plan](../../docs/plans/cap-football-safety-net.md)).
 It needs a browser, so neither `pnpm check` nor CI runs it. Run it in both browsers before merging a
-change to how a cap is pulled: `slingshot/`, `caps/Pitch.tsx`, `caps/aim.ts` or `cap-sumo/Platform.tsx` in the Mini App.
+change to how a cap is pulled: `slingshot/`, `caps/Pitch.tsx`, `caps/aim.ts`, `cap-sumo/Platform.tsx`,
+`cap-golf/Course.tsx` or `cap-golf/aim.ts` in the Mini App.
 
 ```bash
 pnpm --filter @xesmona/video-capture test:drag
@@ -39,6 +40,14 @@ DRAG_BROWSER=webkit pnpm --filter @xesmona/video-capture test:drag   # the engin
 ```
 
 WebKit needs `playwright install webkit` once, and skips the three tests that use a real touch.
+
+## The Lab
+
+`pnpm --filter @xesmona/video-capture lab` serves the Mini App to this machine and to phones on the same Wi-Fi, on port
+5195, with a Cap Golf match between two of them: open the address it prints on each phone and choose a colour. One person
+can also play against a simple computer opponent (`src/lab-rival.ts`), which is not the game's bot. The match
+is in memory (`src/lab.ts`), with no Telegram, bot or database, and anyone on the network can play it. The other caps
+games' boards for one device are there too, at `/apps/games/?sumoLab=1` and `?capsLab=1`.
 
 ## How it works
 
