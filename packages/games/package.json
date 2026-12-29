@@ -12,6 +12,7 @@
     "./dots-and-boxes": "./src/dots-and-boxes/index.ts",
     "./fleet": "./src/fleet/index.ts",
     "./caps": "./src/caps/index.ts",
+    "./cap-sumo": "./src/cap-sumo/index.ts",
     "./caps/reference": "./src/caps/reference.ts",
     "./api": "./src/api.ts",
     "./clock": "./src/clock.ts"

@@ -23,7 +23,7 @@ import { aimError, guides, controls, drill, shooters, type GuideName } from './g
 import { MatchPitch } from './CapsScreen';
 import { FORMATION_TEXT } from './formations';
 import { kickoffHint } from './phase';
-import { colours } from './Pitch';
+import { colours } from '../slingshot/Token';
 import { Setup } from './Setup';
 import { profiles, profileNames, measure, type Profile } from './gameplayLab';
 import { tap } from '../telegram';

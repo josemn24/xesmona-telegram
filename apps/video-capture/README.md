@@ -27,11 +27,11 @@ The clips go to `out/`, which git ignores. It needs `ffmpeg` and Playwright's Ch
 
 ## The drag test
 
-Shooting in Cap Football is also tested here, because this app already runs the real Mini App in a
+Shooting in Cap Football and Cap Sumo is also tested here, because this app already runs the real Mini App in a
 browser: from the finger to the move the server gets, and what the player sees and feels on the way
 ([plan](../../docs/plans/cap-football-safety-net.md)).
 It needs a browser, so neither `pnpm check` nor CI runs it. Run it in both browsers before merging a
-change to how a cap is pulled: `slingshot/`, `caps/Pitch.tsx` or `caps/aim.ts` in the Mini App.
+change to how a cap is pulled: `slingshot/`, `caps/Pitch.tsx`, `caps/aim.ts` or `cap-sumo/Platform.tsx` in the Mini App.
 
 ```bash
 pnpm --filter @xesmona/video-capture test:drag

@@ -37,7 +37,8 @@ the position after the shot. On its own that's not enough to animate the opponen
 
    **Split 2026-12-28.** What any caps game needs (collisions, friction, substeps and the
    separation in point 4) moved to `packages/games/src/discs`, with identical results. `physics.ts`
-   keeps the pitch, the goals and the order of each step.
+   keeps the pitch, the goals and the order of each step. Cap Sumo (`cap-sumo/physics.ts`) is the
+   second game on it, under the same rules and with recorded shots of its own.
 
 2. **Only arithmetic that every engine rounds the same way.** ECMAScript Numbers are IEEE-754
    doubles, and `+`, `-`, `*`, `/` and `Math.sqrt` are correctly rounded, so they give the same

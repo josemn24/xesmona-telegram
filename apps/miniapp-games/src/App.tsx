@@ -6,6 +6,7 @@ import { GENERIC_ERROR, messageFor } from './games/errors';
 import { screenLoader, type GameScreen } from './games/screens';
 
 const Lab = import.meta.env.DEV ? lazy(() => import('./caps/Lab')) : null;
+const SumoLab = import.meta.env.DEV ? lazy(() => import('./cap-sumo/Lab')) : null;
 
 export function App() {
   const startParam = useSignal(initData.startParam);
@@ -13,6 +14,13 @@ export function App() {
     return (
       <Suspense fallback={null}>
         <Lab />
+      </Suspense>
+    );
+  }
+  if (SumoLab && new URLSearchParams(location.search).has('sumoLab')) {
+    return (
+      <Suspense fallback={null}>
+        <SumoLab />
       </Suspense>
     );
   }

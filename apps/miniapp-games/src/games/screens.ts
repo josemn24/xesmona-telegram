@@ -13,6 +13,7 @@ export const SCREENS: Record<string, () => Promise<{ default: GameScreen }>> = {
   'dots-and-boxes': () => import('../dots-and-boxes/DotsAndBoxesScreen'),
   fleet: () => import('../fleet/FleetScreen'),
   caps: () => import('../caps/CapsScreen'),
+  'cap-sumo': () => import('../cap-sumo/CapSumoScreen'),
 };
 
 /** The loader of a game type's screen; undefined for a type this build doesn't know. */
@@ -31,4 +32,5 @@ export const GAME_COMMANDS: Record<string, string> = {
   'dots-and-boxes': 'boxes',
   fleet: 'fleet',
   caps: 'caps',
+  'cap-sumo': 'sumo',
 };

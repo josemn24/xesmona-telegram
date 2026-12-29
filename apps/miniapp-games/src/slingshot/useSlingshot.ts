@@ -53,7 +53,8 @@ export function useSlingshot<Board, Seat extends number>({
   /** What is on the board: a drag ends if it changes. */
   board: Board;
   player: Seat | null;
-  capsOf: (board: Board, seat: Seat) => readonly Point[];
+  /** A seat's caps by number, null for one that is out of the game. */
+  capsOf: (board: Board, seat: Seat) => readonly (Point | null)[];
   onShoot: ((move: Shot) => void) | undefined;
   limit?: number | undefined;
   pull?: number | undefined;

@@ -34,6 +34,10 @@ describe('a game with its own caps and limits', () => {
     expect(pick(caps, 20, { x: 160, y: 100 }, 1)).toBeNull();
     expect(pick([], 20, centre, 1)).toBeNull();
   });
+  it('skips a cap that is out, and keeps the numbers of the rest', () => {
+    expect(pick([null, centre, null], 20, centre, 1)).toBe(1);
+    expect(pick([null, null], 20, centre, 1)).toBeNull();
+  });
 });
 
 describe('the path on a board without walls', () => {

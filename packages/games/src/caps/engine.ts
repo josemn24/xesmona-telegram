@@ -1,3 +1,4 @@
+import { roundedVector } from '../discs/shot';
 import { other, type MoveResult, type Outcome, type Seat } from '../engine';
 import {
   DEFAULTS,
@@ -86,13 +87,7 @@ export function maxShot(state: State) {
 
 /** Round an in-range vector for the wire without pushing diagonals past either bound. */
 export function roundedShot(cap: number, x: number, y: number, limit: number): Move {
-  let dx = Math.round(x),
-    dy = Math.round(y);
-  const d2 = dx * dx + dy * dy;
-  const adjust = d2 > limit * limit ? -1 : d2 < MIN_SHOT * MIN_SHOT ? 1 : 0;
-  if (Math.abs(dx) >= Math.abs(dy)) dx += adjust * Math.sign(dx);
-  else dy += adjust * Math.sign(dy);
-  return { cap, dx, dy };
+  return { cap, ...roundedVector(x, y, MIN_SHOT, limit) };
 }
 
 /**

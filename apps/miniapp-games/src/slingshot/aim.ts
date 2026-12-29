@@ -47,9 +47,10 @@ export const DEFAULT_TOUCH = 24;
 
 /**
  * The nearest of `caps` to `p`, or null. `p` is in board coordinates; scale is CSS pixels per unit.
+ * A cap that is out of the game is null: it can't be picked, and the rest keep their numbers.
  */
 export function pick(
-  caps: readonly Point[],
+  caps: readonly (Point | null)[],
   radius: number,
   p: Point,
   scale: number,
@@ -58,6 +59,7 @@ export function pick(
   let nearest = Math.max(touch / scale, radius);
   let picked: number | null = null;
   caps.forEach((c, i) => {
+    if (!c) return;
     const d = Math.hypot(p.x - c.x, p.y - c.y);
     if (d <= nearest) {
       nearest = d;

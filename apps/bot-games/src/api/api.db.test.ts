@@ -20,6 +20,7 @@ import {
   type State as FleetState,
 } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
+import { capSumo, type State as SumoState } from '@xesmona/games/cap-sumo';
 import { caps, initialState as capsRound, type State as CapsState } from '@xesmona/games/caps';
 import type { TimeControl } from '@xesmona/games/clock';
 import { ticTacToe } from '@xesmona/games/tic-tac-toe';
@@ -192,6 +193,94 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
     expect(await get(CY)).toMatchObject({ you: null, state: rival.state });
     const { data } = await db.from('game_moves').select('move').eq('game_id', game.id);
     expect(data).toEqual([{ move: { cap: 3, dx: 300, dy: -340 } }]);
+  });
+
+  it('plays Cap Sumo until a player has no caps left, and keeps the caps that are out', async () => {
+    const lone = [{ x: 300, y: 400 }, null, null, null];
+    const game = await createGame<SumoState>(db, {
+      statePublic: false,
+      botId: 'games',
+      gameType: capSumo.type,
+      createdBy: ADA.id,
+      status: 'playing',
+      mode: 'pvp',
+      state: { ...capSumo.initialState(0), caps: [...lone, { x: 300, y: 40 }, null, null, null] },
+      players: [
+        { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+        { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
+      ],
+    });
+    if (!game) throw Error('no game');
+    created.push(game.id);
+    let { version } = game;
+    const send = async (user: typeof ADA, shot: { cap: number; dx: number; dy: number }) => {
+      const res = await app.request(`/cap-sumo/${game.id}/moves`, {
+        method: 'POST',
+        headers: { ...auth(user), 'content-type': 'application/json' },
+        body: JSON.stringify({ version, move: shot }),
+      });
+      if (res.ok) version++;
+      return res;
+    };
+    expect((await send(CY, { cap: 0, dx: 0, dy: -500 })).status).toBe(403);
+    // A cap that is out, one that doesn't exist and too much power.
+    for (const move of [
+      { cap: 1, dx: 0, dy: -500 },
+      { cap: 4, dx: 0, dy: -500 },
+      { cap: 0, dx: 0, dy: -1001 },
+    ])
+      expect((await send(ADA, move)).status).toBe(422);
+    expect((await send(ADA, { cap: 0, dx: 0, dy: -800 })).status).toBe(200);
+    expect((await send(BEN, { cap: 0, dx: 40, dy: 0 })).status).toBe(200);
+    const last = await send(ADA, { cap: 0, dx: 0, dy: -1000 });
+    expect(last.status).toBe(200);
+    expect(await last.json()).toMatchObject({
+      status: 'finished',
+      result: 'win',
+      winnerSeat: 0,
+      state: { shots: 3, caps: [{}, null, null, null, null, null, null, null] },
+    });
+    const rival = await app.request(`/cap-sumo/${game.id}`, { headers: auth(BEN) });
+    expect(await rival.json()).toMatchObject({ you: 1, winnerSeat: 0, state: { turn: 1 } });
+  });
+
+  it('saves a Cap Sumo shot with the bot’s reply, and no reply once the match is over', async () => {
+    const start = async (caps: SumoState['caps']) => {
+      const game = await createGame<SumoState>(db, {
+        statePublic: false,
+        botId: 'games',
+        gameType: capSumo.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'vs_bot',
+        botLevel: 'normal',
+        state: { ...capSumo.initialState(0), caps },
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME },
+        ],
+      });
+      if (!game) throw Error('no game');
+      created.push(game.id);
+      return game.id;
+    };
+    const shoot = async (id: string) => {
+      const res = await app.request(`/cap-sumo/${id}/moves`, {
+        method: 'POST',
+        headers: { ...auth(ADA), 'content-type': 'application/json' },
+        body: JSON.stringify({ version: 0, move: { cap: 0, dx: 0, dy: -1000 } }),
+      });
+      expect(res.status).toBe(200);
+      const { data } = await db.from('game_moves').select('seat').eq('game_id', id);
+      return { snapshot: await res.json(), seats: data?.map((m) => m.seat).sort() };
+    };
+    const open = await shoot(await start(capSumo.initialState(0).caps));
+    expect(open.snapshot).toMatchObject({ version: 2, state: { shots: 2, last: { seat: 1 } } });
+    expect(open.seats).toEqual([0, 1]);
+    const lone = [{ x: 300, y: 140 }, null, null, null, { x: 300, y: 40 }, null, null, null];
+    const won = await shoot(await start(lone));
+    expect(won.snapshot).toMatchObject({ status: 'finished', winnerSeat: 0, state: { shots: 1 } });
+    expect(won.seats).toEqual([0]);
   });
 
   describe('moves', () => {

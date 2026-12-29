@@ -23,7 +23,8 @@ import { useGame } from '../games/useGame';
 import { enterFullscreen, exitFullscreen, tap } from '../telegram';
 import type { PowerSettings, Zoom } from './aim';
 import { deviceStorage, lastFormation, rememberFormation } from './formations';
-import { Pitch, colours } from './Pitch';
+import { colours } from '../slingshot/Token';
+import { Pitch } from './Pitch';
 import {
   animate,
   frameIndex,
