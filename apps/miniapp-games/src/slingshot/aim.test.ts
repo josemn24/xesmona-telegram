@@ -65,3 +65,31 @@ describe('the path on a board without walls', () => {
     expect(guide.gradient).not.toBeNull();
   });
 });
+
+describe('the path on a board with walls', () => {
+  const across = { from: { x: 0, y: 300 }, to: { x: 200, y: 300 }, radius: 5 };
+  const contact = (from: { x: number; y: number }, dx: number, dy: number, walls = [across]) =>
+    firstContact(from, { cap: 0, dx, dy }, 20, [], 1000, walls);
+  it('stops a cap’s radius short of a wall, from either side', () => {
+    expect(contact(centre, 0, 300).y).toBeCloseTo(275);
+    expect(contact({ x: 100, y: 500 }, 0, -300).y).toBeCloseTo(325);
+  });
+  it('stops at a wall at an angle', () => {
+    const slope = { from: { x: 0, y: 200 }, to: { x: 400, y: 600 }, radius: 5 };
+    const { x, y } = contact({ x: 200, y: 200 }, 0, 300, [slope]);
+    expect(x).toBeCloseTo(200);
+    expect(y).toBeCloseTo(400 - 25 * Math.SQRT2);
+  });
+  it('touches its round end, and goes by further out or away from it', () => {
+    // 15 past the end: 25² = 15² + 20².
+    expect(contact({ x: 215, y: 100 }, 0, 300).y).toBeCloseTo(280);
+    expect(contact({ x: 226, y: 100 }, 0, 300).y).toBeCloseTo(1100);
+    expect(contact(centre, 0, -300).y).toBeCloseTo(-900);
+    expect(contact(centre, 300, 0).x).toBeCloseTo(1100);
+  });
+  it('stops at whatever comes first', () => {
+    const circle = { x: 100, y: 180, radius: 20 };
+    const { y } = firstContact(centre, { cap: 0, dx: 0, dy: 300 }, 20, [circle], 1000, [across]);
+    expect(y).toBeCloseTo(140);
+  });
+});

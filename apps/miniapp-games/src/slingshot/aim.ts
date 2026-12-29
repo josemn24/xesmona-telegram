@@ -106,9 +106,16 @@ export function aim(
   };
 }
 
+/** A straight wall with round ends; `radius` is half its thickness. */
+export interface Segment {
+  from: Point;
+  to: Point;
+  radius: number;
+}
+
 /**
- * Where the centre of a cap going from `centre` along `move` first touches a circle, or stops at
- * `reach` units: the board's edge, or any finite length on a board without walls.
+ * Where the centre of a cap going from `centre` along `move` first touches a circle or a wall, or
+ * stops at `reach` units: the board's edge, or any finite length on a board without edges.
  */
 export function firstContact(
   centre: Point,
@@ -116,12 +123,30 @@ export function firstContact(
   radius: number,
   circles: readonly (Point & { radius: number })[],
   reach: number,
+  walls: readonly Segment[] = [],
 ) {
   const strength = Math.hypot(move.dx, move.dy);
   const ux = move.dx / strength,
     uy = move.dy / strength;
   let length = reach;
-  for (const circle of circles) {
+  for (const wall of walls) {
+    const x = wall.to.x - wall.from.x,
+      y = wall.to.y - wall.from.y;
+    const size = Math.hypot(x, y);
+    // How far the cap is from the wall's line, and how fast it gets there.
+    const away = ((centre.y - wall.from.y) * x - (centre.x - wall.from.x) * y) / size;
+    const speed = (uy * x - ux * y) / size;
+    if (away * speed >= 0) continue;
+    const at = Math.max(0, (Math.abs(away) - wall.radius - radius) / Math.abs(speed));
+    const along =
+      ((centre.x + ux * at - wall.from.x) * x + (centre.y + uy * at - wall.from.y) * y) / size;
+    if (along >= 0 && along <= size) length = Math.min(length, at);
+  }
+  const ends = walls.flatMap(({ from, to, radius: r }) => [
+    { ...from, radius: r },
+    { ...to, radius: r },
+  ]);
+  for (const circle of [...circles, ...ends]) {
     const x = circle.x - centre.x,
       y = circle.y - centre.y;
     const proj = x * ux + y * uy;

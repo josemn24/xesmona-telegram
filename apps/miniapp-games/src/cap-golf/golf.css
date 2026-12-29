@@ -1,0 +1,38 @@
+.golf-course {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-height: 0;
+  container-type: size;
+  isolation: isolate;
+  background: radial-gradient(circle at 50% 40%, #2f5233, #17301c 75%);
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.golf-board {
+  display: block;
+  /* The view box is 632 × 1032. */
+  width: min(100cqw, 100cqh * 632 / 1032);
+  aspect-ratio: 632 / 1032;
+  overflow: visible;
+  pointer-events: none;
+  transition: transform 160ms ease-out;
+}
+.golf-ready {
+  animation: golf-breathe 2.4s ease-in-out infinite;
+}
+@keyframes golf-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .golf-ready {
+    animation: none;
+  }
+  .golf-board {
+    transition: none;
+  }
+}
