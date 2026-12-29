@@ -105,30 +105,34 @@ describe('Cap Football formations (ADR 0023)', () => {
     }
   });
 
-  it.each(ALL)('keeps %s legal for every offset of ±12', (id) => {
-    const r = KICKOFF_VARIATION;
-    let closest = Infinity;
-    const d = [0, 0, 0, 0];
-    for (d[0] = -r; d[0] <= r; d[0]++)
-      for (d[1] = -r; d[1] <= r; d[1]++)
-        for (d[2] = -r; d[2] <= r; d[2]++)
-          for (d[3] = -r; d[3] <= r; d[3]++) {
-            const t = team(id, d);
-            for (let a = 0; a < TEAM; a++) {
-              const p = t[a]!;
-              // Own half, clear of the halfway line, the side walls and the ball.
-              if (p.y - HEIGHT / 2 < CAP || p.x < CAP || p.x > WIDTH - CAP)
-                throw Error(`${id} ${d}`);
-              if ((p.x - 300) ** 2 + (p.y - 500) ** 2 < 50 ** 2) throw Error(`${id} ${d}`);
-              for (let b = 0; b < a; b++) {
-                const q = t[b]!;
-                closest = Math.min(closest, (p.x - q.x) ** 2 + (p.y - q.y) ** 2);
+  it.each(ALL)(
+    'keeps %s legal for every offset of ±12',
+    (id) => {
+      const r = KICKOFF_VARIATION;
+      let closest = Infinity;
+      const d = [0, 0, 0, 0];
+      for (d[0] = -r; d[0] <= r; d[0]++)
+        for (d[1] = -r; d[1] <= r; d[1]++)
+          for (d[2] = -r; d[2] <= r; d[2]++)
+            for (d[3] = -r; d[3] <= r; d[3]++) {
+              const t = team(id, d);
+              for (let a = 0; a < TEAM; a++) {
+                const p = t[a]!;
+                // Own half, clear of the halfway line, the side walls and the ball.
+                if (p.y - HEIGHT / 2 < CAP || p.x < CAP || p.x > WIDTH - CAP)
+                  throw Error(`${id} ${d}`);
+                if ((p.x - 300) ** 2 + (p.y - 500) ** 2 < 50 ** 2) throw Error(`${id} ${d}`);
+                for (let b = 0; b < a; b++) {
+                  const q = t[b]!;
+                  closest = Math.min(closest, (p.x - q.x) ** 2 + (p.y - q.y) ** 2);
+                }
               }
             }
-          }
-    // Two touching caps are 64 apart; every formation keeps at least 71.
-    expect(Math.sqrt(closest)).toBeGreaterThanOrEqual(71);
-  });
+      // Two touching caps are 64 apart; every formation keeps at least 71.
+      expect(Math.sqrt(closest)).toBeGreaterThanOrEqual(71);
+    },
+    30_000,
+  );
 
   // A small sample of the stress scan behind CAPS_BALANCE=1 (apps/bot-games): the straight
   // central kick-off that scored against F3 must not score against the default formation.

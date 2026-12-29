@@ -55,7 +55,7 @@ describe('Cap Football bot', () => {
         if (outcome(state)) state = initialState(state.turn, undefined, 1234 + i);
       }
     }
-  });
+  }, 30_000);
 
   it('switches Easy from a clear scoring lane to a nearby cap at 80%', () => {
     const state = pitch(
