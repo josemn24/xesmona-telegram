@@ -8,7 +8,7 @@ import {
 } from '@xesmona/games/cap-golf';
 import { describe, expect, it } from 'vitest';
 import { contactOf } from './aim';
-import { dropMs, replay, sample } from './replay';
+import { dropMs, highlightMs, replay, sample } from './replay';
 
 /** Plays a shot and gives it with the board it was saved with. */
 function played(fields: Partial<State>, dx: number, dy: number) {
@@ -63,6 +63,18 @@ describe('the replay of a shot', () => {
     const run = replay(shot);
     expect(run.drops).toMatchObject([{ into: 'water' }]);
     expect(sample(run, run.duration).caps).toEqual([null, null]);
+  });
+});
+
+describe('the replay of the bot’s shot', () => {
+  it('rings its cap on the tee first, and then is the same shot', () => {
+    const { shot } = played({}, 0, -600);
+    const plain = replay(shot),
+      bot = replay(shot, undefined, true);
+    expect(sample(bot, highlightMs - 1)).toEqual({ ...sample(plain, 0), highlight: 0 });
+    for (const ms of [0, 200, plain.duration])
+      expect(sample(bot, highlightMs + ms)).toEqual(sample(plain, ms));
+    expect(sample(plain, 0)).not.toHaveProperty('highlight');
   });
 });
 

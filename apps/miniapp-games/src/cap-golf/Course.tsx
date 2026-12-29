@@ -29,6 +29,8 @@ interface Props {
   /** The hole's radius: how near a cap's centre has to be. */
   cup?: number;
   dropping?: readonly Dropping[];
+  /** The seat whose cap is ringed: the bot is about to shoot it. */
+  highlight?: Seat | undefined;
   /** The seat that may shoot, with `onShoot`. Its cap shows on the tee before its first shot. */
   player?: Seat | null;
   onShoot?: ((move: Move) => void) | undefined;
@@ -39,6 +41,7 @@ export function Course({
   caps,
   cup = DEFAULTS.cup,
   dropping = [],
+  highlight,
   player = null,
   onShoot,
 }: Props) {
@@ -155,6 +158,12 @@ export function Course({
           (p, seat) =>
             p && (
               <g key={seat} transform={`translate(${p.x} ${p.y})`} data-cap={seat}>
+                {highlight === seat && (
+                  <g data-bot-highlight="">
+                    <circle r="55" cy="4" fill="#fff" opacity=".35" />
+                    <circle r="45" cy="4" stroke="#fff" strokeWidth="5" fill="none" />
+                  </g>
+                )}
                 <Token seat={seat as Seat} />
               </g>
             ),

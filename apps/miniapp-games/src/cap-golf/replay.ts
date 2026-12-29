@@ -15,6 +15,8 @@ import {
 
 /** How long a cap takes to drop out of sight. */
 export const dropMs = 420;
+/** How long the bot's cap is highlighted before it shoots, as in the other caps games. */
+export const highlightMs = 500;
 
 export interface Dropping extends Point {
   seat: Drop['seat'];
@@ -25,10 +27,14 @@ export interface Dropping extends Point {
 export interface Shown {
   caps: Caps;
   dropping: Dropping[];
+  /** The seat whose cap is about to be shot by the bot. */
+  highlight?: Drop['seat'];
   done: boolean;
 }
 
-export function replay(shot: PlayedShot, tuning: Tuning = DEFAULTS) {
+/** A bot's shot waits for the highlight. */
+export function replay(shot: PlayedShot, tuning: Tuning = DEFAULTS, bot = false) {
+  const delay = bot ? highlightMs : 0;
   const hole = HOLES[shot.hole]!;
   const [a, b] = shot.before;
   // A first shot leaves from the tee.
@@ -38,17 +44,18 @@ export function replay(shot: PlayedShot, tuning: Tuning = DEFAULTS) {
   const drops = run.drops.map(({ seat, into, step }) => ({
     seat,
     into,
-    at: (step * 1000) / HZ,
+    at: delay + (step * 1000) / HZ,
     from: frames[step - 1]![seat]!,
     // The hole pulls it to its centre; in the water it sinks where it is.
     to: into === 'hole' ? hole.cup : frames[step - 1]![seat]!,
   }));
-  const duration = Math.max((run.steps * 1000) / HZ, ...drops.map((d) => d.at + dropMs));
-  return { frames, drops, duration };
+  const duration = Math.max(delay + (run.steps * 1000) / HZ, ...drops.map((d) => d.at + dropMs));
+  return { frames, drops, delay, seat: shot.seat, duration };
 }
 
-export function sample({ frames, drops, duration }: ReturnType<typeof replay>, ms: number): Shown {
-  const step = Math.floor((Math.max(0, ms) * HZ) / 1000);
+export function sample(run: ReturnType<typeof replay>, ms: number): Shown {
+  const { frames, drops, delay, duration } = run;
+  const step = Math.floor((Math.max(0, ms - delay) * HZ) / 1000);
   const caps = frames[Math.min(frames.length - 1, step)]!;
   const active = drops.filter((d) => ms >= d.at && ms < d.at + dropMs);
   const gone = (seat: Drop['seat']) => active.some((d) => d.seat === seat);
@@ -66,6 +73,7 @@ export function sample({ frames, drops, duration }: ReturnType<typeof replay>, m
         progress,
       };
     }),
+    ...(ms < delay && { highlight: run.seat }),
     done: ms >= duration,
   };
 }

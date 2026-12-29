@@ -36,3 +36,15 @@
     transition: none;
   }
 }
+.golf-card {
+  position: absolute;
+  inset: 50% 1.5rem auto;
+  transform: translateY(-50%);
+  animation: golf-card 200ms ease-out;
+  pointer-events: none;
+}
+@keyframes golf-card {
+  from {
+    opacity: 0;
+  }
+}
