@@ -1,0 +1,976 @@
+[
+  {
+    "hole": 0,
+    "before": [null, null],
+    "shot": { "seat": 1, "dx": -405, "dy": -716 },
+    "end": [null, { "x": 67, "y": 312 }],
+    "steps": 127,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [null, { "x": 67, "y": 312 }],
+    "shot": { "seat": 0, "dx": -175, "dy": -411 },
+    "end": [
+      { "x": 194, "y": 650 },
+      { "x": 67, "y": 312 }
+    ],
+    "steps": 97,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 194, "y": 650 },
+      { "x": 67, "y": 312 }
+    ],
+    "shot": { "seat": 1, "dx": 411, "dy": -235 },
+    "end": [
+      { "x": 194, "y": 650 },
+      { "x": 165, "y": 256 }
+    ],
+    "steps": 48,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 194, "y": 650 },
+      { "x": 165, "y": 256 }
+    ],
+    "shot": { "seat": 0, "dx": -65, "dy": -291 },
+    "end": [
+      { "x": 147, "y": 534 },
+      { "x": 165, "y": 256 }
+    ],
+    "steps": 69,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 147, "y": 534 },
+      { "x": 165, "y": 256 }
+    ],
+    "shot": { "seat": 1, "dx": 301, "dy": -282 },
+    "end": [{ "x": 147, "y": 534 }, null],
+    "steps": 36,
+    "drops": [{ "seat": 1, "into": "hole", "step": 36 }]
+  },
+  {
+    "hole": 0,
+    "before": [{ "x": 147, "y": 534 }, null],
+    "shot": { "seat": 0, "dx": -344, "dy": -228 },
+    "end": [{ "x": 67, "y": 415 }, null],
+    "steps": 77,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [{ "x": 67, "y": 415 }, null],
+    "shot": { "seat": 0, "dx": 492, "dy": -503 },
+    "end": [null, null],
+    "steps": 75,
+    "drops": [{ "seat": 0, "into": "hole", "step": 75 }]
+  },
+  {
+    "hole": 1,
+    "before": [null, null],
+    "shot": { "seat": 0, "dx": 487, "dy": -566 },
+    "end": [{ "x": 568, "y": 438 }, null],
+    "steps": 138,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [{ "x": 568, "y": 438 }, null],
+    "shot": { "seat": 1, "dx": 566, "dy": -535 },
+    "end": [
+      { "x": 566, "y": 423 },
+      { "x": 536, "y": 491 }
+    ],
+    "steps": 120,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 566, "y": 423 },
+      { "x": 536, "y": 491 }
+    ],
+    "shot": { "seat": 0, "dx": -592, "dy": -95 },
+    "end": [
+      { "x": 138, "y": 394 },
+      { "x": 536, "y": 491 }
+    ],
+    "steps": 119,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 138, "y": 394 },
+      { "x": 536, "y": 491 }
+    ],
+    "shot": { "seat": 1, "dx": -513, "dy": -180 },
+    "end": [
+      { "x": 133, "y": 396 },
+      { "x": 194, "y": 367 }
+    ],
+    "steps": 104,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 133, "y": 396 },
+      { "x": 194, "y": 367 }
+    ],
+    "shot": { "seat": 0, "dx": 439, "dy": -58 },
+    "end": [
+      { "x": 164, "y": 415 },
+      { "x": 177, "y": 351 }
+    ],
+    "steps": 50,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 164, "y": 415 },
+      { "x": 177, "y": 351 }
+    ],
+    "shot": { "seat": 1, "dx": 521, "dy": -412 },
+    "end": [{ "x": 164, "y": 415 }, null],
+    "steps": 47,
+    "drops": [{ "seat": 1, "into": "hole", "step": 47 }]
+  },
+  {
+    "hole": 1,
+    "before": [{ "x": 164, "y": 415 }, null],
+    "shot": { "seat": 0, "dx": -247, "dy": -358 },
+    "end": [{ "x": 38, "y": 233 }, null],
+    "steps": 89,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [{ "x": 38, "y": 233 }, null],
+    "shot": { "seat": 0, "dx": 514, "dy": -109 },
+    "end": [{ "x": 383, "y": 160 }, null],
+    "steps": 109,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [{ "x": 383, "y": 160 }, null],
+    "shot": { "seat": 0, "dx": 307, "dy": -102 },
+    "end": [null, null],
+    "steps": 11,
+    "drops": [{ "seat": 0, "into": "hole", "step": 11 }]
+  },
+  {
+    "hole": 2,
+    "before": [null, null],
+    "shot": { "seat": 1, "dx": -143, "dy": -445 },
+    "end": [null, { "x": 211, "y": 622 }],
+    "steps": 100,
+    "drops": []
+  },
+  {
+    "hole": 2,
+    "before": [null, { "x": 211, "y": 622 }],
+    "shot": { "seat": 0, "dx": -232, "dy": -579 },
+    "end": [
+      { "x": 169, "y": 666 },
+      { "x": 214, "y": 619 }
+    ],
+    "steps": 76,
+    "drops": [{ "seat": 1, "into": "water", "step": 44 }]
+  },
+  {
+    "hole": 2,
+    "before": [
+      { "x": 169, "y": 666 },
+      { "x": 214, "y": 619 }
+    ],
+    "shot": { "seat": 1, "dx": -152, "dy": -308 },
+    "end": [
+      { "x": 169, "y": 666 },
+      { "x": 214, "y": 619 }
+    ],
+    "steps": 10,
+    "drops": [{ "seat": 1, "into": "water", "step": 10 }]
+  },
+  {
+    "hole": 2,
+    "before": [
+      { "x": 169, "y": 666 },
+      { "x": 214, "y": 619 }
+    ],
+    "shot": { "seat": 0, "dx": -194, "dy": -430 },
+    "end": [
+      { "x": 46, "y": 449 },
+      { "x": 230, "y": 605 }
+    ],
+    "steps": 93,
+    "drops": []
+  },
+  {
+    "hole": 2,
+    "before": [
+      { "x": 46, "y": 449 },
+      { "x": 230, "y": 605 }
+    ],
+    "shot": { "seat": 1, "dx": -163, "dy": -412 },
+    "end": [
+      { "x": 46, "y": 449 },
+      { "x": 230, "y": 605 }
+    ],
+    "steps": 5,
+    "drops": [{ "seat": 1, "into": "water", "step": 5 }]
+  },
+  {
+    "hole": 2,
+    "before": [
+      { "x": 46, "y": 449 },
+      { "x": 230, "y": 605 }
+    ],
+    "shot": { "seat": 0, "dx": 0, "dy": -362 },
+    "end": [
+      { "x": 46, "y": 257 },
+      { "x": 230, "y": 605 }
+    ],
+    "steps": 83,
+    "drops": []
+  },
+  {
+    "hole": 2,
+    "before": [
+      { "x": 46, "y": 257 },
+      { "x": 230, "y": 605 }
+    ],
+    "shot": { "seat": 1, "dx": -351, "dy": -470 },
+    "end": [
+      { "x": 46, "y": 257 },
+      { "x": 230, "y": 605 }
+    ],
+    "steps": 4,
+    "drops": [{ "seat": 1, "into": "water", "step": 4 }]
+  },
+  {
+    "hole": 2,
+    "before": [
+      { "x": 46, "y": 257 },
+      { "x": 230, "y": 605 }
+    ],
+    "shot": { "seat": 0, "dx": 561, "dy": -193 },
+    "end": [null, { "x": 230, "y": 605 }],
+    "steps": 38,
+    "drops": [{ "seat": 0, "into": "hole", "step": 38 }]
+  },
+  {
+    "hole": 2,
+    "before": [null, { "x": 230, "y": 605 }],
+    "shot": { "seat": 1, "dx": -126, "dy": -328 },
+    "end": [null, { "x": 230, "y": 605 }],
+    "steps": 6,
+    "drops": [{ "seat": 1, "into": "water", "step": 6 }]
+  },
+  {
+    "hole": 2,
+    "before": [null, { "x": 230, "y": 605 }],
+    "shot": { "seat": 1, "dx": -289, "dy": -404 },
+    "end": [null, { "x": 230, "y": 605 }],
+    "steps": 5,
+    "drops": [{ "seat": 1, "into": "water", "step": 5 }]
+  },
+  {
+    "hole": 2,
+    "before": [null, { "x": 230, "y": 605 }],
+    "shot": { "seat": 1, "dx": -232, "dy": -358 },
+    "end": [null, { "x": 230, "y": 605 }],
+    "steps": 6,
+    "drops": [{ "seat": 1, "into": "water", "step": 6 }]
+  },
+  {
+    "hole": 2,
+    "before": [null, { "x": 230, "y": 605 }],
+    "shot": { "seat": 1, "dx": -166, "dy": -408 },
+    "end": [null, { "x": 230, "y": 605 }],
+    "steps": 5,
+    "drops": [{ "seat": 1, "into": "water", "step": 5 }]
+  },
+  {
+    "hole": 0,
+    "before": [null, null],
+    "shot": { "seat": 0, "dx": -346, "dy": -601 },
+    "end": [{ "x": 34, "y": 429 }, null],
+    "steps": 130,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [{ "x": 34, "y": 429 }, null],
+    "shot": { "seat": 1, "dx": -237, "dy": -415 },
+    "end": [
+      { "x": 34, "y": 429 },
+      { "x": 150, "y": 637 }
+    ],
+    "steps": 102,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 34, "y": 429 },
+      { "x": 150, "y": 637 }
+    ],
+    "shot": { "seat": 0, "dx": 469, "dy": -503 },
+    "end": [
+      { "x": 222, "y": 228 },
+      { "x": 150, "y": 637 }
+    ],
+    "steps": 83,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 222, "y": 228 },
+      { "x": 150, "y": 637 }
+    ],
+    "shot": { "seat": 1, "dx": 94, "dy": -448 },
+    "end": [
+      { "x": 222, "y": 228 },
+      { "x": 55, "y": 497 }
+    ],
+    "steps": 85,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 222, "y": 228 },
+      { "x": 55, "y": 497 }
+    ],
+    "shot": { "seat": 0, "dx": -384, "dy": 496 },
+    "end": [
+      { "x": 67, "y": 429 },
+      { "x": 55, "y": 497 }
+    ],
+    "steps": 84,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 67, "y": 429 },
+      { "x": 55, "y": 497 }
+    ],
+    "shot": { "seat": 1, "dx": 153, "dy": -221 },
+    "end": [
+      { "x": 74, "y": 370 },
+      { "x": 89, "y": 484 }
+    ],
+    "steps": 50,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 74, "y": 370 },
+      { "x": 89, "y": 484 }
+    ],
+    "shot": { "seat": 0, "dx": 306, "dy": -315 },
+    "end": [
+      { "x": 151, "y": 291 },
+      { "x": 89, "y": 484 }
+    ],
+    "steps": 48,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 151, "y": 291 },
+      { "x": 89, "y": 484 }
+    ],
+    "shot": { "seat": 1, "dx": 453, "dy": -632 },
+    "end": [
+      { "x": 141, "y": 280 },
+      { "x": 519, "y": 33 }
+    ],
+    "steps": 137,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 141, "y": 280 },
+      { "x": 519, "y": 33 }
+    ],
+    "shot": { "seat": 0, "dx": 320, "dy": -325 },
+    "end": [
+      { "x": 258, "y": 161 },
+      { "x": 519, "y": 33 }
+    ],
+    "steps": 76,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 258, "y": 161 },
+      { "x": 519, "y": 33 }
+    ],
+    "shot": { "seat": 1, "dx": -616, "dy": 269 },
+    "end": [{ "x": 141, "y": 245 }, null],
+    "steps": 86,
+    "drops": [{ "seat": 1, "into": "hole", "step": 29 }]
+  },
+  {
+    "hole": 0,
+    "before": [{ "x": 141, "y": 245 }, null],
+    "shot": { "seat": 0, "dx": 527, "dy": -297 },
+    "end": [null, null],
+    "steps": 26,
+    "drops": [{ "seat": 0, "into": "hole", "step": 26 }]
+  },
+  {
+    "hole": 1,
+    "before": [null, null],
+    "shot": { "seat": 1, "dx": 371, "dy": -416 },
+    "end": [null, { "x": 428, "y": 611 }],
+    "steps": 114,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [null, { "x": 428, "y": 611 }],
+    "shot": { "seat": 0, "dx": 379, "dy": -450 },
+    "end": [
+      { "x": 426, "y": 675 },
+      { "x": 449, "y": 580 }
+    ],
+    "steps": 98,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 426, "y": 675 },
+      { "x": 449, "y": 580 }
+    ],
+    "shot": { "seat": 1, "dx": -476, "dy": -336 },
+    "end": [
+      { "x": 426, "y": 675 },
+      { "x": 110, "y": 340 }
+    ],
+    "steps": 117,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 426, "y": 675 },
+      { "x": 110, "y": 340 }
+    ],
+    "shot": { "seat": 0, "dx": 289, "dy": -450 },
+    "end": [
+      { "x": 542, "y": 381 },
+      { "x": 110, "y": 340 }
+    ],
+    "steps": 100,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 542, "y": 381 },
+      { "x": 110, "y": 340 }
+    ],
+    "shot": { "seat": 1, "dx": 691, "dy": -361 },
+    "end": [
+      { "x": 542, "y": 381 },
+      { "x": 521, "y": 54 }
+    ],
+    "steps": 122,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 542, "y": 381 },
+      { "x": 521, "y": 54 }
+    ],
+    "shot": { "seat": 0, "dx": -172, "dy": -713 },
+    "end": [
+      { "x": 440, "y": 609 },
+      { "x": 521, "y": 54 }
+    ],
+    "steps": 94,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 440, "y": 609 },
+      { "x": 521, "y": 54 }
+    ],
+    "shot": { "seat": 1, "dx": -255, "dy": 388 },
+    "end": [{ "x": 440, "y": 609 }, null],
+    "steps": 19,
+    "drops": [{ "seat": 1, "into": "hole", "step": 19 }]
+  },
+  {
+    "hole": 1,
+    "before": [{ "x": 440, "y": 609 }, null],
+    "shot": { "seat": 0, "dx": -12, "dy": -406 },
+    "end": [{ "x": 433, "y": 381 }, null],
+    "steps": 85,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [{ "x": 433, "y": 381 }, null],
+    "shot": { "seat": 0, "dx": -352, "dy": -37 },
+    "end": [{ "x": 250, "y": 390 }, null],
+    "steps": 82,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [{ "x": 250, "y": 390 }, null],
+    "shot": { "seat": 0, "dx": -212, "dy": -115 },
+    "end": [{ "x": 166, "y": 344 }, null],
+    "steps": 61,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [{ "x": 166, "y": 344 }, null],
+    "shot": { "seat": 0, "dx": 534, "dy": -327 },
+    "end": [null, null],
+    "steps": 48,
+    "drops": [{ "seat": 0, "into": "hole", "step": 48 }]
+  },
+  {
+    "hole": 2,
+    "before": [null, null],
+    "shot": { "seat": 0, "dx": -273, "dy": -626 },
+    "end": [{ "x": 87, "y": 412 }, null],
+    "steps": 130,
+    "drops": []
+  },
+  {
+    "hole": 2,
+    "before": [{ "x": 87, "y": 412 }, null],
+    "shot": { "seat": 1, "dx": -292, "dy": -640 },
+    "end": [
+      { "x": 71, "y": 357 },
+      { "x": 100, "y": 469 }
+    ],
+    "steps": 122,
+    "drops": []
+  },
+  {
+    "hole": 2,
+    "before": [
+      { "x": 71, "y": 357 },
+      { "x": 100, "y": 469 }
+    ],
+    "shot": { "seat": 0, "dx": 467, "dy": -372 },
+    "end": [
+      { "x": 34, "y": 108 },
+      { "x": 100, "y": 469 }
+    ],
+    "steps": 99,
+    "drops": []
+  },
+  {
+    "hole": 2,
+    "before": [
+      { "x": 34, "y": 108 },
+      { "x": 100, "y": 469 }
+    ],
+    "shot": { "seat": 1, "dx": -223, "dy": -346 },
+    "end": [
+      { "x": 34, "y": 108 },
+      { "x": 62, "y": 277 }
+    ],
+    "steps": 86,
+    "drops": []
+  },
+  {
+    "hole": 2,
+    "before": [
+      { "x": 34, "y": 108 },
+      { "x": 62, "y": 277 }
+    ],
+    "shot": { "seat": 0, "dx": 632, "dy": 97 },
+    "end": [null, { "x": 62, "y": 277 }],
+    "steps": 44,
+    "drops": [{ "seat": 0, "into": "hole", "step": 44 }]
+  },
+  {
+    "hole": 2,
+    "before": [null, { "x": 62, "y": 277 }],
+    "shot": { "seat": 1, "dx": 418, "dy": -225 },
+    "end": [null, null],
+    "steps": 51,
+    "drops": [{ "seat": 1, "into": "hole", "step": 51 }]
+  },
+  {
+    "hole": 0,
+    "before": [null, null],
+    "shot": { "seat": 1, "dx": -287, "dy": -489 },
+    "end": [null, { "x": 98, "y": 557 }],
+    "steps": 115,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [null, { "x": 98, "y": 557 }],
+    "shot": { "seat": 0, "dx": -190, "dy": -437 },
+    "end": [
+      { "x": 180, "y": 623 },
+      { "x": 98, "y": 557 }
+    ],
+    "steps": 102,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 180, "y": 623 },
+      { "x": 98, "y": 557 }
+    ],
+    "shot": { "seat": 1, "dx": 78, "dy": 247 },
+    "end": [
+      { "x": 185, "y": 624 },
+      { "x": 116, "y": 656 }
+    ],
+    "steps": 61,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 185, "y": 624 },
+      { "x": 116, "y": 656 }
+    ],
+    "shot": { "seat": 0, "dx": -132, "dy": -293 },
+    "end": [
+      { "x": 120, "y": 481 },
+      { "x": 116, "y": 656 }
+    ],
+    "steps": 76,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 120, "y": 481 },
+      { "x": 116, "y": 656 }
+    ],
+    "shot": { "seat": 1, "dx": -101, "dy": -321 },
+    "end": [
+      { "x": 124, "y": 477 },
+      { "x": 58, "y": 505 }
+    ],
+    "steps": 75,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 124, "y": 477 },
+      { "x": 58, "y": 505 }
+    ],
+    "shot": { "seat": 0, "dx": -423, "dy": 7 },
+    "end": [
+      { "x": 64, "y": 434 },
+      { "x": 69, "y": 554 }
+    ],
+    "steps": 55,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 64, "y": 434 },
+      { "x": 69, "y": 554 }
+    ],
+    "shot": { "seat": 1, "dx": 158, "dy": -240 },
+    "end": [
+      { "x": 64, "y": 434 },
+      { "x": 140, "y": 445 }
+    ],
+    "steps": 70,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 64, "y": 434 },
+      { "x": 140, "y": 445 }
+    ],
+    "shot": { "seat": 0, "dx": 373, "dy": -576 },
+    "end": [
+      { "x": 205, "y": 216 },
+      { "x": 140, "y": 445 }
+    ],
+    "steps": 78,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 205, "y": 216 },
+      { "x": 140, "y": 445 }
+    ],
+    "shot": { "seat": 1, "dx": 237, "dy": -398 },
+    "end": [
+      { "x": 202, "y": 213 },
+      { "x": 297, "y": 210 }
+    ],
+    "steps": 98,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [
+      { "x": 202, "y": 213 },
+      { "x": 297, "y": 210 }
+    ],
+    "shot": { "seat": 0, "dx": 479, "dy": -286 },
+    "end": [null, { "x": 402, "y": 248 }],
+    "steps": 70,
+    "drops": [{ "seat": 0, "into": "hole", "step": 16 }]
+  },
+  {
+    "hole": 0,
+    "before": [null, { "x": 402, "y": 248 }],
+    "shot": { "seat": 1, "dx": -474, "dy": -295 },
+    "end": [null, { "x": 72, "y": 43 }],
+    "steps": 114,
+    "drops": []
+  },
+  {
+    "hole": 0,
+    "before": [null, { "x": 72, "y": 43 }],
+    "shot": { "seat": 1, "dx": 542, "dy": 238 },
+    "end": [null, null],
+    "steps": 37,
+    "drops": [{ "seat": 1, "into": "hole", "step": 37 }]
+  },
+  {
+    "hole": 1,
+    "before": [null, null],
+    "shot": { "seat": 0, "dx": 455, "dy": -521 },
+    "end": [{ "x": 527, "y": 491 }, null],
+    "steps": 131,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [{ "x": 527, "y": 491 }, null],
+    "shot": { "seat": 1, "dx": 391, "dy": -479 },
+    "end": [
+      { "x": 527, "y": 491 },
+      { "x": 495, "y": 669 }
+    ],
+    "steps": 116,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 527, "y": 491 },
+      { "x": 495, "y": 669 }
+    ],
+    "shot": { "seat": 0, "dx": -539, "dy": -281 },
+    "end": [
+      { "x": 159, "y": 425 },
+      { "x": 495, "y": 669 }
+    ],
+    "steps": 102,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 159, "y": 425 },
+      { "x": 495, "y": 669 }
+    ],
+    "shot": { "seat": 1, "dx": 23, "dy": -271 },
+    "end": [
+      { "x": 159, "y": 425 },
+      { "x": 505, "y": 551 }
+    ],
+    "steps": 67,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 159, "y": 425 },
+      { "x": 505, "y": 551 }
+    ],
+    "shot": { "seat": 0, "dx": -135, "dy": -452 },
+    "end": [
+      { "x": 90, "y": 194 },
+      { "x": 505, "y": 551 }
+    ],
+    "steps": 92,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 90, "y": 194 },
+      { "x": 505, "y": 551 }
+    ],
+    "shot": { "seat": 1, "dx": -462, "dy": -249 },
+    "end": [
+      { "x": 90, "y": 194 },
+      { "x": 195, "y": 384 }
+    ],
+    "steps": 109,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 90, "y": 194 },
+      { "x": 195, "y": 384 }
+    ],
+    "shot": { "seat": 0, "dx": 412, "dy": -41 },
+    "end": [
+      { "x": 329, "y": 170 },
+      { "x": 195, "y": 384 }
+    ],
+    "steps": 92,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 329, "y": 170 },
+      { "x": 195, "y": 384 }
+    ],
+    "shot": { "seat": 1, "dx": -178, "dy": -241 },
+    "end": [
+      { "x": 329, "y": 170 },
+      { "x": 112, "y": 272 }
+    ],
+    "steps": 72,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [
+      { "x": 329, "y": 170 },
+      { "x": 112, "y": 272 }
+    ],
+    "shot": { "seat": 0, "dx": 293, "dy": -75 },
+    "end": [null, { "x": 112, "y": 272 }],
+    "steps": 32,
+    "drops": [{ "seat": 0, "into": "hole", "step": 32 }]
+  },
+  {
+    "hole": 1,
+    "before": [null, { "x": 112, "y": 272 }],
+    "shot": { "seat": 1, "dx": 366, "dy": -126 },
+    "end": [null, { "x": 315, "y": 202 }],
+    "steps": 88,
+    "drops": []
+  },
+  {
+    "hole": 1,
+    "before": [null, { "x": 315, "y": 202 }],
+    "shot": { "seat": 1, "dx": 427, "dy": -164 },
+    "end": [null, null],
+    "steps": 21,
+    "drops": [{ "seat": 1, "into": "hole", "step": 21 }]
+  },
+  {
+    "hole": 2,
+    "before": [null, null],
+    "shot": { "seat": 1, "dx": -412, "dy": -911 },
+    "end": [null, { "x": 95, "y": 52 }],
+    "steps": 161,
+    "drops": []
+  },
+  {
+    "hole": 2,
+    "before": [null, { "x": 95, "y": 52 }],
+    "shot": { "seat": 0, "dx": -163, "dy": -438 },
+    "end": [
+      { "x": 198, "y": 626 },
+      { "x": 95, "y": 52 }
+    ],
+    "steps": 100,
+    "drops": []
+  },
+  {
+    "hole": 2,
+    "before": [
+      { "x": 198, "y": 626 },
+      { "x": 95, "y": 52 }
+    ],
+    "shot": { "seat": 1, "dx": 363, "dy": 153 },
+    "end": [{ "x": 198, "y": 626 }, null],
+    "steps": 54,
+    "drops": [{ "seat": 1, "into": "hole", "step": 54 }]
+  },
+  {
+    "hole": 2,
+    "before": [{ "x": 198, "y": 626 }, null],
+    "shot": { "seat": 0, "dx": -157, "dy": -343 },
+    "end": [{ "x": 112, "y": 439 }, null],
+    "steps": 86,
+    "drops": []
+  },
+  {
+    "hole": 2,
+    "before": [{ "x": 112, "y": 439 }, null],
+    "shot": { "seat": 0, "dx": 406, "dy": -594 },
+    "end": [{ "x": 112, "y": 439 }, null],
+    "steps": 53,
+    "drops": [{ "seat": 0, "into": "water", "step": 53 }]
+  },
+  {
+    "hole": 2,
+    "before": [{ "x": 112, "y": 439 }, null],
+    "shot": { "seat": 0, "dx": 358, "dy": -543 },
+    "end": [{ "x": 112, "y": 439 }, null],
+    "steps": 67,
+    "drops": [{ "seat": 0, "into": "water", "step": 67 }]
+  },
+  {
+    "hole": 2,
+    "before": [{ "x": 112, "y": 439 }, null],
+    "shot": { "seat": 0, "dx": 302, "dy": -535 },
+    "end": [{ "x": 112, "y": 439 }, null],
+    "steps": 56,
+    "drops": [{ "seat": 0, "into": "water", "step": 56 }]
+  },
+  {
+    "hole": 2,
+    "before": [{ "x": 112, "y": 439 }, null],
+    "shot": { "seat": 0, "dx": 255, "dy": -363 },
+    "end": [{ "x": 257, "y": 388 }, null],
+    "steps": 82,
+    "drops": []
+  },
+  {
+    "hole": 2,
+    "before": [{ "x": 257, "y": 388 }, null],
+    "shot": { "seat": 0, "dx": 159, "dy": -576 },
+    "end": [null, null],
+    "steps": 38,
+    "drops": [{ "seat": 0, "into": "hole", "step": 38 }]
+  }
+]
