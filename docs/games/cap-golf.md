@@ -51,14 +51,14 @@ without it, most matches ended in 2 shots.
 
 ## Physics
 
-| Item             | First value                                                     |
+| Item             | Value                                                           |
 | ---------------- | --------------------------------------------------------------- |
-| Strongest shot   | Speed 10 per step. Cap Football's is 21                         |
+| Strongest shot   | Speed 13 per step. Cap Football's is 21                         |
 | Friction         | 0.7% per step, plus 0.045 for caps and 0.03 for balls           |
 | Sand             | 4% per step instead of 0.7%                                     |
 | Weight of a ball | 0.6 of a cap's                                                  |
 | Bounce           | 0.6 between caps, 0.8 with a ball, 0.55 off the edges and walls |
-| Hole             | Catches a ball within 38 units of its centre, under 6 per step  |
+| Hole             | Catches a ball within 30 units of its centre, under 6 per step  |
 
 ## State and moves
 
@@ -80,13 +80,13 @@ no `viewFor` and broadcasts carry the state.
   board.
 - **Aiming shows only the cap's way,** as in Cap Football. A line with the ball's way was tried and taken out: without it,
   working out the hit is part of the game.
+- **The pull has a curve of 1.5,** against 1.2 in the other caps games: the strongest shot is stronger than at first, and
+  soft ones need to stay easy to measure.
 - **Balls roll,** with a stripe in their owner's colour, so that they don't look like one more disc.
 - In development, `pnpm --filter @xesmona/video-capture lab` lets two phones on the same Wi-Fi play each other on the real
   match screen, on the hole they choose, from the address it prints. On the same server, `/apps/games/?golfLab=1` is a board on one device for two
   people, with the six holes to choose from, where the strength, the size of the hole, the ball and the curve of
-  the pull can be changed. It starts with a stronger shot that is being tried: strength 13, a hole of 34 and a curve of
-  1.5, against the game's 10, 38 and 1.2. It counts the
-  results of each hole apart.
+  the pull can be changed. It starts with the game's values and counts the results of each hole apart.
 
 ## Why a ball
 
@@ -105,31 +105,34 @@ aren't people: this rules out bad values and doesn't prove good ones.
 
 | Hole        | Error in aim and strength | Shots in all (median) | Points for the starter | Draws | Took all 24 shots | Shots that hit the other's ball |
 | ----------- | ------------------------- | --------------------: | ---------------------: | ----: | ----------------: | ------------------------------: |
-| The pond    | 4° and 8%                 |                     6 |                     56 |   16% |                1% |                             17% |
-|             | 7° and 15%                |                     8 |                     54 |   10% |                5% |                             13% |
-| The bridge  | 4° and 8%                 |                     8 |                     70 |    8% |                7% |                             12% |
-|             | 7° and 15%                |                    12 |                     60 |    5% |               15% |                             12% |
-| The bunker  | 4° and 8%                 |                     6 |                     59 |   20% |                0% |                             13% |
-|             | 7° and 15%                |                     8 |                     55 |    8% |                2% |                             12% |
-| The castle  | 4° and 8%                 |                    12 |                     53 |    8% |                8% |                             13% |
-|             | 7° and 15%                |                    18 |                     41 |    3% |               28% |                             12% |
-| The maze    | 4° and 8%                 |                     8 |                     48 |    5% |                7% |                             13% |
-|             | 7° and 15%                |                    12 |                     42 |    2% |               17% |                             12% |
-| The pinball | 4° and 8%                 |                     8 |                     43 |    8% |                9% |                             18% |
-|             | 7° and 15%                |                    12 |                     52 |    4% |               15% |                             16% |
+| The pond    | 4° and 8%                 |                     6 |                     48 |   13% |                1% |                             18% |
+|             | 7° and 15%                |                    10 |                     51 |    6% |                4% |                             15% |
+| The bridge  | 4° and 8%                 |                     8 |                     66 |    9% |                3% |                             14% |
+|             | 7° and 15%                |                    12 |                     63 |    5% |               10% |                             13% |
+| The bunker  | 4° and 8%                 |                     6 |                     52 |   17% |                0% |                             15% |
+|             | 7° and 15%                |                    10 |                     50 |   10% |                4% |                             14% |
+| The castle  | 4° and 8%                 |                    10 |                     41 |    5% |                5% |                             15% |
+|             | 7° and 15%                |                    16 |                     40 |    3% |               22% |                             13% |
+| The maze    | 4° and 8%                 |                    10 |                     41 |    6% |               14% |                             15% |
+|             | 7° and 15%                |                    14 |                     45 |    2% |               25% |                             13% |
+| The pinball | 4° and 8%                 |                    10 |                     48 |    8% |               10% |                             21% |
+|             | 7° and 15%                |                    14 |                     47 |    4% |               20% |                             16% |
 
-- **Who starts matters,** most on the bridge, where it helps, and in the maze, where it doesn't. That is why the starter
-  changes every round. On the pond, a strong first shot straight up goes into the water: each cap starts 10 units to the side of its ball, so the ball
-  goes towards the middle.
+- **The shot was made stronger** after trying it on a phone: speed 13 instead of 10, with a hole of 30 instead of 38. The
+  table has the new values; the holes and rules below that were discarded were tried with the old ones.
+- **Who starts matters,** most on the bridge, where it helps, and in the castle and the maze, where it doesn't. That is why the starter
+  changes every round. On the pond, a strong first shot straight up goes into the water: each cap starts 10
+  units to the side of its ball, so the ball goes towards the middle.
 - **An open way in is too easy.** The first bridge and bunker ended within 2 shots in 50–63% of matches.
 - **Slowing the ball isn't enough.** With sand in the way instead of a wall, every match took about as many shots, and the
   starter got 61–80 points. A short wall made it fair.
-- **The bridge may need another change.** It favours the starter, and 12–16% of its shots go into the water.
+- **The bridge may need another change.** It favours the starter, and 11–14% of its shots go into the water.
 - **More walls make longer matches.** The first maze, three rows of walls, took all 24 shots in 78% of matches, and the
   first pinball in 38%. Fewer and shorter walls brought them down.
-- **The castle is the longest hole for poor aim:** 28% of those matches took all 24 shots. Its moat didn't change the
-  balance. Sand around its hole too made it longer.
+- **The castle and the maze are the longest holes for poor aim:** 22% and 25% of those matches took all 24 shots. The
+  castle's moat didn't change the balance. Sand around its hole too made it longer.
 - **Sand suits the maze better than water.** With ponds by its hole as well, the starter got 37 points.
+- **A lucky first shot can win on the pond:** 3–6% of its matches ended within 2 shots. On the other holes, at most 1%.
 - **A lone wall was dull:** a fourth hole with only one, in the middle, was fair, but too plain to keep.
 - **Spoiling may pay.** A bot that wanted to got 59 points against one that didn't, but two equal bots gave 53, so it
   isn't proven.

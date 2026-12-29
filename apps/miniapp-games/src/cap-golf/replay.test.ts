@@ -1,4 +1,5 @@
 import {
+  DEFAULTS,
   HOLES,
   START,
   applyMove,
@@ -92,8 +93,8 @@ it('draws the path of a pull up to where the cap really first touches something'
         if (d < furthest) break;
         furthest = d;
       }
-      // A step at full speed is up to 10 units long.
+      // It may touch something up to a full step after the last frame before it.
       expect(furthest).toBeLessThan(reach + 1);
-      if (reach < 300) expect(furthest).toBeGreaterThan(reach - 11);
+      if (reach < 300) expect(furthest).toBeGreaterThan(reach - DEFAULTS.speed - 1);
     }
 });

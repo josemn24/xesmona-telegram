@@ -21,9 +21,9 @@ import {
   type Tuning,
 } from '@xesmona/games/cap-golf';
 import { useCallback, useState } from 'react';
-import { DEFAULT_EXPONENT } from '../slingshot/aim';
 import { colours } from '../slingshot/Token';
 import { feel, tap } from '../telegram';
+import { CURVE } from './aim';
 import { initialSkins, type Skins } from './ball';
 import { Course } from './Course';
 import { Ground, VIEW } from './Ground';
@@ -31,11 +31,6 @@ import { ShotReplay } from './ShotReplay';
 
 const names = ['Blue', 'Orange'] as const;
 const seats = [0, 1] as const;
-/** What the game plays with, and the stronger shot that is being tried. */
-const presets = [
-  { name: 'As in the game', tuning: DEFAULTS, curve: DEFAULT_EXPONENT },
-  { name: 'Stronger', tuning: { ...DEFAULTS, speed: 13, cup: 34 }, curve: 1.5 },
-] as const;
 const settings = [
   ['speed', 'Strongest shot', 6, 21, 0.5],
   ['cup', 'Size of the hole', 24, 60, 2],
@@ -63,8 +58,8 @@ const hitsRival = (hole: Hole, shot: PlayedShot, tuning: Tuning) =>
   simulate(hole, shot.before, shot, tuning).touched[ballOf(other(shot.seat))]!;
 
 export default function Lab() {
-  const [tuning, setTuning] = useState<Tuning>(presets[1].tuning);
-  const [curve, setCurve] = useState<number>(presets[1].curve);
+  const [tuning, setTuning] = useState<Tuning>(DEFAULTS);
+  const [curve, setCurve] = useState(CURVE);
   // Every state of the match, to take a shot back.
   const [states, setStates] = useState<State[]>(() => [initialState(0)]);
   const [skins, setSkins] = useState(initialSkins);
@@ -237,23 +232,20 @@ export default function Lab() {
           )}
         </section>
         <section className="rounded-2xl bg-tg-surface p-3">
-          <h2 className="font-semibold">Tuning</h2>
-          <div className="my-2 flex gap-2">
-            {presets.map((preset) => (
-              <button
-                key={preset.name}
-                type="button"
-                className="flex-1 rounded-xl border border-current py-2"
-                onClick={() => {
-                  setTuning(preset.tuning);
-                  setCurve(preset.curve);
-                  restart(state.starting);
-                }}
-              >
-                {preset.name}
-              </button>
-            ))}
-          </div>
+          <h2 className="flex justify-between font-semibold">
+            Tuning
+            <button
+              type="button"
+              className="text-xs underline"
+              onClick={() => {
+                setTuning(DEFAULTS);
+                setCurve(CURVE);
+                restart(state.starting);
+              }}
+            >
+              Restore defaults
+            </button>
+          </h2>
           <label className="mt-3 flex flex-wrap justify-between">
             Curve of the pull
             <span className="tabular-nums">{curve}</span>

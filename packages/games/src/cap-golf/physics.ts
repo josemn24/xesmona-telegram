@@ -28,7 +28,7 @@ export const MAX_SHOT = 1000;
 
 export const DEFAULTS = {
   /** The strongest shot's speed. */
-  speed: 10,
+  speed: 13,
   friction: 0.007,
   brake: 0.045,
   ballFriction: 0.007,
@@ -43,7 +43,7 @@ export const DEFAULTS = {
   /** Off the edges of the board and the walls. */
   edgeBounce: 0.55,
   /** The hole catches a ball whose centre is this near its own… */
-  cup: 38,
+  cup: 30,
   /** …and slower than this. */
   catchSpeed: 6,
 };

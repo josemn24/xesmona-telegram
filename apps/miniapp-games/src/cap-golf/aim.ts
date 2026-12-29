@@ -22,6 +22,12 @@ export const SHOTS: Shots = {
   round: (cap, x, y, limit) => ({ cap, ...roundedShot(x, y, limit) }),
 };
 
+/**
+ * How the pull turns into strength: higher than in the other caps games, for finer soft shots with a
+ * stronger strongest one.
+ */
+export const CURVE = 1.5;
+
 /** Where the shooter's cap first touches the other cap, a ball, a wall or the edge. */
 export function contactOf(hole: Hole, pieces: Pieces, { seat, dx, dy }: Shot) {
   const from = pieces[seat];

@@ -18,7 +18,7 @@ import { DEFAULT_POWER } from '../slingshot/aim';
 import { Guide } from '../slingshot/PullGuide';
 import { Token, TokenDefs, colours } from '../slingshot/Token';
 import { useSlingshot } from '../slingshot/useSlingshot';
-import { SHOTS, contactOf } from './aim';
+import { CURVE, SHOTS, contactOf } from './aim';
 import { marks, type Skins } from './ball';
 import './golf.css';
 import { Ground, VIEW } from './Ground';
@@ -77,11 +77,11 @@ export function Course({
   highlight,
   player = null,
   onShoot,
-  curve,
+  curve = CURVE,
 }: Props) {
   const { field, drag, style, handlers } = useSlingshot<Frame, Seat>({
     shots: SHOTS,
-    power: curve === undefined ? DEFAULT_POWER : { ...DEFAULT_POWER, exponent: curve },
+    power: { ...DEFAULT_POWER, exponent: curve },
     view: VIEW,
     turn: (p) => p,
     board: pieces,
