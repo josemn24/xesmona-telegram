@@ -59,7 +59,7 @@ it('shows the caps left, the winner and the rematch, whoever started', () => {
   expect(JSON.stringify(miniAppGameKeyboard('cs', end, link))).toContain('csr:');
 });
 
-it('names the bot with its level, and the human goes first in every round', () => {
+it('names the bot with its level, first in the rounds it starts', () => {
   const match: typeof game = {
     ...game,
     mode: 'vs_bot',
@@ -67,7 +67,7 @@ it('names the bot with its level, and the human goes first in every round', () =
     round: 1,
     players: [game.players[0]!, { seat: 1, kind: 'bot', displayName: 'Bot', telegramUserId: null }],
   };
-  expect(gameText(match)).toContain('Cap Sumo · round 2\n🔵 Ada vs 🟠 Bot (Hard)\n');
+  expect(gameText(match)).toContain('Cap Sumo · round 2\n🟠 Bot (Hard) vs 🔵 Ada\n');
   const end: typeof game = {
     ...match,
     status: 'finished',
@@ -75,6 +75,6 @@ it('names the bot with its level, and the human goes first in every round', () =
     winnerSeat: 1,
     state: { ...game.state, caps: game.state.caps.map((p, i) => (i < 4 ? null : p)) },
   };
-  expect(gameText(end)).toContain('Caps left: 🔵 0 – 4 🟠\nThe bot wins! 🤖');
+  expect(gameText(end)).toContain('Caps left: 🟠 4 – 0 🔵\nThe bot wins! 🤖');
   expect(gameText({ ...end, winnerSeat: 0 })).toContain('Ada wins! 🎉');
 });

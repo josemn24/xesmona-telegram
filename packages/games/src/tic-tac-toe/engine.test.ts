@@ -68,8 +68,7 @@ describe('tic-tac-toe engine', () => {
   });
 
   it('picks who starts each round and their mark', () => {
-    expect([0, 1, 2, 3].map((round) => startingSeat('pvp', round))).toEqual([0, 1, 0, 1]);
-    expect([0, 1, 2].map((round) => startingSeat('vs_bot', round))).toEqual([0, 0, 0]);
+    expect([0, 1, 2, 3].map((round) => startingSeat(round))).toEqual([0, 1, 0, 1]);
     expect(markOf(0, 0)).toBe('X');
     expect(markOf(1, 0)).toBe('O');
     expect(markOf(1, 1)).toBe('X');

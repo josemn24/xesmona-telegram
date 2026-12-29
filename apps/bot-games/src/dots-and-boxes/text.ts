@@ -11,7 +11,7 @@ export const boxOf = (seat: Seat, starting: Seat) => (seat === starting ? '🟥'
 
 /** The game message in the chat: players, then the result with the final score. */
 export function gameText(game: Game<State>): string {
-  const starting = startingSeat(game.mode ?? 'pvp', game.round);
+  const starting = startingSeat(game.round);
   const second: Seat = starting === 0 ? 1 : 0;
   const label = (seat: Seat) => {
     const player = game.players.find((p) => p.seat === seat);

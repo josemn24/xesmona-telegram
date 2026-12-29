@@ -108,9 +108,12 @@ export function statePublic<State extends TurnState>(
   return engine.isPublic?.(state) ?? false;
 }
 
-/** Vs bot the human (seat 0) always starts; two players take turns starting each round. */
-export function startingSeat(mode: Mode, round: number): Seat {
-  return mode === 'vs_bot' || round % 2 === 0 ? 0 : 1;
+/**
+ * Both seats take turns starting each round, also vs bot (ADR 0005). Rounds count from 0, so
+ * whoever sent the invitation (seat 0) starts the first one.
+ */
+export function startingSeat(round: number): Seat {
+  return round % 2 === 0 ? 0 : 1;
 }
 
 /** Picks one item with an injected random source in [0, 1). */

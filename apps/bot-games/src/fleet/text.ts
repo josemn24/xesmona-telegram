@@ -13,7 +13,7 @@ const ships = (count: number) => `${count} ${count === 1 ? 'ship' : 'ships'}`;
  * it is edited only when the game ends (ADR 0008), and the fleets are secret until then.
  */
 export function gameText(game: Game<State>): string {
-  const starting = startingSeat(game.mode ?? 'pvp', game.round);
+  const starting = startingSeat(game.round);
   const second: Seat = starting === 0 ? 1 : 0;
   const name = (seat: Seat) => {
     const player = game.players.find((p) => p.seat === seat);

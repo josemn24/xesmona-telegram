@@ -70,7 +70,7 @@ export default function FleetScreen({ snapshot: lookup }: { snapshot: GameLookup
     if (count(view) !== count(seen)) setFresh(next);
     setSeen(view);
   }
-  const starting = startingSeat(snapshot.mode ?? 'pvp', snapshot.round);
+  const starting = startingSeat(snapshot.round);
   const seatColor = (seat: Seat) => (seat === starting ? FLEET_COLORS.hit : FLEET_COLORS.ship);
   const playing = snapshot.status === 'playing';
   const bothReady = view.ready[0] && view.ready[1];

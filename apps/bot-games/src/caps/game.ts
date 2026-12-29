@@ -13,7 +13,7 @@ export function gameText(game: Game<State>) {
     const level = p?.kind === 'bot' && game.botLevel ? ` (${BOT_LEVEL_NAMES[game.botLevel]})` : '';
     return (p?.displayName ?? '…') + level;
   };
-  const first = startingSeat(game.mode ?? 'pvp', game.round),
+  const first = startingSeat(game.round),
     second = other(first);
   const title = `Cap Football${game.round ? ` · round ${game.round + 1}` : ''}\n${mark(first)} ${name(first)} vs ${mark(second)} ${name(second)}`;
   if (game.status === 'expired') return title + '\n\nThis game expired: nobody played for a week.';

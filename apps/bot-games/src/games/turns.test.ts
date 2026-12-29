@@ -1,6 +1,8 @@
 // The turn logic without a database: the save it builds, the refusals, and the bot's reply.
 // Saving itself is covered by the *.db.test.ts suites.
-import type { Seat } from '@xesmona/games';
+import type { GameEngine, Seat, TurnState } from '@xesmona/games';
+import { capSumo } from '@xesmona/games/cap-sumo';
+import { caps } from '@xesmona/games/caps';
 import type { ClockSnapshot } from '@xesmona/games/api';
 import {
   LINES_OF_BOX,
@@ -15,11 +17,12 @@ import {
   type State as FleetState,
 } from '@xesmona/games/fleet';
 import { fourInARow, type State as FourState } from '@xesmona/games/four-in-a-row';
+import { rockPaperScissors } from '@xesmona/games/rock-paper-scissors';
 import { ticTacToe, type State } from '@xesmona/games/tic-tac-toe';
 import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls';
 import { describe, expect, it } from 'vitest';
 import { gameOf, ticTacToeWithoutBot } from './fixtures';
-import { nextTurn } from './turns';
+import { nextRound, nextTurn } from './turns';
 
 /** A tic-tac-toe board: `x` is seat 0, `o` seat 1, `.` empty. */
 const board = (cells: string, turn: Seat): State => ({
@@ -31,6 +34,83 @@ const vsBot = { mode: 'vs_bot', botLevel: 'easy' } as const;
 const first = () => 0;
 
 const noBot = ticTacToeWithoutBot;
+
+/** A finished game vs bot whose rematch the bot starts (`round: 0`) or the person (`round: 1`). */
+const over = <S>(state: S, round: number) => gameOf(state, { ...vsBot, status: 'finished', round });
+
+describe('nextRound', () => {
+  it('saves a rematch the bot starts with its first move (ADR 0005)', () => {
+    expect(nextRound(ticTacToe, over(board('xxxoo....', 1), 0), first)).toEqual({
+      state: board('o........', 0),
+      statePublic: false,
+      round: 1,
+      moves: [{ seat: 1, move: { cell: 0 } }],
+      status: 'playing',
+    });
+  });
+
+  it.each([fourInARow, walls, wallRace, dotsAndBoxes, capSumo])(
+    'takes turns starting in $type',
+    (engine: GameEngine<TurnState, unknown, string>) => {
+      const opened = nextRound(engine, over(engine.initialState(0), 0), first);
+      expect(opened.moves.map((m) => m.seat)).toEqual([1]);
+      expect(opened.state.turn).toBe(0);
+      const waiting = nextRound(engine, over(engine.initialState(0), 1), first);
+      expect(waiting).toMatchObject({ round: 2, moves: [], state: { turn: 0 } });
+    },
+  );
+
+  it.each([caps, fleet, rockPaperScissors])(
+    'waits for the person where both choose first, in $type',
+    (engine: GameEngine<TurnState, unknown, string>) => {
+      const opened = nextRound(engine, over(engine.initialState(0), 0), first);
+      expect(opened).toMatchObject({ round: 1, moves: [], status: 'playing' });
+      expect(opened.state).toMatchObject({ starting: 1 });
+    },
+  );
+
+  it('plays no move between two people', () => {
+    const game = gameOf(board('xxxoo....', 1), { status: 'finished', round: 0 });
+    expect(nextRound(noBot, game)).toMatchObject({ state: board('.........', 1), moves: [] });
+  });
+});
+
+describe('a round the bot starts, after both choose', () => {
+  const start = <S extends TurnState>(engine: { initialState(starting: Seat): S }) =>
+    gameOf(engine.initialState(1), { ...vsBot, round: 1 });
+
+  it('saves the formations and the first shot together (Cap Football)', () => {
+    const turn = nextTurn(caps, start(caps), 0, { formation: 'balanced' });
+    if (!turn.ok) throw new Error(turn.error);
+    expect(turn.save.moves.map((m) => m.seat)).toEqual([0, 1, 1]);
+    expect(turn.save).toMatchObject({ statePublic: true, state: { shots: 1, turn: 0 } });
+  });
+
+  it('saves the fleets and the first shots together (Sink the Fleet)', () => {
+    const ships: Ship[] = [
+      { cell: 0, length: 4, vertical: false },
+      { cell: 16, length: 3, vertical: false },
+      { cell: 32, length: 3, vertical: false },
+      { cell: 48, length: 2, vertical: false },
+    ];
+    const turn = nextTurn(fleet, start(fleet), 0, { fleet: ships });
+    if (!turn.ok) throw new Error(turn.error);
+    expect(turn.save.state.shots[0]).toEqual([]);
+    expect(turn.save.state.shots[1].length).toBeGreaterThan(0);
+    expect(turn.save.state.turn).toBe(0);
+  });
+
+  it('answers a throw, and chooses again after a tie', () => {
+    const win = nextTurn(rockPaperScissors, start(rockPaperScissors), 0, { hand: 1 }, first);
+    expect(win.ok && win.save).toMatchObject({ status: 'finished', winnerSeat: 0 });
+    const tie = nextTurn(rockPaperScissors, start(rockPaperScissors), 0, { hand: 0 }, first);
+    expect(tie.ok && tie.save.state).toMatchObject({ hands: [null, 'rock'], tie: 'rock' });
+    if (!tie.ok) throw new Error(tie.error);
+    const again = gameOf(tie.save.state, { ...vsBot, round: 1 });
+    const last = nextTurn(rockPaperScissors, again, 0, { hand: 1 }, first);
+    expect(last.ok && last.save).toMatchObject({ status: 'finished', winnerSeat: 0 });
+  });
+});
 
 describe('nextTurn', () => {
   it('saves a two-player move in the engine format, keeping the round', () => {

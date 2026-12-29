@@ -21,7 +21,7 @@ interface Texts {
 
 /** The game message in the chat: players, whose turn it is or the result. */
 export function wallsGameText({ name, wins }: Texts, game: Game<State>): string {
-  const starting = startingSeat(game.mode ?? 'pvp', game.round);
+  const starting = startingSeat(game.round);
   const label = (seat: Seat) => {
     const player = game.players.find((p) => p.seat === seat);
     const playerName = player?.displayName ?? '…';

@@ -4,6 +4,7 @@ import { chooseMove } from './ai';
 import {
   HANDS,
   applyMove,
+  awaiting,
   initialState,
   legalMoves,
   outcome,
@@ -49,6 +50,14 @@ describe('rock, paper, scissors engine', () => {
     const next = throwHands('rock', 'paper', state);
     expect(outcome(next)).toEqual({ winner: 1 });
     expect(next.attempt).toBe(1);
+  });
+
+  it('waits on the seats still to choose, whoever starts', () => {
+    expect(awaiting(initialState(1))).toEqual([0, 1]);
+    const chosen = play(initialState(1), 0, 'rock');
+    expect(awaiting(chosen)).toEqual([1]);
+    expect(awaiting(play(chosen, 1, 'rock'))).toEqual([0, 1]);
+    expect(awaiting(play(chosen, 1, 'paper'))).toEqual([]);
   });
 
   it('lets either seat choose first and never mutates the input', () => {

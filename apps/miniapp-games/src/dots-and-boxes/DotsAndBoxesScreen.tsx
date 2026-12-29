@@ -20,7 +20,7 @@ export default function DotsAndBoxesScreen({ snapshot: lookup }: { snapshot: Gam
     MOVE_ERRORS,
     DOTS_AND_BOXES_FEEDBACK,
   );
-  const starting = startingSeat(snapshot.mode ?? 'pvp', snapshot.round);
+  const starting = startingSeat(snapshot.round);
   const seatColor = (seat: Seat) => (seat === starting ? BOX_COLORS.red : BOX_COLORS.blue);
   const boxes = score(snapshot.state);
 

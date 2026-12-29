@@ -42,6 +42,12 @@ export function outcome(state: State): Outcome {
   return { winner: BEATS[a] === b ? 0 : 1 };
 }
 
+/** The seats still to choose, in any order; none once the game ends. */
+export function awaiting(state: State): Seat[] {
+  if (outcome(state)) return [];
+  return ([0, 1] as const).filter((seat) => state.hands[seat] === null);
+}
+
 export function legalMoves(state: State): Hand[] {
   return outcome(state) ? [] : [...HANDS];
 }

@@ -134,7 +134,7 @@ describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {
       createdBy: ADA.id,
       status: 'playing',
       mode: 'pvp',
-      state: initialState(startingSeat('pvp', 0)),
+      state: initialState(startingSeat(0)),
       players: [
         { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
         { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
@@ -212,6 +212,87 @@ describe.skipIf(!url || !key)('tic-tac-toe handlers (local database)', () => {
 
     expect(calls('answerCallbackQuery')[0]?.payload.text).toBe('The board changed, try again.');
     expect(await pendingRenders(game.id)).toHaveLength(0);
+  });
+
+  it('takes turns with the bot starting each rematch (ADR 0005)', async () => {
+    let version = 0;
+    const created0 = await createGame<State>(db, {
+      statePublic: false,
+      botId: 'games',
+      gameType: ticTacToe.type,
+      createdBy: ADA.id,
+      status: 'playing',
+      mode: 'vs_bot',
+      botLevel: 'easy',
+      state: initialState(startingSeat(0)),
+      players: [
+        { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+        { seat: 1, kind: 'bot', displayName: 'Bot' },
+      ],
+    });
+    if (!created0) throw new Error('no game');
+    created.push(created0.id);
+    const messageId = nextMessageId++;
+    await db.rpc('attach_message', {
+      p_game_id: created0.id,
+      p_chat_id: CHAT.id,
+      p_message_id: messageId,
+    });
+    const load = async () => {
+      const game = await findGame<State>(db, ticTacToe.type, created0.id);
+      if (!game) throw new Error('no game');
+      return game;
+    };
+    /** Ends the round in play, whatever its board. */
+    const finish = async () => {
+      const game = await load();
+      const saved = await saveGame<State>(db, game, {
+        state: { cells: [0, 0, 0, 1, 1, null, null, null, null], turn: 1 },
+        statePublic: false,
+        status: 'finished',
+        round: game.round,
+        moves: [],
+        result: 'win',
+        winnerSeat: 0,
+      });
+      if (!saved) throw new Error('stale');
+      version = saved.version;
+      return `ttr:${gameIdToHex(game.id)}:${version}`;
+    };
+    const { bot, calls } = harness(db);
+
+    // Two taps at once: one new round, with one first move by the bot.
+    const second = await finish();
+    await Promise.all([
+      bot.handleUpdate(tap(ADA, second, messageId)),
+      bot.handleUpdate(tap(ADA, second, messageId)),
+    ]);
+    const botStarted = await load();
+    expect(botStarted).toMatchObject({
+      status: 'playing',
+      round: 1,
+      version: version + 1,
+      result: null,
+      winnerSeat: null,
+      state: { turn: 0 },
+    });
+    expect(botStarted.state.cells.filter((c) => c !== null)).toEqual([1]);
+    const { data: moves } = await db
+      .from('game_moves')
+      .select('version, round, seat')
+      .eq('game_id', created0.id);
+    expect(moves).toEqual([{ version: version + 1, round: 1, seat: 1 }]);
+    expect(calls('editMessageText').at(-1)?.payload.text).toMatch(
+      /Bot \(Easy\) vs .*Ada · round 2/,
+    );
+
+    // The third round is the person's again.
+    await bot.handleUpdate(tap(ADA, await finish(), messageId));
+    expect(await load()).toMatchObject({
+      round: 2,
+      version: version + 1,
+      state: initialState(0),
+    });
   });
 
   it('attaches an invitation whose message id was not saved on the first tap', async () => {

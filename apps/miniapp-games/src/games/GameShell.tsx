@@ -86,7 +86,7 @@ export function GameShell<State extends TurnState>({
   footer,
   children,
 }: GameShellProps<State>) {
-  const starting = startingSeat(snapshot.mode ?? 'pvp', snapshot.round);
+  const starting = startingSeat(snapshot.round);
   const turn = snapshot.state.turn;
   const clock = controls && (clockSnapshot === undefined ? snapshot.clock : clockSnapshot);
   const inReadyLobby = clock && snapshot.status === 'lobby';
