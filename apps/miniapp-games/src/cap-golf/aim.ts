@@ -8,11 +8,13 @@ import {
   WALL,
   WIDTH,
   roundedShot,
+  shapeOf,
+  type Area,
   type Hole,
   type Pieces,
   type Shot,
 } from '@xesmona/games/cap-golf';
-import { firstContact, type Shots } from '../slingshot/aim';
+import { firstContact, type Segment, type Shots } from '../slingshot/aim';
 
 /** Each player has one cap, number 0 for the slingshot. */
 export const SHOTS: Shots = {
@@ -28,7 +30,29 @@ export const SHOTS: Shots = {
  */
 export const CURVE = 1.5;
 
-/** Where the shooter's cap first touches the other cap, a ball, a wall or the edge. */
+/** The outline of a pond: the sides inside its round corners, as thick as the corners are round. */
+function banks(area: Area): Segment[] {
+  const { left, top, right, bottom, radius } = shapeOf(area);
+  const x = [left + radius, right - radius] as const,
+    y = [top + radius, bottom - radius] as const;
+  const corners = [
+    { x: x[0], y: y[0] },
+    { x: x[1], y: y[0] },
+    { x: x[1], y: y[1] },
+    { x: x[0], y: y[1] },
+  ];
+  return (
+    corners
+      .map((from, i) => ({ from, to: corners[(i + 1) % 4]!, radius }))
+      // A narrow pond is all corners on its short sides.
+      .filter(({ from, to }) => from.x !== to.x || from.y !== to.y)
+  );
+}
+
+/**
+ * Where the shooter's cap first touches the other cap, a ball, a wall or the edge, or sinks: water
+ * takes it when its centre gets there.
+ */
 export function contactOf(hole: Hole, pieces: Pieces, { seat, dx, dy }: Shot) {
   const from = pieces[seat];
   const strength = Math.hypot(dx, dy);
@@ -41,12 +65,14 @@ export function contactOf(hole: Hole, pieces: Pieces, { seat, dx, dy }: Shot) {
   const others = pieces.flatMap((p, i) =>
     p && i !== seat ? [{ ...p, radius: i < 2 ? CAP : BALL }] : [],
   );
+  const move = { cap: 0, dx, dy };
+  const water = firstContact(from, move, 0, [], edge, hole.water.flatMap(banks));
   return firstContact(
     from,
-    { cap: 0, dx, dy },
+    move,
     CAP,
     others,
-    edge,
+    Math.hypot(water.x - from.x, water.y - from.y),
     hole.walls.map((wall) => ({ ...wall, radius: WALL })),
   );
 }

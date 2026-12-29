@@ -20,6 +20,7 @@ ball. **The first ball in the hole wins.**
   wins.
 - **The last shot:** if the player who started holes first, the other has one shot left. If that ball goes in too, it is a
   draw.
+- **Both balls with one shot** is a draw too, whoever shoots and whichever goes in first.
 - **Shot limit:** 12 each. Then the ball nearest to the hole wins.
 - **Water:** a cap or a ball whose centre touches it goes back to where it was before the shot. The shot counts.
 - **The hole can't be covered:** a cap that would stay with its centre over it goes back to where it was too.
@@ -111,7 +112,7 @@ the server yet.
 
 - As in the other caps games, the Mini App plays each shot before it shows its result. If it missed one, it jumps to the
   board.
-- **Aiming shows only the cap's way,** as in Cap Football. A line with the ball's way was tried and taken out: without it,
+- **Aiming shows only the cap's way,** as in Cap Football, up to the first thing it touches or the water it would sink in. A line with the ball's way was tried and taken out: without it,
   working out the hit is part of the game.
 - **The pull has a curve of 1.5,** against 1.2 in the other caps games: the strongest shot is stronger than at first, and
   soft ones need to stay easy to measure.

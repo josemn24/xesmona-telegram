@@ -4,6 +4,7 @@ import {
   START,
   applyMove,
   initialState,
+  isIn,
   type Hole,
   type Pieces,
   type PlayedShot,
@@ -97,4 +98,49 @@ it('draws the path of a pull up to where the cap really first touches something'
       expect(furthest).toBeLessThan(reach + 1);
       if (reach < 300) expect(furthest).toBeGreaterThan(reach - DEFAULTS.speed - 1);
     }
+});
+
+it('ends the path of a pull where the cap would sink, unless it touches something before', () => {
+  const far = [
+    { x: 560, y: 960 },
+    { x: 40, y: 960 },
+    { x: 500, y: 960 },
+  ] as const;
+  let sunk = 0;
+  for (const hole of HOLES.filter(({ water }) => water.length))
+    for (const from of [
+      { x: 300, y: 650 },
+      { x: 200, y: 700 },
+      { x: 420, y: 480 },
+    ])
+      for (let i = 0; i < 72; i++) {
+        const angle = (i * Math.PI) / 36;
+        const dx = Math.round(Math.cos(angle) * 990),
+          dy = Math.round(Math.sin(angle) * 990);
+        const before: Pieces = [from, ...far];
+        const contact = contactOf(hole, before, { seat: 0, dx, dy });
+        const { drops } = replay(hole, { seat: 0, dx, dy, before }, initialSkins);
+        const wet = hole.water.some((area) =>
+          isIn({ x: contact.x + dx / 990, y: contact.y + dy / 990 }, area),
+        );
+        // Never past the bank: the last point of the path is still on the grass.
+        const back = { x: contact.x - dx / 990, y: contact.y - dy / 990 };
+        expect(hole.water.some((area) => isIn(back, area))).toBe(false);
+        if (!wet) continue;
+        sunk++;
+        const drop = drops.find(({ piece }) => piece === 0);
+        expect(drop?.into).toBe('water');
+        const reach = Math.hypot(contact.x - from.x, contact.y - from.y);
+        const last = Math.hypot(drop!.from.x - from.x, drop!.from.y - from.y);
+        expect(Math.abs(reach - last)).toBeLessThan(DEFAULTS.speed + 1);
+      }
+  expect(sunk).toBeGreaterThan(20);
+  // A ball behind the pond is out of reach, and one before it isn't.
+  const [pond] = HOLES as [Hole];
+  const shot = { seat: 0, dx: 0, dy: -1000 } as const;
+  const cap = { x: 300, y: 660 };
+  const behind: Pieces = [cap, far[0], { x: 300, y: 380 }, far[2]];
+  expect(contactOf(pond, behind, shot)).toEqual({ x: 300, y: 550 });
+  const ahead: Pieces = [cap, far[0], { x: 300, y: 590 }, far[2]];
+  expect(contactOf(pond, ahead, shot)).toEqual({ x: 300, y: 640 });
 });

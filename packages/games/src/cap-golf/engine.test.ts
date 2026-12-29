@@ -14,7 +14,7 @@ import {
 } from './engine';
 import { playMatch, ready } from './fixtures';
 import { HOLES, WIDTH } from './holes';
-import { BALL, CAP, canRest, type Pieces } from './physics';
+import { BALL, CAP, canRest, simulate, type Pieces } from './physics';
 
 const at = (pieces: Pieces, more: Partial<State> = {}): State => ({
   ...initialState(0),
@@ -87,6 +87,25 @@ describe('the end of a match', () => {
     });
     expect(outcome(reply)).toBeNull();
     expect(outcome(play(reply, 0, -500))).toBe('draw');
+  });
+  it('is a draw if one shot holes both balls, whichever goes in first', () => {
+    const { x, y } = HOLES[0]!.cup;
+    const far = { x: 500, y: 900 };
+    const cap = { x, y: y + 157 },
+      near = { x, y: y + 60 },
+      behind = { x, y: y + 97 };
+    // The shooter's own ball goes in first, and then the other's first.
+    for (const [pieces, first] of [
+      [[cap, far, behind, near], 2],
+      [[cap, far, near, behind], 3],
+    ] as const) {
+      const { drops } = simulate(HOLES[0]!, pieces, { seat: 0, dx: 0, dy: -660 });
+      expect(drops.map(({ piece, into }) => [piece, into])).toEqual([
+        [first, 'hole'],
+        [first === 2 ? 3 : 2, 'hole'],
+      ]);
+      expect(outcome(play(at(pieces), 0, -660))).toBe('draw');
+    }
   });
   it('ends at once when the second player holes', () => {
     expect(outcome(play(at(ready(1), { turn: 1 }), 0, -500))).toEqual({ winner: 1 });
