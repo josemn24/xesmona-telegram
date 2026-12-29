@@ -20,8 +20,8 @@
     },
     {
       "name": "games-lab",
-      "runtimeExecutable": "apps/miniapp-games/node_modules/.bin/vite",
-      "runtimeArgs": ["apps/miniapp-games", "--host", "--strictPort"],
+      "runtimeExecutable": "apps/video-capture/node_modules/.bin/tsx",
+      "runtimeArgs": ["apps/video-capture/src/lab.ts"],
       "port": 5195,
       "autoPort": false,
       "env": {
