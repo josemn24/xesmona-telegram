@@ -28,7 +28,7 @@ import { Pitch } from './Pitch';
 import {
   animate,
   frameIndex,
-  open,
+  enter,
   playback,
   sample,
   type Snapshot,
@@ -191,7 +191,7 @@ function useOwnClock(clock: ClockSnapshot | null, seat: Seat | null, skewMs: () 
 
 export default function CapsScreen({ snapshot }: { snapshot: GameLookup }) {
   const initial = snapshot as Snapshot;
-  const [view, dispatch] = useReducer(playback, initial, open);
+  const [view, dispatch] = useReducer(playback, initial, enter);
   const { shown, recovering, queue } = view;
   const {
     snapshot: latest,

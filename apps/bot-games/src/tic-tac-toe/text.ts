@@ -6,7 +6,7 @@ import { MARK_EMOJI, boardKeyboard } from './keyboard';
 import type { Game } from '../games/model';
 
 export function boardText(game: Game<State>): string {
-  const starting = startingSeat(game.mode ?? 'pvp', game.round);
+  const starting = startingSeat(game.round);
   const label = (seat: Seat) => {
     const player = game.players.find((p) => p.seat === seat);
     const name = player?.displayName ?? '…';

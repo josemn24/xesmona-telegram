@@ -18,7 +18,7 @@ export default function FourInARowScreen({ snapshot: lookup }: { snapshot: GameL
     lookup as GameSnapshot<State>,
     MOVE_ERRORS,
   );
-  const starting = startingSeat(snapshot.mode ?? 'pvp', snapshot.round);
+  const starting = startingSeat(snapshot.round);
   const seatColor = (seat: Seat) => (seat === starting ? DISC_COLORS.red : DISC_COLORS.yellow);
 
   return (

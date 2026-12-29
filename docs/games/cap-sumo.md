@@ -26,7 +26,7 @@ your caps and let go, as in Cap Football. Push the other player's caps off and k
   cap only 1 unit, which is nearly the same.
 - **Shot limit:** after 40 shots, the player with more caps wins; the same number is a draw. No
   simulated match with these rules got that far.
-- **Who starts:** the two players alternate each round. Against the bot, the person always starts.
+- **Who starts:** the two players alternate each round. Against the bot, the person starts the first one.
 
 ## The platform
 
@@ -93,7 +93,8 @@ at once, it plays the one it had chosen.
 | Hard against Normal |                80 ± 4 |                     75 ± 4 |
 | Hard against Easy   |                93 ± 3 |               Not measured |
 
-The bot never starts against a person. These are bots against bots: they show that the levels are apart, not
+Against a person the bot starts every other round. The platform shrinks after an even number of shots, so
+whoever starts second has the last shot before it. These are bots against bots: they show that the levels are apart, not
 how hard each one is for a person. Repeat them if the strength, the shrinking or the start change.
 
 ## Showing a shot
@@ -104,7 +105,8 @@ outside. Only at the end do the caps left, the turn and the winner change. The c
 `apps/miniapp-games/src/cap-sumo/`: `replay.ts` for the timeline and `playback.ts` for the queue of
 shots, which is Cap Football's without a ball, goals or timeouts.
 
-Before the bot shoots, its cap is highlighted for half a second.
+Before the bot shoots, its cap is highlighted for half a second. When it starts the round, opening the
+match plays its first shot.
 
 **The caps' look:** solid iron with an enamel centre, drawn by `IronToken.tsx`, because they move slower
 than Cap Football's and should look heavier. They keep its colours, marks and radius. The side that shows

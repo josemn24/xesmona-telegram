@@ -4,6 +4,7 @@ import { chooseMove } from './ai';
 import {
   HANDS,
   applyMove,
+  awaiting,
   initialState,
   legalMoves,
   outcome,
@@ -32,4 +33,6 @@ export const rockPaperScissors = {
   chooseMove,
   // Both players choose at the same time (ADR 0014).
   simultaneous: () => true,
+  // So `turn`, informational here, doesn't name them.
+  awaiting,
 } satisfies GameEngine<State, Hand, MoveError>;

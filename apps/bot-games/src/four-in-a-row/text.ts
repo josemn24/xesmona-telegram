@@ -11,7 +11,7 @@ export const discOf = (seat: Seat, starting: Seat) => (seat === starting ? '🔴
 
 /** The game message in the chat: players, whose turn it is or the result. */
 export function gameText(game: Game<State>): string {
-  const starting = startingSeat(game.mode ?? 'pvp', game.round);
+  const starting = startingSeat(game.round);
   const label = (seat: Seat) => {
     const player = game.players.find((p) => p.seat === seat);
     const name = player?.displayName ?? '…';

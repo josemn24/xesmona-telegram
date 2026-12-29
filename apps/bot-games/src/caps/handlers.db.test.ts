@@ -313,12 +313,24 @@ describe.skipIf(!key || !local)('Cap Football invitations (local database)', () 
       ada,
     );
     expect(await findGame<State>(db, 'caps', id)).toMatchObject({
-      ...setupRound(0),
+      ...setupRound(1),
       round: 1,
       botLevel: level,
       mode: 'vs_bot',
       version: saved.version + 2,
     });
+    // The bot starts this round: once Ada chooses, it chooses and shoots in the same save.
+    const opened = await post(id, saved.version + 2, formation);
+    expect(await opened.json()).toMatchObject({
+      version: saved.version + 5,
+      state: {
+        turn: 0,
+        shots: 1,
+        last: { seat: 1 },
+        formations: ['attacking', expect.any(String)],
+      },
+    });
+    expect(await statePublic(id)).toBe(true);
   });
 
   it('accepts a join or the chosen level, never both', async () => {

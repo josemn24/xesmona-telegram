@@ -106,7 +106,7 @@ it('offers a human challenge, the bot and the competitive mode in groups; no clo
   expect(JSON.stringify(results)).toContain('cfi:b:1');
   expect(JSON.stringify(results)).toContain('cfi:j:1');
 });
-it('keeps the human first on a rematch and names the level and the winner', () => {
+it('puts the bot first on the rematch it starts and names the level and the winner', () => {
   const vsBot: typeof game = {
     ...game,
     mode: 'vs_bot',
@@ -117,7 +117,7 @@ it('keeps the human first on a rematch and names the level and the winner', () =
       { seat: 1, kind: 'bot', telegramUserId: null, displayName: '🤖 Bot' },
     ],
   };
-  expect(gameText(vsBot)).toContain('🔵 Ada vs 🟠 🤖 Bot (Hard)');
+  expect(gameText(vsBot)).toContain('🟠 🤖 Bot (Hard) vs 🔵 Ada');
   expect(
     gameText({
       ...vsBot,
@@ -125,7 +125,7 @@ it('keeps the human first on a rematch and names the level and the winner', () =
       status: 'finished',
       winnerSeat: 1,
     }),
-  ).toContain('🔵 1 – 2 🟠\nThe bot wins! 🤖');
+  ).toContain('🟠 2 – 1 🔵\nThe bot wins! 🤖');
 });
 it('shows the final score, winner and rematch with the same seat colours', () => {
   const end: typeof game = {

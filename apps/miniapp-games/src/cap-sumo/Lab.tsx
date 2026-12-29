@@ -92,7 +92,7 @@ export default function Lab() {
     if (!result) return;
     const winner = result === 'draw' ? null : result.winner;
     setResults([...results, { starter, winner, shots: state.shots }]);
-    // Against the bot the person always starts (ADR 0005).
+    // Here the person always starts against the bot; in a match they take turns (ADR 0005).
     restart(level ? 0 : other(starter));
   }
 

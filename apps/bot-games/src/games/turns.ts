@@ -1,12 +1,20 @@
 // One turn of any game: the player's move and, vs bot, the bot's reply, saved together so the
-// game changes once per turn (ADR 0005). The engine decides; the store makes sure only one
+// game changes once per turn (ADR 0005). A rematch the bot starts is saved with its first move. The engine decides; the store makes sure only one
 // change per version is saved. Callers check the version first: how they answer a stale one
 // differs (the chat also queues a redraw). In a competitive game the save also runs the clock
 // (ADR 0019): this says who moved, whose clock runs next and how long it waits for the move's
 // replay (ADR 0024); the database measures the time. Where running out of time is a rule of the
 // game (ADR 0024), this also applies the timeout, which the database can't compute.
 import type { Db } from '@xesmona/contracts';
-import { other, statePublic, type GameEngine, type Seat, type TurnState } from '@xesmona/games';
+import {
+  awaitingSeats,
+  other,
+  startingSeat,
+  statePublic,
+  type GameEngine,
+  type Seat,
+  type TurnState,
+} from '@xesmona/games';
 import { runningSeatAfter } from '@xesmona/games/clock';
 import type { Game, SavedMove } from './model';
 import { findGame, RefusedError, saveGame, timeoutGame, type SaveInput } from './store';
@@ -64,6 +72,70 @@ export function outcomeFields<State extends TurnState>(
 }
 
 /**
+ * The bot's moves from `state` until the turn leaves `botSeat` or the game ends; none in a game
+ * between two people. The engine says whose turn it is: a player who completes a box in Dots and
+ * boxes moves again, so the bot may play no move, or several in a row (ADR 0015).
+ */
+function playBot<State extends TurnState, Move, MoveError extends string>(
+  engine: GameEngine<State, Move, MoveError>,
+  game: Game<State>,
+  from: State,
+  botSeat: Seat,
+  rng: () => number,
+): { state: State; moves: SavedMove[] } {
+  let state = from;
+  const moves: SavedMove[] = [];
+  while (
+    game.mode === 'vs_bot' &&
+    game.botLevel &&
+    !engine.outcome(state) &&
+    state.turn === botSeat
+  ) {
+    // Games vs bot are only created for engines with a bot (ADR 0012).
+    if (!engine.chooseMove) throw new Error(`${engine.type} has no bot: game ${game.id}`);
+    // Runs end on their own (a miss, a line that closes no box, the end of the game); the cap
+    // only stops an engine bug from looping forever. It is far above the longest real run: 31
+    // lines in Dots and boxes, 12 hits in Sink the Fleet.
+    if (moves.length >= MAX_BOT_MOVES) {
+      throw new Error(`Bot kept the turn too long: game ${game.id}`);
+    }
+    const botMove = engine.chooseMove(state, botSeat, game.botLevel, rng);
+    const reply = engine.applyMove(state, botSeat, botMove);
+    if (!reply.ok) throw new Error(`Bot chose an illegal move: ${reply.reason}`);
+    state = reply.state;
+    moves.push({ seat: botSeat, move: engine.encodeMove(botMove) });
+  }
+  return { state, moves };
+}
+
+/**
+ * What to save for a rematch of `game`: its next round and, when the bot starts it, the bot's
+ * first move. The bot moves now only if the game waits on it alone. Where both seats choose
+ * first (Cap Football's formations, Sink the Fleet's fleets, a throw), it answers the person's
+ * choice in `nextTurn`, which then also plays its first move. Pure, like `nextTurn`.
+ */
+export function nextRound<State extends TurnState, Move, MoveError extends string>(
+  engine: GameEngine<State, Move, MoveError>,
+  game: Game<State>,
+  rng: () => number = Math.random,
+): SaveInput<State> {
+  const round = game.round + 1;
+  const initial = engine.initialState(startingSeat(round));
+  // Vs bot the person is seat 0 and the bot seat 1.
+  const alone = awaitingSeats(engine, initial).every((seat) => seat === 1);
+  const { state, moves } = alone
+    ? playBot(engine, game, initial, 1, rng)
+    : { state: initial, moves: [] };
+  return {
+    state,
+    statePublic: statePublic(engine, state),
+    round,
+    moves,
+    ...outcomeFields(engine, state),
+  };
+}
+
+/**
  * What to save for `seat` playing `input` (untrusted: callback data or an API body), or why
  * the move is refused. Pure: `rng` is injected for deterministic tests.
  */
@@ -83,33 +155,9 @@ export function nextTurn<State extends TurnState, Move, MoveError extends string
     const error = human.reason === 'not_your_turn' ? 'not_your_turn' : 'invalid_move';
     return { ok: false, error, reason: human.reason };
   }
-  let state = human.state;
-  const moves: SavedMove[] = [{ seat, move: engine.encodeMove(move) }];
-
-  // Vs bot: the bot replies in the same save, so the move and the reply are one change. The
-  // engine says whose turn it is: a player who completes a box in Dots and boxes moves again,
-  // so the bot may not reply at all, or play several moves in a row (ADR 0015).
-  const botSeat = other(seat);
-  while (
-    game.mode === 'vs_bot' &&
-    game.botLevel &&
-    !engine.outcome(state) &&
-    state.turn === botSeat
-  ) {
-    // Games vs bot are only created for engines with a bot (ADR 0012).
-    if (!engine.chooseMove) throw new Error(`${engine.type} has no bot: game ${game.id}`);
-    // Runs end on their own (a miss, a line that closes no box, the end of the game); the cap
-    // only stops an engine bug from looping forever. It is far above the longest real run: 31
-    // lines in Dots and boxes, 12 hits in Sink the Fleet.
-    if (moves.length > MAX_BOT_MOVES) {
-      throw new Error(`Bot kept the turn too long: game ${game.id}`);
-    }
-    const botMove = engine.chooseMove(state, botSeat, game.botLevel, rng);
-    const reply = engine.applyMove(state, botSeat, botMove);
-    if (!reply.ok) throw new Error(`Bot chose an illegal move: ${reply.reason}`);
-    state = reply.state;
-    moves.push({ seat: botSeat, move: engine.encodeMove(botMove) });
-  }
+  // Vs bot: the bot replies in the same save, so the move and the reply are one change.
+  const { state, moves: replies } = playBot(engine, game, human.state, other(seat), rng);
+  const moves: SavedMove[] = [{ seat, move: engine.encodeMove(move) }, ...replies];
 
   // A competitive game charges the mover's clock and starts the clock of the seat it now waits
   // on (ADR 0019), once the move's replay is over (ADR 0024). Casual saves leave them out.

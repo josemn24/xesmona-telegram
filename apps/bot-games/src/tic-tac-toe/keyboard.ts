@@ -13,7 +13,7 @@ export const PREFIX = 'tt';
 export const MARK_EMOJI = { X: '❌', O: '⭕' } as const;
 
 export function boardKeyboard(game: Game<State>): InlineKeyboard {
-  const starting = startingSeat(game.mode ?? 'pvp', game.round);
+  const starting = startingSeat(game.round);
   const keyboard = new InlineKeyboard();
   game.state.cells.forEach((seat, cell) => {
     const label = seat === null ? '·' : MARK_EMOJI[markOf(seat, starting)];

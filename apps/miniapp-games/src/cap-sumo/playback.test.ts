@@ -1,6 +1,6 @@
 import { applyMove, initialState, type State } from '@xesmona/games/cap-sumo';
 import { describe, expect, it } from 'vitest';
-import { open, playback, type Snapshot } from './playback';
+import { enter, open, playback, type Snapshot } from './playback';
 
 const snapshot = (state: State, version: number, fields: Partial<Snapshot> = {}): Snapshot => ({
   id: 'game',
@@ -108,6 +108,54 @@ describe('the match on screen', () => {
       const done = playback(shot, { type: 'complete', shot: shot.queue[0]!.shot });
       const view = playback(done, { type: 'confirmed', snapshot: reply });
       expect(view.queue).toEqual([{ target: reply, shot: second.last, bot: true }]);
+    });
+  });
+
+  describe('a round the bot starts', () => {
+    const vsBot: Partial<Snapshot> = {
+      mode: 'vs_bot',
+      round: 1,
+      players: [
+        { seat: 0, kind: 'human', displayName: 'Ada' },
+        { seat: 1, kind: 'bot', displayName: 'Bot' },
+      ],
+    };
+    const board = initialState(1, 7);
+    const opened = snapshot(shoot(board), 5, vsBot);
+    const view = enter(opened);
+
+    it('plays the bot’s first shot from the start and ends at the saved board', () => {
+      expect(view.shown.state).toEqual(board);
+      expect(view.queue).toMatchObject([{ target: opened, shot: opened.state.last, bot: true }]);
+      const done = playback(view, { type: 'complete', shot: view.queue[0]!.shot });
+      expect(done).toEqual(open(opened));
+      // The refresh on connecting comes after it: it isn't played again.
+      const same = structuredClone(opened);
+      expect(playback(done, { type: 'refresh', snapshot: same })).toEqual(open(opened));
+    });
+
+    it('is not cut by the refresh on connecting, but gives way to a newer board', () => {
+      const same = structuredClone(opened);
+      expect(playback(view, { type: 'refresh', snapshot: same })).toBe(view);
+      const expired = { ...same, version: 6, status: 'expired' as const };
+      expect(playback(view, { type: 'refresh', snapshot: expired })).toEqual(open(expired));
+      const newer = snapshot(shoot(shoot(opened.state)), 7, vsBot);
+      expect(playback(view, { type: 'refresh', snapshot: newer })).toEqual(open(newer));
+    });
+
+    it.each(['confirmed', 'refresh'] as const)('plays on a rematch while open (%s)', (type) => {
+      const over = open(snapshot(second, 4, { ...vsBot, round: 0, status: 'finished' }));
+      expect(playback(over, { type, snapshot: opened })).toEqual(view);
+    });
+
+    it('plays nothing for a person’s first shot, two people or a later board', () => {
+      const boards = [
+        snapshot(first, 2, { ...vsBot, round: 0 }),
+        snapshot(shoot(board), 5, { round: 1 }),
+        snapshot(shoot(opened.state), 6, vsBot),
+        snapshot(board, 4, vsBot),
+      ];
+      for (const next of boards) expect(enter(next)).toEqual(open(next));
     });
   });
 

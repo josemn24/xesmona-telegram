@@ -41,8 +41,8 @@ player's turn.
   the result is decided.
 - **Only caps are flicked.** The ball moves only when something hits it.
 - **One shot per turn,** whatever happens: no extra turn for touching the ball or scoring.
-- **Kick-off.** Two people alternate the first shot each round. Against the bot, the human
-  starts every round (ADR 0005). After a goal, the turn passes as usual.
+- **Kick-off.** The first shot alternates each round. Against the bot, the person has it in
+  the first one (ADR 0005). After a goal, the turn passes as usual.
   The first shot of each round and each restart after a goal have **46% maximum power**.
   Even a miss restores full power for the next turn. Goals still count under the usual rules.
 
@@ -233,6 +233,7 @@ therefore separates the state it has (confirmed or optimistic) from the state it
 | I open a game already under way, or reconnect           | Show the current state, no replay                             |
 | Updates were missed (the new `last.before` isn't shown) | Jump to the latest state, no replay                           |
 | A rematch starts                                        | Drop the queue and any animation, show the new game           |
+| The bot started the round and only it has shot          | Show the kick-off, then play its shot                         |
 
 On rejection, the client restores the confirmed board immediately and locks input until a
 fresh snapshot arrives. If the refresh fails, **Refresh match** retries the read. A lost
