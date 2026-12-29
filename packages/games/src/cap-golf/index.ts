@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import type { GameEngine } from '../engine';
-import { applyMove, initialState, legalMoves, outcome, type MoveError, type State } from './engine';
+import {
+  applyMove,
+  drawHole,
+  initialState,
+  legalMoves,
+  outcome,
+  type MoveError,
+  type State,
+} from './engine';
 import type { Move } from './physics';
 
 export * from './engine';
@@ -12,8 +20,10 @@ const moveSchema = z.strictObject({ dx: z.int(), dy: z.int() });
 /** Nothing is hidden, so no `viewFor`. There is no bot yet, so no `chooseMove`. */
 export const capGolf = {
   type: 'cap-golf',
-  // Always the first hole, until the others are tried in the Lab.
-  initialState: (starting) => initialState(starting),
+  // The server draws the hole and saves it in the state, so both players get the same one.
+  initialState: (starting) => initialState(starting, drawHole(Math.random)),
+  rematchState: ({ hole }, starting, rng = Math.random) =>
+    initialState(starting, drawHole(rng, hole)),
   parseMove: (value) => moveSchema.safeParse(value).data,
   encodeMove: ({ dx, dy }) => ({ dx, dy }),
   applyMove: (state, seat, move) => applyMove(state, seat, move),

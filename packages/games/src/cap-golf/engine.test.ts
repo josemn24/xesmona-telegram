@@ -4,6 +4,7 @@ import {
   SHOT_LIMIT,
   START,
   applyMove,
+  drawHole,
   initialState,
   isLastReply,
   legalMoves,
@@ -44,6 +45,31 @@ it('starts the same for both sides', () => {
     expect(sorted(mirroredEnds)).toEqual(sorted(ends));
     START.forEach((p, i) => expect(canRest(hole, p!, radius(i))).toBe(true));
   }
+});
+
+describe('the hole of a round', () => {
+  /** An even spread of draws, and the two ends of the range. */
+  const draws = [...Array.from({ length: 60 }, (_, i) => i / 60), 1 - Number.EPSILON];
+  const all = HOLES.map((_, hole) => hole);
+  const drawn = (last?: number) =>
+    [...new Set(draws.map((n) => drawHole(() => n, last)))].sort((a, b) => a - b);
+
+  it('can be any of them in the first round', () => {
+    expect(drawn()).toEqual(all);
+    for (let i = 0; i < 50; i++) {
+      const state = capGolf.initialState(1);
+      expect(state).toEqual(initialState(1, state.hole));
+      expect(all).toContain(state.hole);
+    }
+  });
+  it('can be any but the last one in a rematch, which starts afresh', () => {
+    for (const last of all) {
+      expect(drawn(last)).toEqual(all.filter((hole) => hole !== last));
+      const over = playMatch(1, last).at(-1)!;
+      const next = capGolf.rematchState(over, 1, () => 0);
+      expect(next).toEqual(initialState(1, last === 0 ? 1 : 0));
+    }
+  });
 });
 
 describe('the end of a match', () => {

@@ -1,7 +1,7 @@
 # Plan: Cap Golf
 
-Status: in progress, on `feature/cap-golf`. Two people can play it (2026-12-29). Next is choosing its holes, then a random
-one for each match, a check in Telegram, and the bot opponent.
+Status: in progress, on `feature/cap-golf`. Two people can play it (2026-12-29). Each round
+draws its hole. Next is choosing which holes stay, then a check in Telegram, and the bot opponent.
 
 The rules and how the numbers were chosen are in [cap-golf.md](../games/cap-golf.md). It is the third game on the
 [shared physics](caps-shared-physics.md) and the [shared slingshot](caps-shared-slingshot.md), after Cap Football and
@@ -16,24 +16,22 @@ The rules and how the numbers were chosen are in [cap-golf.md](../games/cap-golf
   of shots is `slingshot/playback.ts`, shared with Cap Sumo.
 - **Chat and database:** `/golf`, its messages, and the migration `20261229113243_cap_golf.sql`, which didn't change with
   the ball.
+- **A random hole for each round,** never the last round's again: `drawHole`, and `rematchState`, which any engine can
+  define for a rematch that depends on the round before.
 - **Browser tests,** `golf.browser.ts`, and a Lab for two phones, `lab.ts`, both in `apps/video-capture`.
 
 ## 1. Settle the holes and the rules
 
 Matches on each of the six holes, in the Labs, to choose which stay. About 10 of them with another person on a phone, for the [open questions](../games/cap-golf.md#open-questions). If the
-numbers change, repeat the simulations and record the shots again.
+numbers change, repeat the simulations and record the shots again. Until then `/golf` draws from all six. Matches save
+their hole by its place in the list, so taking one out needs care with the matches already saved.
 
-## 2. A random hole for each match
+## 2. Telegram, between two people
 
-The server draws one for each round, rematches included, and saves it in the state, so both players get the same. If it
-can be done simply, never the last round's again. Today `/golf` always plays the first one (`index.ts`).
-
-## 3. Telegram, between two people
-
-With the test bot and two accounts, on iPhone and Android: a whole match, a rematch, a piece in the water, the other's
+With the test bot and two accounts, on iPhone and Android: a whole match, a rematch on another hole, a piece in the water, the other's
 ball holed, the last shot, closing and reopening, and the result in the chat.
 
-## 4. The bot opponent
+## 3. The bot opponent
 
 Easy, Normal and Hard, as [ADR 0005](../adr/0005-play-vs-bot.md) asks of every game. The invitation, the levels and the
 rematch follow from the engine having a `chooseMove`, and the screen already highlights the bot's cap.
@@ -47,7 +45,7 @@ rematch follow from the engine having a `chooseMove`, and the screen already hig
   of timed.
 - With it, a Lab against the bot, and its time on the server.
 
-## 5. Release
+## 4. Release
 
 The migration goes first, then the code ([deploy.md](../deploy.md)). If `BOT_GAMES_ANNOUNCED` isn't set in production,
 the game is shown to everyone as soon as it is deployed. **To undo it,** hide it with `BOT_GAMES_ANNOUNCED`. Don't remove

@@ -120,7 +120,8 @@ export function nextRound<State extends TurnState, Move, MoveError extends strin
   rng: () => number = Math.random,
 ): SaveInput<State> {
   const round = game.round + 1;
-  const initial = engine.initialState(startingSeat(round));
+  const starting = startingSeat(round);
+  const initial = engine.rematchState?.(game.state, starting, rng) ?? engine.initialState(starting);
   // Vs bot the person is seat 0 and the bot seat 1.
   const alone = awaitingSeats(engine, initial).every((seat) => seat === 1);
   const { state, moves } = alone

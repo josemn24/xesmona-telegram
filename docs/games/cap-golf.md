@@ -2,8 +2,8 @@
 
 - **Status:** two people can play it with `/golf` (2026-12-29), on `feature/cap-golf` only: it isn't released, or tried in
   Telegram yet, and it has no bot opponent ([plan](../plans/cap-golf.md)). It was tried and liked in the Lab.
-  The numbers are first values from simulations and can still change. There are six holes, but `/golf` always plays the
-  first one: the others are only in the Labs, to choose which stay.
+  The numbers are first values from simulations and can still change. Each round is played on
+  one of six holes, drawn at random; which of them stay is still to be chosen.
 - **Where:** invited to in the chat, played in the Mini App.
 - **Name:** "Cap Golf" is a working name. The art is our own, as in the other caps games.
 - **Telegram:** game type `cap-golf`, command `/golf`, callback prefix `cg`.
@@ -28,7 +28,8 @@ ball. **The first ball in the hole wins.**
 
 ## The holes
 
-A match is played on one hole. The board is 600 × 1000 units, the size of Cap Football's pitch, and both players see it
+A match is played on one hole. The server draws it for each round, all equally likely, and saves it in the state, so
+both players get the same. A rematch never repeats the hole of the round before. The board is 600 × 1000 units, the size of Cap Football's pitch, and both players see it
 the same way round. The right half always mirrors the left one. Caps have a radius of 32 and balls of 18, as in Cap
 Football. Caps start at (240, 890) and (360, 890), and balls at (250, 800) and (350, 800).
 

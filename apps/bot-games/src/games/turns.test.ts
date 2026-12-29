@@ -1,6 +1,7 @@
 // The turn logic without a database: the save it builds, the refusals, and the bot's reply.
 // Saving itself is covered by the *.db.test.ts suites.
 import type { GameEngine, Seat, TurnState } from '@xesmona/games';
+import { capGolf, type State as GolfState } from '@xesmona/games/cap-golf';
 import { capSumo } from '@xesmona/games/cap-sumo';
 import { caps } from '@xesmona/games/caps';
 import type { ClockSnapshot } from '@xesmona/games/api';
@@ -68,6 +69,18 @@ describe('nextRound', () => {
       expect(opened.state).toMatchObject({ starting: 1 });
     },
   );
+
+  it('draws another hole for a rematch of Cap Golf, and saves it', () => {
+    const ended = { ...capGolf.initialState(0), hole: 2, shots: 5 };
+    const game = gameOf<GolfState>(ended, { status: 'finished', round: 0 });
+    const holes = [0, 0.2, 0.4, 0.6, 0.8].map((n) => {
+      const saved = nextRound(capGolf, game, () => n);
+      expect(saved).toMatchObject({ round: 1, moves: [], status: 'playing' });
+      expect(saved.state).toMatchObject({ starting: 1, turn: 1, shots: 0, last: null });
+      return saved.state.hole;
+    });
+    expect(holes).toEqual([0, 1, 3, 4, 5]);
+  });
 
   it('plays no move between two people', () => {
     const game = gameOf(board('xxxoo....', 1), { status: 'finished', round: 0 });

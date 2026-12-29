@@ -2,7 +2,7 @@
 // wins. Everything is at rest between turns.
 import { distance2 } from '../discs';
 import { roundedVector } from '../discs/shot';
-import { other, type MoveResult, type Outcome, type Seat } from '../engine';
+import { other, pick, type MoveResult, type Outcome, type Seat } from '../engine';
 import { HOLES } from './holes';
 import {
   DEFAULTS,
@@ -50,6 +50,13 @@ export const initialState = (starting: Seat, hole = 0): State => ({
   shots: 0,
   last: null,
 });
+
+/** Draws the hole of a new round: any of them, but never `last`, the one of the round before. */
+export const drawHole = (rng: () => number, last?: number) =>
+  pick(
+    HOLES.map((_, hole) => hole).filter((hole) => hole !== last),
+    rng,
+  );
 
 /** The hole a match is played on. */
 export const holeOf = ({ hole }: Pick<State, 'hole'>) => HOLES[hole]!;

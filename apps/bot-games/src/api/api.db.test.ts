@@ -285,7 +285,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
   });
 
   it('plays Cap Golf to the end, with the last shot of whoever didn’t start', async () => {
-    // Ada started, and her cap and her ball are in line with the hole.
+    // Ada started, and her cap and her ball are in line with the first hole.
     const game = await createGame<GolfState>(db, {
       statePublic: false,
       botId: 'games',
@@ -295,6 +295,7 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       mode: 'pvp',
       state: {
         ...capGolf.initialState(0),
+        hole: 0,
         pieces: [
           { x: 300, y: 330 },
           { x: 500, y: 900 },
