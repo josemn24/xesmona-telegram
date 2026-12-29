@@ -81,7 +81,8 @@ function nearestOn({ from, to }: Wall, p: Point): Point {
   return { x: from.x + x * t, y: from.y + y * t };
 }
 
-const touches = (wall: Wall, p: Point) => distance2(p, nearestOn(wall, p)) < square(CAP + WALL);
+export const touches = (wall: Wall, p: Point, radius = CAP) =>
+  distance2(p, nearestOn(wall, p)) < square(radius + WALL);
 
 /** Whether a cap can lie there: on the board, clear of walls, water and the hole. */
 export function canRest(p: Point, hole: Hole, tuning: Tuning = DEFAULTS): boolean {
@@ -109,28 +110,29 @@ export function teeFor({ tee }: Hole, rival: Point | null): Point {
   throw new Error('No room on the tee');
 }
 
-function hitEdges(p: Disc, bounce: number) {
-  if (p.x < CAP) {
-    p.x = CAP;
+export function hitEdges(p: Disc, bounce: number) {
+  const { radius } = p;
+  if (p.x < radius) {
+    p.x = radius;
     p.vx = Math.abs(p.vx) * bounce;
   }
-  if (p.x > WIDTH - CAP) {
-    p.x = WIDTH - CAP;
+  if (p.x > WIDTH - radius) {
+    p.x = WIDTH - radius;
     p.vx = -Math.abs(p.vx) * bounce;
   }
-  if (p.y < CAP) {
-    p.y = CAP;
+  if (p.y < radius) {
+    p.y = radius;
     p.vy = Math.abs(p.vy) * bounce;
   }
-  if (p.y > HEIGHT - CAP) {
-    p.y = HEIGHT - CAP;
+  if (p.y > HEIGHT - radius) {
+    p.y = HEIGHT - radius;
     p.vy = -Math.abs(p.vy) * bounce;
   }
 }
 
-function hitWall(p: Disc, wall: Wall, bounce: number) {
+export function hitWall(p: Disc, wall: Wall, bounce: number) {
   const q = nearestOn(wall, p);
-  const gap = CAP + WALL;
+  const gap = p.radius + WALL;
   const d2 = distance2(p, q);
   if (d2 >= gap * gap) return;
   let x = p.x - q.x,

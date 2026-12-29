@@ -4,10 +4,7 @@ import type { Seat } from '@xesmona/games';
 import {
   CAP,
   DEFAULTS,
-  HEIGHT,
   MAX_SHOT,
-  WALL,
-  WIDTH,
   teeFor,
   type Caps,
   type Hole,
@@ -17,11 +14,9 @@ import { Guide } from '../slingshot/PullGuide';
 import { Token, TokenDefs } from '../slingshot/Token';
 import { useSlingshot } from '../slingshot/useSlingshot';
 import { SHOTS, contactOf } from './aim';
+import { Ground, VIEW } from './Ground';
 import type { Dropping } from './replay';
 import './golf.css';
-
-/** The drawing, with a 16-unit margin for the edge around the board. */
-const VIEW = { left: -16, top: -16, width: WIDTH + 32, height: HEIGHT + 32 };
 
 interface Props {
   hole: Hole;
@@ -70,68 +65,10 @@ export function Course({
       >
         <defs>
           <TokenDefs />
-          <pattern id="golf-grass" width="200" height="200" patternUnits="userSpaceOnUse">
-            <rect width="200" height="200" fill="#5fa655" />
-            <rect width="200" height="100" fill="#69b05e" />
-          </pattern>
-          <radialGradient id="golf-cup">
-            <stop stopColor="#0a1209" />
-            <stop offset=".8" stopColor="#152113" />
-            <stop offset="1" stopColor="#2b3f27" />
-          </radialGradient>
         </defs>
-        <rect x="-16" y="-16" width={WIDTH + 32} height={HEIGHT + 32} rx="20" fill="#7a4d2b" />
-        <rect width={WIDTH} height={HEIGHT} fill="url(#golf-grass)" />
-        {hole.sand.map(({ left, top, right, bottom }) => (
-          <rect
-            key={`${left} ${top}`}
-            x={left}
-            y={top}
-            width={right - left}
-            height={bottom - top}
-            fill="#ecd59a"
-            stroke="#cdb06d"
-            strokeWidth="4"
-          />
-        ))}
-        {hole.water.map(({ left, top, right, bottom }) => (
-          <rect
-            key={`${left} ${top}`}
-            x={left}
-            y={top}
-            width={right - left}
-            height={bottom - top}
-            fill="#3a8fcb"
-            stroke="#2a6d9f"
-            strokeWidth="4"
-          />
-        ))}
-        <circle cx={hole.tee.x} cy={hole.tee.y} r={CAP + 8} fill="#fff" opacity=".22" />
-        <circle
-          cx={hole.cup.x}
-          cy={hole.cup.y}
-          r={cup}
-          fill="url(#golf-cup)"
-          stroke="#f4f8ee"
-          strokeWidth="4"
-          data-cup=""
-        />
-        {hole.walls.map(({ from, to }) => {
-          const line = { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
-          return (
-            <g key={`${from.x} ${from.y}`} strokeLinecap="round">
-              <line
-                {...line}
-                transform="translate(0 7)"
-                stroke="#1d3318"
-                strokeOpacity=".4"
-                strokeWidth={2 * WALL}
-              />
-              <line {...line} stroke="#7a4d2b" strokeWidth={2 * WALL} />
-              <line {...line} stroke="#a8703f" strokeWidth={WALL} />
-            </g>
-          );
-        })}
+        <Ground hole={hole} cup={cup}>
+          <circle cx={hole.tee.x} cy={hole.tee.y} r={CAP + 8} fill="#fff" opacity=".22" />
+        </Ground>
         {drag?.move && origin && player !== null && (
           <Guide
             settings={undefined}
