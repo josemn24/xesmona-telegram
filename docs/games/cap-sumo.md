@@ -106,6 +106,10 @@ shots, which is Cap Football's without a ball, goals or timeouts.
 
 Before the bot shoots, its cap is highlighted for half a second.
 
+**The caps' look:** solid iron with an enamel centre, drawn by `IronToken.tsx`, because they move slower
+than Cap Football's and should look heavier. They keep its colours, marks and radius. The side that shows
+below a cap is only drawn: it doesn't count for hits or falls.
+
 **Haptics:** a light tap when a shot leaves and a heavier one when the first cap of a shot falls, felt
 as it falls. The rest are the shared ones (ADR 0017).
 

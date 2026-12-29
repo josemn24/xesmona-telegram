@@ -16,8 +16,8 @@ import {
 } from '@xesmona/games/cap-sumo';
 import { firstContact, type Shots } from '../slingshot/aim';
 import { Guide } from '../slingshot/PullGuide';
-import { Token, TokenDefs } from '../slingshot/Token';
 import { useSlingshot } from '../slingshot/useSlingshot';
+import { IronToken, IronTokenDefs } from './IronToken';
 import type { Falling } from './replay';
 import './sumo.css';
 
@@ -65,6 +65,10 @@ export function Platform({
   });
   const index = drag ? drag.seat * TEAM + drag.cap : -1;
   const origin = caps[index];
+  // From the top of the screen down: a cap covers the side of the one behind it.
+  const drawn = caps
+    .flatMap((p, i) => (p ? [{ p, i, seat: (i < TEAM ? 0 : 1) as Seat }] : []))
+    .sort((a, b) => (flipped ? b.p.y - a.p.y : a.p.y - b.p.y));
   // The board is turned for seat 1, but not the light on the caps.
   const upright = flipped ? 'rotate(180)' : undefined;
   return (
@@ -82,7 +86,7 @@ export function Platform({
         }
       >
         <defs>
-          <TokenDefs />
+          <IronTokenDefs />
           <radialGradient id="sumo-top">
             <stop stopColor="#f3dcae" />
             <stop offset=".75" stopColor="#e5c48b" />
@@ -131,33 +135,44 @@ export function Platform({
               limit={MAX_SHOT}
             />
           )}
-          {caps.map((p, i) => {
-            if (!p) return null;
-            const seat: Seat = i < TEAM ? 0 : 1;
-            return (
-              <g key={i} transform={`translate(${p.x} ${p.y})`} data-cap={i}>
-                {highlight === i ? (
-                  <g data-bot-highlight="">
-                    <circle r="53" fill="#fff" opacity=".35" />
-                    <circle r="42" stroke="#fff" strokeWidth="5" fill="none" />
+          {/* Below every cap, so that no ring crosses a cap next to it. */}
+          {onShoot &&
+            drawn.map(({ p, i, seat }) =>
+              seat !== player ? null : (
+                <g key={i} transform={`translate(${p.x} ${p.y})`}>
+                  <g transform={upright}>
+                    {index === i ? (
+                      <circle
+                        r="45"
+                        cy="4"
+                        fill="#fff"
+                        fillOpacity=".4"
+                        stroke="#fff"
+                        strokeWidth="4"
+                      />
+                    ) : (
+                      <g className="sumo-ready" fill="none">
+                        <circle r="42" cy="4" stroke="#1d2b4d" strokeWidth="6.5" opacity=".45" />
+                        <circle r="42" cy="4" stroke="#fffaf0" strokeWidth="3.5" />
+                      </g>
+                    )}
                   </g>
-                ) : index === i ? (
-                  <circle r="41" fill="#fff" fillOpacity=".4" stroke="#fff" strokeWidth="4" />
-                ) : seat === player && onShoot ? (
-                  <circle
-                    className="sumo-ready"
-                    r="38"
-                    fill="none"
-                    stroke="#1d2b4d"
-                    strokeWidth="3.5"
-                  />
-                ) : null}
-                <g transform={upright}>
-                  <Token seat={seat} />
                 </g>
+              ),
+            )}
+          {drawn.map(({ p, i, seat }) => (
+            <g key={i} transform={`translate(${p.x} ${p.y})`} data-cap={i}>
+              <g transform={upright}>
+                {highlight === i && (
+                  <g data-bot-highlight="">
+                    <circle r="55" cy="4" fill="#fff" opacity=".35" />
+                    <circle r="45" cy="4" stroke="#fff" strokeWidth="5" fill="none" />
+                  </g>
+                )}
+                <IronToken seat={seat} />
               </g>
-            );
-          })}
+            </g>
+          ))}
           {falling.map(({ index: i, x, y, progress }) => (
             <g
               key={i}
@@ -166,7 +181,7 @@ export function Platform({
               data-falling={i}
             >
               <g transform={upright}>
-                <Token seat={i < TEAM ? 0 : 1} />
+                <IronToken seat={i < TEAM ? 0 : 1} />
               </g>
             </g>
           ))}

@@ -1,8 +1,8 @@
-// A cap, as every caps game draws it.
+// Cap Football's cap, and the seats' colours and marks, which every caps game shares.
 import type { Seat } from '@xesmona/games';
 import { memo } from 'react';
 
-/** The caps' radius in every caps game, in board units. */
+/** The cap's radius, in board units. */
 const RADIUS = 32;
 
 export const colours = ['#3099ff', '#ff8a36'] as const;
@@ -31,6 +31,15 @@ export function TokenDefs() {
   );
 }
 
+/** The white mark that tells a seat's caps apart without their colour. */
+export function Mark({ seat }: { seat: Seat }) {
+  return seat === 0 ? (
+    <path d="M-13 12L-3 -12H4L-6 12ZM-2 12L8 -12H15L5 12Z" fill="#fff" />
+  ) : (
+    <path d="M0 -15L14 0L0 15L-14 0ZM0 -6L-5 0L0 6L5 0Z" fillRule="evenodd" fill="#fff" />
+  );
+}
+
 /** One cap in a seat's colours, centred on the origin. */
 export const Token = memo(function Token({ seat }: { seat: Seat }) {
   return (
@@ -45,11 +54,7 @@ export const Token = memo(function Token({ seat }: { seat: Seat }) {
         strokeWidth="2.2"
       />
       <path d="M-19 -9Q0 -30 19 -9Q0 -16 -19 -9" fill="#fff" opacity=".28" />
-      {seat === 0 ? (
-        <path d="M-13 12L-3 -12H4L-6 12ZM-2 12L8 -12H15L5 12Z" fill="#fff" />
-      ) : (
-        <path d="M0 -15L14 0L0 15L-14 0ZM0 -6L-5 0L0 6L5 0Z" fillRule="evenodd" fill="#fff" />
-      )}
+      <Mark seat={seat} />
     </>
   );
 });
