@@ -1,4 +1,4 @@
-import { BALL, type Frame } from '@xesmona/games/ball-golf';
+import { BALL, type Frame } from '@xesmona/games/cap-golf';
 import { BALL as FOOTBALL } from '@xesmona/games/caps';
 import { expect, it } from 'vitest';
 import { roll } from '../caps/roll';

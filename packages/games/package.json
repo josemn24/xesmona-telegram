@@ -14,7 +14,6 @@
     "./caps": "./src/caps/index.ts",
     "./cap-sumo": "./src/cap-sumo/index.ts",
     "./cap-golf": "./src/cap-golf/index.ts",
-    "./ball-golf": "./src/ball-golf/index.ts",
     "./caps/reference": "./src/caps/reference.ts",
     "./api": "./src/api.ts",
     "./clock": "./src/clock.ts"

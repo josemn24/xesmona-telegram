@@ -284,9 +284,8 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
     expect(won.seats).toEqual([0]);
   });
 
-  it('plays Cap Golf on alone once a player has finished the hole, to the end', async () => {
-    // The last hole: Ada is about to finish it, and Ben has a shot to go after her.
-    const near = { x: 300, y: 210 };
+  it('plays Cap Golf to the end, with the last shot of whoever didn’t start', async () => {
+    // Ada started, and her cap and her ball are in line with the hole.
     const game = await createGame<GolfState>(db, {
       statePublic: false,
       botId: 'games',
@@ -296,11 +295,11 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       mode: 'pvp',
       state: {
         ...capGolf.initialState(0),
-        hole: 2,
-        caps: [near, { x: 120, y: 800 }],
-        strokes: [
-          [2, 3, 1],
-          [2, 3, 6],
+        pieces: [
+          { x: 300, y: 330 },
+          { x: 500, y: 900 },
+          { x: 300, y: 270 },
+          { x: 500, y: 700 },
         ],
       },
       players: [
@@ -320,108 +319,25 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       if (res.ok) version++;
       return res;
     };
-    expect((await send(CY, { dx: 0, dy: -300 })).status).toBe(403);
+    expect((await send(CY, { dx: 0, dy: -500 })).status).toBe(403);
     // Too much power, and a cap to choose, which this game doesn't have.
     for (const move of [
       { dx: 0, dy: -1001 },
-      { cap: 0, dx: 0, dy: -300 },
+      { cap: 0, dx: 0, dy: -500 },
     ])
       expect((await send(ADA, move)).status).toBe(422);
-    const holed = await send(ADA, { dx: 0, dy: -300 });
+    const holed = await send(ADA, { dx: 0, dy: -500 });
     expect(await holed.json()).toMatchObject({
       status: 'playing',
-      state: { finished: [true, false], turn: 1, caps: [null, {}] },
+      state: { turn: 1, shots: 1, pieces: [{}, {}, null, {}] },
     });
-    // Ben plays on alone.
-    expect((await send(ADA, { dx: 0, dy: -300 })).status).toBeGreaterThanOrEqual(400);
-    expect(await (await send(BEN, { dx: 40, dy: 0 })).json()).toMatchObject({
-      status: 'playing',
-      state: { turn: 1 },
-    });
+    expect((await send(ADA, { dx: 0, dy: -500 })).status).toBeGreaterThanOrEqual(400);
     expect(await (await send(BEN, { dx: 40, dy: 0 })).json()).toMatchObject({
       status: 'finished',
       result: 'win',
       winnerSeat: 0,
-      state: {
-        strokes: [
-          [2, 3, 2],
-          [2, 3, 8],
-        ],
-        recent: [{ seat: 0 }, { seat: 1 }, { seat: 1 }],
-      },
+      state: { shots: 2, last: { seat: 1, dx: 40, dy: 0 } },
     });
-  });
-
-  it('saves a Cap Golf shot with every shot the bot takes after it', async () => {
-    /** Ada, vs bot, shoots `dy` straight up or down from `state`, and what is saved with it. */
-    const shoot = async (state: Partial<GolfState>, dy: number) => {
-      const game = await createGame<GolfState>(db, {
-        statePublic: false,
-        botId: 'games',
-        gameType: capGolf.type,
-        createdBy: ADA.id,
-        status: 'playing',
-        mode: 'vs_bot',
-        botLevel: 'normal',
-        state: { ...capGolf.initialState(0), ...state },
-        players: [
-          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
-          { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME },
-        ],
-      });
-      if (!game) throw Error('no game');
-      created.push(game.id);
-      const res = await app.request(`/cap-golf/${game.id}/moves`, {
-        method: 'POST',
-        headers: { ...auth(ADA), 'content-type': 'application/json' },
-        body: JSON.stringify({ version: 0, move: { dx: 0, dy } }),
-      });
-      expect(res.status).toBe(200);
-      const { data } = await db.from('game_moves').select('seat').eq('game_id', game.id);
-      return {
-        snapshot: (await res.json()) as GameSnapshot<GolfState>,
-        seats: data?.map((m) => m.seat).sort(),
-      };
-    };
-    const open = await shoot({}, -100);
-    expect(open.snapshot).toMatchObject({
-      status: 'playing',
-      state: { shots: 2, turn: 0, recent: [{ seat: 0 }, { seat: 1 }] },
-    });
-    expect(open.seats).toEqual([0, 1]);
-
-    // Ada holes: the bot finishes the hole alone, and starts the next one.
-    const holed = await shoot({ caps: [{ x: 430, y: 240 }, null] }, -300);
-    const { state } = holed.snapshot;
-    expect(state).toMatchObject({ hole: 1, turn: 0, finished: [false, false] });
-    expect(state.strokes[0]).toEqual([1, 0, 0]);
-    const [alone, next] = state.strokes[1];
-    expect(alone).toBeGreaterThan(0);
-    expect(next).toBe(1);
-    expect(state.shots).toBe(1 + alone! + 1);
-    // All of them, for the Mini App to play.
-    expect(state.recent.map((shot) => [shot.seat, shot.hole])).toEqual([
-      [0, 0],
-      ...Array.from({ length: alone! }, () => [1, 0]),
-      [1, 1],
-    ]);
-    expect(holed.seats).toEqual([0, ...Array.from({ length: alone! + 1 }, () => 1)]);
-
-    // The bot had finished the last hole: Ada's shot ends the match, and the bot doesn't reply.
-    const won = await shoot(
-      {
-        hole: 2,
-        caps: [{ x: 300, y: 210 }, null],
-        finished: [false, true],
-        strokes: [
-          [2, 3, 1],
-          [2, 4, 3],
-        ],
-      },
-      -300,
-    );
-    expect(won.snapshot).toMatchObject({ status: 'finished', winnerSeat: 0, state: { shots: 1 } });
-    expect(won.seats).toEqual([0]);
   });
 
   describe('moves', () => {

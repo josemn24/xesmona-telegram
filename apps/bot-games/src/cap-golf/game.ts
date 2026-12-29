@@ -1,6 +1,6 @@
 // Cap Golf: invited to in the chat, played in the Mini App (docs/games/cap-golf.md).
 import { BOT_LEVEL_NAMES, other, startingSeat, type Seat } from '@xesmona/games';
-import { capGolf, totalOf, type State } from '@xesmona/games/cap-golf';
+import { SHOT_LIMIT, capGolf, isHoled, type State } from '@xesmona/games/cap-golf';
 import { miniAppGameKeyboard, type ChatGame } from '../games/invitations';
 import type { Game } from '../games/model';
 
@@ -20,16 +20,22 @@ export function gameText(game: Game<State>): string {
   const title = `Cap Golf${round}\n${mark(first)} ${name(first)} vs ${mark(second)} ${name(second)}`;
   if (game.status === 'expired') return `${title}\n\nThis game expired: nobody played for a week.`;
   if (game.status !== 'finished')
-    return `${title}\n\nThree holes: get your cap in with the fewest shots.`;
-  const shots = (seat: Seat) => totalOf(game.state, seat);
-  const tally = `Shots: ${mark(first)} ${shots(first)} – ${shots(second)} ${mark(second)}`;
+    return `${title}\n\nHit your ball with your cap. The first ball in the hole wins.`;
+  const { shots } = game.state;
+  const holed = [first, second].filter((seat) => isHoled(game.state, seat));
+  const how =
+    holed.length === 2
+      ? 'Both balls went in.'
+      : holed.length === 1
+        ? `${mark(holed[0]!)} The ball went in after ${shots} ${shots === 1 ? 'shot' : 'shots'}.`
+        : `No ball went in after ${SHOT_LIMIT} shots each, so the nearest one decides.`;
   const result =
     game.winnerSeat === null
       ? 'Draw! 🤝'
       : player(game.winnerSeat)?.kind === 'bot'
         ? 'The bot wins! 🤖'
         : `${name(game.winnerSeat)} wins! 🎉`;
-  return `${title}\n\n${tally}\n${result}`;
+  return `${title}\n\n${how}\n${result}`;
 }
 
 export const capGolfGame: ChatGame<State> = {

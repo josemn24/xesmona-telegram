@@ -1,5 +1,6 @@
-// Cap Golf's caps, shots and walls for the shared slingshot.
+// Cap Golf's caps and shots for the shared slingshot.
 import {
+  BALL,
   CAP,
   HEIGHT,
   MAX_SHOT,
@@ -8,8 +9,8 @@ import {
   WIDTH,
   roundedShot,
   type Hole,
-  type Move,
-  type Point,
+  type Pieces,
+  type Shot,
 } from '@xesmona/games/cap-golf';
 import { firstContact, type Shots } from '../slingshot/aim';
 
@@ -21,8 +22,9 @@ export const SHOTS: Shots = {
   round: (cap, x, y, limit) => ({ cap, ...roundedShot(x, y, limit) }),
 };
 
-/** Where a cap shot from `from` first touches the other cap, a wall or the edge. */
-export function contactOf(hole: Hole, from: Point, rival: Point | null, { dx, dy }: Move) {
+/** Where the shooter's cap first touches the other cap, a ball, a wall or the edge. */
+export function contactOf(hole: Hole, pieces: Pieces, { seat, dx, dy }: Shot) {
+  const from = pieces[seat];
   const strength = Math.hypot(dx, dy);
   const ux = dx / strength,
     uy = dy / strength;
@@ -30,11 +32,14 @@ export function contactOf(hole: Hole, from: Point, rival: Point | null, { dx, dy
     ux === 0 ? Infinity : ((ux > 0 ? WIDTH - CAP : CAP) - from.x) / ux,
     uy === 0 ? Infinity : ((uy > 0 ? HEIGHT - CAP : CAP) - from.y) / uy,
   );
+  const others = pieces.flatMap((p, i) =>
+    p && i !== seat ? [{ ...p, radius: i < 2 ? CAP : BALL }] : [],
+  );
   return firstContact(
     from,
     { cap: 0, dx, dy },
     CAP,
-    rival ? [{ ...rival, radius: CAP }] : [],
+    others,
     edge,
     hole.walls.map((wall) => ({ ...wall, radius: WALL })),
   );

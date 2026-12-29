@@ -1,6 +1,6 @@
 // How a golf ball looks as it rolls: a white sphere with dimples and a stripe in its owner's colour.
 // It turns like Cap Football's ball, which is the same size.
-import { BALL, type Frame } from '@xesmona/games/ball-golf';
+import { BALL, type Frame } from '@xesmona/games/cap-golf';
 import { roll, type Skin } from '../caps/roll';
 
 type Vector = Skin[number][number];

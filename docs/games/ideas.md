@@ -214,6 +214,6 @@ Add one line each; promote to a section when someone commits to it.
 | Chess                 | Large state, rich move encoding, many draw rules |
 | Cap Football          | Continuous moves, physics, replaying a shot      |
 | Cap Sumo              | Physics shared between games, pieces that leave  |
-| Cap Golf              | Maps, ground types, several holes per round      |
+| Cap Golf              | Ground types, a ball each, a last shot to draw   |
 | Petanque              | Turn order set by distance, two kinds of throw   |
 | Cap Race              | Tracks, undoing a shot that leaves the track     |

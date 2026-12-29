@@ -1,14 +1,7 @@
 // The games' Labs, open to phones on the same Wi-Fi, and a Cap Golf match on the real match screen,
-// between two of them or against the bot (docs/games/cap-golf.md). The match is kept in memory: no database or
-// Telegram, and anyone on the network can play. For development only.
-import {
-  BOT_LEVELS,
-  BOT_LEVEL_NAMES,
-  other,
-  startingSeat,
-  type BotLevel,
-  type Seat,
-} from '@xesmona/games';
+// between two of them (docs/games/cap-golf.md). The match is kept in memory: no database or Telegram,
+// and anyone on the network can play. For development only.
+import { other, startingSeat, type Seat } from '@xesmona/games';
 import {
   SERVER_TIME_HEADER,
   type GameBroadcast,
@@ -16,7 +9,15 @@ import {
   type MoveRequest,
   type SessionResponse,
 } from '@xesmona/games/api';
-import { capGolf, totalOf, type State } from '@xesmona/games/cap-golf';
+import {
+  HOLES,
+  ballOf,
+  capGolf,
+  holeOf,
+  initialState,
+  isHoled,
+  type State,
+} from '@xesmona/games/cap-golf';
 import { createServer, type IncomingMessage } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -30,18 +31,14 @@ const MATCH_URL = `http://127.0.0.1:${MATCH_PORT}`;
 const GAME_ID = '00000000-0000-4000-8000-000000000002';
 const NAMES = ['Blue', 'Orange'] as const;
 const SEATS = [0, 1] as const;
-/** The bot's seat when one person plays against it. */
-const BOT = 1;
 
 let round = 0;
-/** The bot's level, or null in a match for two. */
-let level: BotLevel | null = null;
 let state: State = capGolf.initialState(startingSeat(round));
 // Higher than any before a restart, so that a page left open still takes the updates.
 let version = Math.floor(Date.now() / 1000);
 /** When the first shot of the match arrived. */
 let startedAt = 0;
-/** Shots of this match that moved the other player's cap. */
+/** Shots of this match that moved the other player's ball. */
 let hits = 0;
 const results: string[] = [];
 const listeners = new Map<object, (payload: GameBroadcast<State>) => void>();
@@ -52,8 +49,8 @@ function snapshot(you: Seat | null): GameSnapshot<State> {
     id: GAME_ID,
     gameType: capGolf.type,
     status: outcome ? 'finished' : 'playing',
-    mode: level ? 'vs_bot' : 'pvp',
-    botLevel: level,
+    mode: 'pvp',
+    botLevel: null,
     version,
     round,
     state,
@@ -61,8 +58,8 @@ function snapshot(you: Seat | null): GameSnapshot<State> {
     winnerSeat: outcome && outcome !== 'draw' ? outcome.winner : null,
     players: SEATS.map((seat) => ({
       seat,
-      kind: level && seat === BOT ? 'bot' : 'human',
-      displayName: level && seat === BOT ? 'Bot' : NAMES[seat],
+      kind: 'human',
+      displayName: NAMES[seat],
     })),
     you,
     clock: null,
@@ -88,39 +85,31 @@ function play(seat: Seat, value: unknown) {
   const move = capGolf.parseMove(value);
   const result = move && capGolf.applyMove(state, seat, move);
   if (!result?.ok) return false;
-  const rival = other(seat);
-  const from = state.caps[rival],
-    to = result.state.caps[rival];
+  const rival = ballOf(other(seat));
+  const from = state.pieces[rival],
+    to = result.state.pieces[rival];
   if (state.shots === 0) startedAt = Date.now();
-  if (from && result.state.hole === state.hole && (from.x !== to?.x || from.y !== to.y)) hits++;
+  if (from && (from.x !== to?.x || from.y !== to.y)) hits++;
   state = result.state;
   version++;
   const outcome = capGolf.outcome(state);
   if (outcome) {
     const winner = outcome === 'draw' ? 'Draw' : `${NAMES[outcome.winner]} wins`;
     const minutes = ((Date.now() - startedAt) / 60_000).toFixed(1);
-    const score = `${totalOf(state, 0)}–${totalOf(state, 1)}`;
+    const holed = isHoled(state, 0) || isHoled(state, 1);
     results.push(
-      `${level ? `Bot, ${BOT_LEVEL_NAMES[level]}: ` : ''}${winner} ${score} · ${NAMES[state.starting]} started · ${hits} shots moved the other cap · ${minutes} min`,
+      `${holeOf(state).name}: ${winner}${holed ? '' : ' by distance'} · ${NAMES[state.starting]} started · ${state.shots} shots, ${hits} moved the other ball · ${minutes} min`,
     );
     console.log(`Match ${results.length}: ${results.at(-1)}`);
   }
   return true;
 }
 
-/** The bot shoots for as long as it has the turn, all in the same save (ADR 0015). */
-function botPlays() {
-  while (level && state.turn === BOT && !capGolf.outcome(state))
-    if (!play(BOT, capGolf.chooseMove(state, BOT, level))) throw new Error('Illegal bot shot');
-}
-
-function newMatch(against: BotLevel | null) {
-  level = against;
+function newMatch(hole: number) {
   round++;
   version++;
   hits = 0;
-  state = capGolf.initialState(startingSeat(round));
-  botPlays();
+  state = initialState(startingSeat(round), hole);
   broadcast();
 }
 
@@ -162,14 +151,11 @@ const home = () => `<!doctype html><html lang="en"><meta charset="utf-8">
   button { background: #3a4a5c } p, li { color: #a9bccd; line-height: 1.5 }
 </style>
 <h1>Cap Golf Lab</h1>
-<h2>Against the bot</h2>
-<form method="post" action="/api/bot">${BOT_LEVELS.map((l) => `<button name="level" value="${l}" style="background:#2f7d43">${BOT_LEVEL_NAMES[l]}</button>`).join('')}</form>
-<h2>Two people</h2>
-<p>One phone each: tap “New match”, then each choose a colour.</p>
-<form method="post" action="/api/new"><button>New match</button></form>
+<p>One phone each: choose a hole to start a match, then each choose a colour.</p>
+<form method="post" action="/api/new">${HOLES.map(({ name }, i) => `<button name="hole" value="${i}">${name}</button>`).join('')}</form>
 <a href="/api/play/0" style="background:#1769c2">Play as Blue</a>
 <a href="/api/play/1" style="background:#b8500f">Play as Orange</a>
-<p>${state.shots === 0 ? 'A match is ready to start.' : capGolf.outcome(state) ? 'The last match has ended.' : `${level ? 'A match against the bot' : 'A match for two'} is in progress. Starting another ends it.`}</p>
+<p>${state.shots === 0 ? `A match on “${holeOf(state).name}” is ready to start.` : capGolf.outcome(state) ? 'The last match has ended.' : `A match on “${holeOf(state).name}” is in progress. Starting another ends it.`}</p>
 <h2>Matches: ${results.length}</h2><ol>${results.map((r) => `<li>${r}</li>`).join('')}</ol>`;
 
 async function bodyOf(request: IncomingMessage) {
@@ -191,15 +177,10 @@ const server = createServer((request, response) => {
       response.writeHead(303, { location, 'cache-control': 'no-store' }).end();
     const path = new URL(request.url ?? '/', MATCH_URL).pathname;
     if (path === '/api/new' && request.method === 'POST') {
-      newMatch(null);
+      const hole = Number(new URLSearchParams(await bodyOf(request)).get('hole'));
+      if (!HOLES[hole]) return reply(422, { code: 'invalid_hole' });
+      newMatch(hole);
       return go('/api/');
-    }
-    if (path === '/api/bot' && request.method === 'POST') {
-      const chosen = new URLSearchParams(await bodyOf(request)).get('level');
-      const against = BOT_LEVELS.find((l) => l === chosen);
-      if (!against) return reply(422, { code: 'invalid_level' });
-      newMatch(against);
-      return go(pageOf(0));
     }
     if (path === '/api/play/0') return go(pageOf(0));
     if (path === '/api/play/1') return go(pageOf(1));
@@ -216,7 +197,6 @@ const server = createServer((request, response) => {
       const { version: seen, move } = JSON.parse(await bodyOf(request)) as MoveRequest;
       if (seen !== version) return reply(409, { code: 'stale' });
       if (seat === null || !play(seat, move)) return reply(422, { code: 'invalid_move' });
-      botPlays();
       broadcast();
     }
     return reply(200, snapshot(seat));

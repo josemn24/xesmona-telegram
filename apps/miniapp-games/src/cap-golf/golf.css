@@ -28,23 +28,26 @@
     opacity: 0.35;
   }
 }
+/* The water barely moves. */
+.golf-waves {
+  animation: golf-waves 3.5s ease-in-out infinite alternate;
+}
+@keyframes golf-waves {
+  from {
+    transform: translateX(-5px);
+  }
+  to {
+    transform: translateX(5px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .golf-waves {
+    animation: none;
+  }
   .golf-ready {
     animation: none;
   }
   .golf-board {
     transition: none;
-  }
-}
-.golf-card {
-  position: absolute;
-  inset: 50% 1.5rem auto;
-  transform: translateY(-50%);
-  animation: golf-card 200ms ease-out;
-  pointer-events: none;
-}
-@keyframes golf-card {
-  from {
-    opacity: 0;
   }
 }

@@ -8,7 +8,6 @@ import { screenLoader, type GameScreen } from './games/screens';
 const Lab = import.meta.env.DEV ? lazy(() => import('./caps/Lab')) : null;
 const SumoLab = import.meta.env.DEV ? lazy(() => import('./cap-sumo/Lab')) : null;
 const GolfLab = import.meta.env.DEV ? lazy(() => import('./cap-golf/Lab')) : null;
-const BallGolfLab = import.meta.env.DEV ? lazy(() => import('./ball-golf/Lab')) : null;
 
 export function App() {
   const startParam = useSignal(initData.startParam);
@@ -30,13 +29,6 @@ export function App() {
     return (
       <Suspense fallback={null}>
         <GolfLab />
-      </Suspense>
-    );
-  }
-  if (BallGolfLab && new URLSearchParams(location.search).has('ballGolfLab')) {
-    return (
-      <Suspense fallback={null}>
-        <BallGolfLab />
       </Suspense>
     );
   }

@@ -5,9 +5,8 @@ import type { Seat, TurnState } from '@xesmona/games';
 import type { GameSnapshot } from '@xesmona/games/api';
 import type { PresentationEvent } from '../games/useGame';
 
-type Caps = readonly ({ x: number; y: number } | null)[];
+type Pieces = readonly ({ x: number; y: number } | null)[];
 interface Board extends TurnState {
-  caps: Caps;
   /** Shots played in the round. */
   shots: number;
 }
@@ -17,8 +16,8 @@ interface Shot {
   cap?: number;
   dx: number;
   dy: number;
-  /** The caps before it. */
-  before: Caps;
+  /** What was on the board before it. */
+  before: Pieces;
 }
 
 /** The shot to play to reach `target`. */
@@ -40,6 +39,8 @@ export type Action<State, S> = PresentationEvent<State> | { type: 'complete'; sh
 
 /** What each game knows of its saved shots. */
 export interface SavedShots<State, S> {
+  /** What is on the board: the caps and, in Cap Golf, the balls. */
+  piecesOf: (state: State) => Pieces;
   last: (state: State) => S | null;
   /** The board before the only shot of a round. */
   beforeFirst: (state: State, shot: S) => State;
@@ -50,7 +51,7 @@ export interface SavedShots<State, S> {
   between: (from: State, to: State) => { shot: S; state: State }[] | null;
 }
 
-export const sameCaps = (a: Caps, b: Caps) =>
+export const samePieces = (a: Pieces, b: Pieces) =>
   a.length === b.length && a.every((p, i) => p?.x === b[i]?.x && p?.y === b[i]?.y);
 
 const sameShot = (a: Shot | null, b: Shot | null) =>
@@ -60,7 +61,7 @@ const sameShot = (a: Shot | null, b: Shot | null) =>
   a.cap === b.cap &&
   a.dx === b.dx &&
   a.dy === b.dy &&
-  sameCaps(a.before, b.before);
+  samePieces(a.before, b.before);
 
 export function shotPlayback<State extends Board, S extends Shot>(saved: SavedShots<State, S>) {
   type Snapshot = GameSnapshot<State>;
@@ -113,7 +114,7 @@ export function shotPlayback<State extends Board, S extends Shot>(saved: SavedSh
         next.version === shown.version &&
         next.status === 'playing' &&
         next.state.shots === shown.state.shots &&
-        sameCaps(next.state.caps, shown.state.caps);
+        samePieces(saved.piecesOf(next.state), saved.piecesOf(shown.state));
       return open(unchanged ? { ...next, state: shown.state } : next);
     }
     if (recovering || next.status === 'expired') return open(next);

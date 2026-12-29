@@ -1,27 +1,25 @@
-import { other } from '@xesmona/games';
 import type { GameLookup } from '@xesmona/games/api';
 import {
-  HOLES,
   SHOT_LIMIT,
   capGolf,
-  totalOf,
+  holeOf,
+  isHoled,
+  isLastReply,
+  shotsOf,
   type Move,
-  type PlayedShot,
 } from '@xesmona/games/cap-golf';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { SESSION_EXPIRED } from '../games/errors';
 import { GameShell } from '../games/GameShell';
-import { isMyTurn, playerName } from '../games/status';
+import { isMyTurn } from '../games/status';
 import { useGame } from '../games/useGame';
 import { colours } from '../slingshot/Token';
 import { enterFullscreen, exitFullscreen, feel, tap } from '../telegram';
+import { initialSkins, type Skins } from './ball';
 import { Course } from './Course';
 import { enter, playback, type Snapshot } from './playback';
-import { Scorecard } from './Scorecard';
 import { ShotReplay } from './ShotReplay';
 
-/** How long both players' shots on a hole stay before the next one. */
-const CARD_MS = 2600;
 /** The limit is only worth mentioning when it is near. */
 const LAST_SHOTS = 3;
 
@@ -42,29 +40,21 @@ export default function CapGolfScreen({ snapshot }: { snapshot: GameLookup }) {
   }, []);
   const active = queue[0];
   const shot = active?.shot;
-  /** The shot that ended a hole, once it has played: its scorecard is on screen. */
-  const [carded, setCarded] = useState<PlayedShot>();
-  const card = active !== undefined && carded === shot;
-  const { you } = shown;
-  // The counters go up when a shot ends, and stay on the hole while its scorecard shows.
-  const state = card ? active.target.state : shown.state;
-  const hole = shot?.hole ?? state.hole;
+  // The counters go up when a shot ends.
+  const { you, state } = shown;
   const ready = !active && !recovering && !sending && isMyTurn(shown, outcome);
-  const names = [playerName(shown, 0), playerName(shown, 1)] as const;
-
-  const endsHole = active !== undefined && active.target.state.hole !== hole;
-  const onDone = useCallback(() => {
-    if (!shot) return;
-    if (endsHole) setCarded(shot);
-    else dispatch({ type: 'complete', shot });
-  }, [shot, endsHole]);
-  useEffect(() => {
-    if (!card || !shot) return;
-    const id = setTimeout(() => dispatch({ type: 'complete', shot }), CARD_MS);
-    return () => clearTimeout(id);
-  }, [card, shot]);
+  /** How the balls lie, so that each shot rolls them on from there. */
+  const [skins, setSkins] = useState(initialSkins);
+  const onDone = useCallback(
+    (left: Skins) => {
+      if (!shot) return;
+      setSkins(left);
+      dispatch({ type: 'complete', shot });
+    },
+    [shot],
+  );
   const watching = you === null;
-  // Felt when the cap drops, not when the result shows, unlike the shared haptics (ADR 0017).
+  // Felt when the ball drops, not when the result shows, unlike the shared haptics (ADR 0017).
   const onHoled = useCallback(() => {
     if (!watching) feel({ kind: 'moment', strength: 'heavy' });
   }, [watching]);
@@ -73,17 +63,20 @@ export default function CapGolfScreen({ snapshot }: { snapshot: GameLookup }) {
     void play(move);
   }
 
-  const place = `Hole ${hole + 1} of ${HOLES.length}`;
-  const left = you === null ? SHOT_LIMIT : SHOT_LIMIT - state.strokes[you][hole]!;
-  const hint = !ready
-    ? place
-    : state.shots < 2
-      ? 'Pull back your cap and release'
-      : left <= LAST_SHOTS
-        ? `${left} ${left === 1 ? 'shot' : 'shots'} left on this hole`
-        : state.finished[other(you!)]
-          ? `${place} · you finish it alone`
-          : place;
+  const left = SHOT_LIMIT - (you === null ? 0 : shotsOf(state, you));
+  const byDistance = outcome && !isHoled(state, 0) && !isHoled(state, 1);
+  const hint = outcome
+    ? byDistance && 'No ball went in: the nearest one wins'
+    : isLastReply(state)
+      ? ready
+        ? 'Last shot: hole your ball to draw'
+        : 'A ball is in: one last shot to draw'
+      : ready &&
+        (state.shots < 2
+          ? 'Pull back your cap to hit your ball'
+          : left <= LAST_SHOTS
+            ? `${left} ${left === 1 ? 'shot' : 'shots'} left`
+            : 'Your ball in the hole wins');
   return (
     <GameShell
       snapshot={shown}
@@ -92,21 +85,18 @@ export default function CapGolfScreen({ snapshot }: { snapshot: GameLookup }) {
       status={
         recovering
           ? 'Syncing the match…'
-          : card
-            ? `Hole ${hole + 1} finished`
-            : active
-              ? active.bot
-                ? 'Bot’s shot…'
-                : 'Shot in play…'
-              : undefined
+          : active
+            ? active.bot
+              ? 'Bot’s shot…'
+              : 'Shot in play…'
+            : undefined
       }
       channel={channel}
       notice={recovering || notice === SESSION_EXPIRED ? notice : undefined}
       seatColor={(seat) => colours[seat]}
       seatBelow={(seat) => (
         <span className="text-tg-hint text-xs font-normal tabular-nums" data-score={seat}>
-          This hole {state.strokes[seat][hole]} · Total{' '}
-          <strong className="text-tg-text">{totalOf(state, seat)}</strong>
+          Shots <strong className="text-tg-text">{shotsOf(state, seat)}</strong> of {SHOT_LIMIT}
         </span>
       )}
       immersive
@@ -124,38 +114,30 @@ export default function CapGolfScreen({ snapshot }: { snapshot: GameLookup }) {
               Refresh match
             </button>
           ) : (
-            !outcome &&
-            shown.status === 'playing' && (
-              <span className="text-tg-hint min-w-0 truncate text-xs">{hint}</span>
-            )
+            shown.status !== 'expired' &&
+            hint && <span className="text-tg-hint min-w-0 truncate text-xs">{hint}</span>
           )}
         </div>
       )}
     >
-      {active && !card ? (
+      {active ? (
         <ShotReplay
+          hole={holeOf(state)}
           // The server's answer replaces the target, but must not start the shot again.
           key={`${active.target.round}-${active.target.state.shots}`}
           shot={active.shot}
+          start={skins}
           bot={active.bot}
           onHoled={onHoled}
           onDone={onDone}
         />
       ) : (
         <Course
-          hole={HOLES[hole]!}
-          // Nobody is left on a hole that has ended.
-          caps={card ? [null, null] : state.caps}
+          hole={holeOf(state)}
+          pieces={state.pieces}
+          skins={skins}
           player={ready ? you : null}
           onShoot={ready ? shoot : undefined}
-        />
-      )}
-      {(card || outcome) && (
-        <Scorecard
-          title={card ? `Hole ${hole + 1} finished` : 'Final score'}
-          strokes={state.strokes}
-          holes={hole + 1}
-          names={names}
         />
       )}
     </GameShell>

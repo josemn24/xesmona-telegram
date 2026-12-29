@@ -1,74 +1,86 @@
-// Cap Golf's rules (docs/games/cap-golf.md): one cap each, the same three holes, the fewest shots
+// Cap Golf's rules (docs/games/cap-golf.md): a cap and a ball each, on one of the holes. The first ball in
 // wins. Everything is at rest between turns.
+import { distance2 } from '../discs';
 import { roundedVector } from '../discs/shot';
 import { other, type MoveResult, type Outcome, type Seat } from '../engine';
 import { HOLES } from './holes';
-import { DEFAULTS, MAX_SHOT, MIN_SHOT, simulate, type Caps, type Move, type Shot } from './physics';
+import {
+  DEFAULTS,
+  MAX_SHOT,
+  MIN_SHOT,
+  ballOf,
+  simulate,
+  type Move,
+  type Pieces,
+  type Shot,
+} from './physics';
 
-/** Most shots on a hole. Whoever takes them has finished it, holed or not. */
-export const SHOT_LIMIT = 8;
-/**
- * How many shots the state keeps for the replay. The most in one save (ADR 0015): the person's,
- * the bot's `SHOT_LIMIT` to finish the hole alone and its first on the next.
- */
-export const RECENT = SHOT_LIMIT + 2;
+/** Most shots each. Then the ball nearest to the hole wins. */
+export const SHOT_LIMIT = 12;
 
-type Pair<T> = readonly [T, T];
+/** The same on every hole: each cap behind its ball, and the balls near enough to be hit from the start. */
+export const START: Pieces = [
+  { x: 240, y: 890 },
+  { x: 360, y: 890 },
+  { x: 250, y: 800 },
+  { x: 350, y: 800 },
+];
 
 export interface State {
-  /** The hole being played, from 0. */
+  /** Its place in `HOLES`: the same one for the whole match. */
   hole: number;
-  caps: Caps;
-  /** Whether each seat has finished this hole. */
-  finished: Pair<boolean>;
-  /** Each seat's shots on each hole. */
-  strokes: Pair<readonly number[]>;
-  /** The seat that started the round. */
+  pieces: Pieces;
   starting: Seat;
   turn: Seat;
-  /** Shots played in the round. */
+  /** Shots played by both. */
   shots: number;
-  /** The last shots, oldest first, for the replay (ADR 0022). */
-  recent: readonly PlayedShot[];
+  /** The last shot and the board before it, for the replay (ADR 0022). */
+  last: PlayedShot | null;
 }
 export interface PlayedShot extends Shot {
-  hole: number;
-  /** The caps before it. The shooter's is null if it was its first shot, from the tee. */
-  before: Caps;
+  before: Pieces;
 }
 export type MoveError = 'finished' | 'not_your_turn' | 'invalid_move' | 'too_weak' | 'too_strong';
 
-/** The players take turns starting the holes. */
-export const starterOf = (hole: number, starting: Seat): Seat =>
-  hole % 2 === 0 ? starting : other(starting);
+export const initialState = (starting: Seat, hole = 0): State => ({
+  hole,
+  pieces: START,
+  starting,
+  turn: starting,
+  shots: 0,
+  last: null,
+});
 
-export function initialState(starting: Seat): State {
-  const none = HOLES.map(() => 0);
-  return {
-    hole: 0,
-    caps: [null, null],
-    finished: [false, false],
-    strokes: [none, none],
-    starting,
-    turn: starterOf(0, starting),
-    shots: 0,
-    recent: [],
-  };
-}
+/** The hole a match is played on. */
+export const holeOf = ({ hole }: Pick<State, 'hole'>) => HOLES[hole]!;
 
 /** A seat's shots in the round. */
-export const totalOf = ({ strokes }: Pick<State, 'strokes'>, seat: Seat) =>
-  strokes[seat].reduce((sum, n) => sum + n, 0);
+export const shotsOf = ({ shots, starting }: State, seat: Seat) =>
+  seat === starting ? Math.ceil(shots / 2) : Math.floor(shots / 2);
 
 /** An in-range vector as a move. */
 export const roundedShot = (x: number, y: number, limit = MAX_SHOT): Move =>
   roundedVector(x, y, MIN_SHOT, limit);
 
+/** Whether a seat's ball is in the hole. */
+export const isHoled = ({ pieces }: State, seat: Seat) => pieces[ballOf(seat)] === null;
+
+/** The starter's ball is in, and the other has one shot left to draw. */
+export const isLastReply = (state: State) =>
+  outcome(state) === null && isHoled(state, state.starting);
+
 export function outcome(state: State): Outcome {
-  // Between holes, `finished` is already false for the next one.
-  if (!state.finished[0] || !state.finished[1]) return null;
-  const a = totalOf(state, 0),
-    b = totalOf(state, 1);
+  const { pieces, starting, last, shots } = state;
+  const second = other(starting);
+  const first = isHoled(state, starting);
+  if (first && isHoled(state, second)) return 'draw';
+  if (isHoled(state, second)) return { winner: second };
+  // The starter always has the shot more: the other may answer it.
+  if (first) return last?.seat === starting ? null : { winner: starting };
+  if (shots < 2 * SHOT_LIMIT) return null;
+  const { cup } = holeOf(state);
+  const a = distance2(pieces[2]!, cup),
+    b = distance2(pieces[3]!, cup);
   return a === b ? 'draw' : { winner: a < b ? 0 : 1 };
 }
 
@@ -85,43 +97,15 @@ export function applyMove(
   const strength = dx * dx + dy * dy;
   if (strength < MIN_SHOT * MIN_SHOT) return { ok: false, reason: 'too_weak' };
   if (strength > MAX_SHOT * MAX_SHOT) return { ok: false, reason: 'too_strong' };
-
-  const { hole } = state;
-  const shot: PlayedShot = { seat, dx, dy, hole, before: state.caps };
-  const { end, drops } = simulate(HOLES[hole]!, state.caps, shot, tuning);
-  const count = (of: Seat) =>
-    of === seat ? state.strokes[of].map((n, i) => (i === hole ? n + 1 : n)) : state.strokes[of];
-  const strokes = [count(0), count(1)] as const;
-  const isDone = (of: Seat) =>
-    state.finished[of] ||
-    strokes[of][hole]! >= SHOT_LIMIT ||
-    drops.some((drop) => drop.seat === of && drop.into === 'hole');
-  const finished = [isDone(0), isDone(1)] as const;
-  const next = {
-    ...state,
-    strokes,
-    shots: state.shots + 1,
-    recent: [...state.recent, shot].slice(-RECENT),
-  };
-  if (finished[0] && finished[1] && hole + 1 < HOLES.length)
-    return {
-      ok: true,
-      state: {
-        ...next,
-        hole: hole + 1,
-        caps: [null, null],
-        finished: [false, false],
-        turn: starterOf(hole + 1, state.starting),
-      },
-    };
+  const last: PlayedShot = { seat, dx, dy, before: state.pieces };
   return {
     ok: true,
     state: {
-      ...next,
-      // Whoever reaches the shot limit without holing leaves the board too.
-      caps: [finished[0] ? null : end[0], finished[1] ? null : end[1]],
-      finished,
-      turn: finished[other(seat)] ? seat : other(seat),
+      ...state,
+      pieces: simulate(holeOf(state), state.pieces, last, tuning).end,
+      turn: other(seat),
+      shots: state.shots + 1,
+      last,
     },
   };
 }

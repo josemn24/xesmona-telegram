@@ -1,30 +1,40 @@
-import { DEFAULTS, HOLES, type PlayedShot, type Tuning } from '@xesmona/games/cap-golf';
+import { DEFAULTS, type Hole, type PlayedShot, type Tuning } from '@xesmona/games/cap-golf';
 import { useEffect, useMemo, useState } from 'react';
+import type { Skins } from './ball';
 import { Course } from './Course';
 import { replay, sample } from './replay';
 
 /**
- * Plays a shot on its hole. Mount it with a key of its own for each shot: a new object for the
- * same shot must not start it again.
+ * Plays a shot. Mount it with a key of its own for each one: a new object for the same shot must
+ * not start it again.
  */
 export function ShotReplay({
+  hole,
   shot,
+  start,
   tuning = DEFAULTS,
   bot = false,
   onHoled,
   onDone,
 }: {
+  hole: Hole;
   shot: PlayedShot;
+  /** How the balls lie before it. */
+  start: Skins;
   tuning?: Tuning;
   /** The bot's shot: its cap is highlighted first. */
   bot?: boolean;
-  /** A cap drops into the hole. */
+  /** A ball drops into the hole. */
   onHoled?: (() => void) | undefined;
-  onDone: () => void;
+  /** Told how it leaves the balls. */
+  onDone: (skins: Skins) => void;
 }) {
-  const run = useMemo(() => replay(shot, tuning, bot), [shot, tuning, bot]);
+  const run = useMemo(
+    () => replay(hole, shot, start, tuning, bot),
+    [hole, shot, start, tuning, bot],
+  );
   const [ms, setMs] = useState(0);
-  const shown = sample(run, ms);
+  const { done, skins, ...shown } = sample(run, ms);
   const holed = run.drops.some((d) => d.into === 'hole' && ms >= d.at);
   useEffect(() => {
     const start = performance.now();
@@ -38,15 +48,7 @@ export function ShotReplay({
     if (holed) onHoled?.();
   }, [holed, onHoled]);
   useEffect(() => {
-    if (shown.done) onDone();
-  }, [shown.done, onDone]);
-  return (
-    <Course
-      hole={HOLES[shot.hole]!}
-      cup={tuning.cup}
-      caps={shown.caps}
-      dropping={shown.dropping}
-      highlight={shown.highlight}
-    />
-  );
+    if (done) onDone(skins);
+  }, [done, skins, onDone]);
+  return <Course hole={hole} {...shown} skins={skins} cup={tuning.cup} />;
 }
