@@ -1,7 +1,6 @@
 # Plan: Five in a row
 
-Status: phases 1 to 3 built (2026-12-30) on `feature/five-in-a-row`, and phase 4 on `feature/five-in-a-row-telegram`, not
-released. After a first try, the opening rule and the
+Status: all four phases built (2026-12-30) on `feature/five-in-a-row`, not released. After a first try, the opening rule and the
 button to place were taken out; tapping well on a phone is still to be checked. The rules and the reasons
 are in [five-in-a-row.md](../games/five-in-a-row.md).
 
@@ -13,7 +12,7 @@ are in [five-in-a-row.md](../games/five-in-a-row.md).
 ```
 
 The main risk is hitting the right cell with a finger, so the board comes first. Phases 1 to 3 reach nobody: the Lab only
-exists in development. They go in one pull request, and phase 4 in another.
+exists in development. All four go in one pull request.
 
 ## 1. Design and board in the Lab
 
