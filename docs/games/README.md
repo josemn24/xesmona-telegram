@@ -24,7 +24,16 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 | Five in a row         | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#five-in-a-row)               |
 | Mills                 | Idea        | Mini App          | Not scheduled  | Minimax                             | [ideas.md](ideas.md#mills)                       |
 | Hex                   | Idea        | Mini App          | Not scheduled  | To be decided (MCTS for Hard)       | [ideas.md](ideas.md#hex)                         |
-| Chess                 | In progress | Mini App          | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [chess.md](chess.md)                             |
+| Chess                 | Implemented | Mini App          | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [chess.md](chess.md)                             |
+| La Escoba             | Idea        | Mini App          | Not scheduled  | Easy, Normal, Hard (card counting)  | [ideas.md](ideas.md#la-escoba)                   |
+| Parchís               | Idea        | Mini App          | Fits 6         | Heuristics                          | [ideas.md](ideas.md#parchís)                     |
+| Shedding card game    | Idea        | Mini App          | Not scheduled  | Simple heuristics                   | [ideas.md](ideas.md#shedding-card-game)          |
+| Blackjack             | Idea        | Single-player bot | Not scheduled  | None (fixed dealer rules)           | [ideas.md](ideas.md#blackjack)                   |
+| Dominoes              | Idea        | Mini App          | Not scheduled  | Heuristics, sampling for Hard       | [ideas.md](ideas.md#dominoes)                    |
+| Arriesgar o plantarse | Idea        | Chat or Mini App  | Fits 6         | Easy, Normal, Hard (optimal policy) | [ideas.md](ideas.md#arriesgar-o-plantarse)       |
+| Penalty shootout      | Idea        | Chat (inline kbd) | Not scheduled  | Random, pattern reading             | [ideas.md](ideas.md#penalty-shootout)            |
+| Picas y fijas         | Idea        | Mini App          | Not scheduled  | Easy, Normal, Hard (best split)     | [ideas.md](ideas.md#picas-y-fijas)               |
+| Mancala               | Idea        | Chat (inline kbd) | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [ideas.md](ideas.md#mancala)                     |
 
 Status meanings: **Implemented** = playable end to end; **Planned** = has a roadmap phase;
 **Designed** = has its own page, not built yet; **Idea** = worth keeping, no decision yet;
@@ -71,7 +80,7 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
   [ADR 0019](../adr/0019-competitive-mode.md)). A new Mini App game gets the mode by adding
   its preset there; Cap Sumo and Cap Golf have none yet.
 - **Naming.** Use generic or original names. Avoid trademarks: "Connect Four", "Quoridor",
-  "Barricade", "Battleship", "Soccer Stars".
+  "Barricade", "Battleship", "Soccer Stars", "UNO".
 
 ## Choosing the delivery for a new game
 

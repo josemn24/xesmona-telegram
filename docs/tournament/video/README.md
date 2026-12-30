@@ -98,8 +98,8 @@ The tournament's emblem, for the title and the closing screen. It works small an
 ![Poll poster with six options for the next game](references/04-next-game-poll.webp)
 
 The more relaxed side of the character, for the closing invitation. Its grid of framed cards also
-suits the games' scene. Chess, checkers, Hex and billiards aren't built: don't show them as
-tournament games.
+suits the games' scene. Checkers, Hex and billiards aren't built, and Chess isn't one of the
+tournament's games: don't show them as tournament games.
 
 ## Before producing it
 

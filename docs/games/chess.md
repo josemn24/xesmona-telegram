@@ -1,6 +1,9 @@
 # Chess
 
-- **Status:** in progress: two people can play it with `/chess`, or one against the bot on three levels (2026-12-30), with resigning and draw offers, and with clocks in a [competitive game](#competitive-mode), not released and not tried in Telegram yet. Built in phases ([plan](../plans/chess.md)).
+- **Status:** implemented and merged to `main` (2026-12-30): two people can play it with `/chess`, or one against the
+  [bot](#bot) on three levels, with resigning and draw offers, and with clocks in a
+  [competitive game](#competitive-mode). The checks in Telegram and on phones that aren't recorded are in the
+  [plan](../plans/chess.md).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Engine:** `packages/games/src/chess/`, type `chess`
 - **Bot handlers:** `apps/bot-games/src/chess/`, command `/chess`, callback prefix `ch`

@@ -1,8 +1,8 @@
 # Cap Sumo
 
-- **Status:** built (2026-12-28), casual matches against another person or the [bot](#bot); not released.
-  The first numbers were kept, but the [open questions](#open-questions) have no recorded answers yet, and
-  the full check in Telegram on phones is pending ([plan](../plans/cap-sumo.md),
+- **Status:** in production (2026-12-29) and working: casual matches against another person or the
+  [bot](#bot). The first numbers were kept. The answers to the [open questions](#open-questions)
+  and the full check on phones aren't recorded yet ([plan](../plans/cap-sumo.md),
   [the bot's](../plans/cap-sumo-bot.md)).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Name:** "Cap Sumo" is a working name. The art is our own, as in Cap Football.
@@ -173,5 +173,5 @@ For the play test:
 - Does the shrinking platform feel fair, and is the next edge clear?
 - Is a match the right length? The simulated ones have 10–11 seconds of movement plus the time to aim.
 - Does the player who falls behind still have a chance? In simulations, seldom.
-- Does it feel unfair that the second player, or the bot, always has the last shot before a shrink?
+- Does it feel unfair that the second player always has the last shot before a shrink?
 - Can a person beat Easy the first time? A script that always shot at the nearest rival lost its only match.

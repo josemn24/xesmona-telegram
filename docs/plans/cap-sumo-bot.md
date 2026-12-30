@@ -1,7 +1,7 @@
 # Plan: a bot for Cap Sumo
 
-Status: in progress (2026-12-28), on `feature/cap-sumo`. Built, with its docs. The play test, the full check
-in Telegram and CI are pending.
+Status: released with Cap Sumo (2026-12-29) and working in production. The play test of every level and the
+full check in Telegram aren't recorded.
 
 ## Context
 

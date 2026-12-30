@@ -1,11 +1,13 @@
 # Plan: Chess
 
-Status: the board, the rules and two players in Telegram are built (2026-12-30). The board was tried on a
-phone; the game in Telegram waits to be tried with the test bot. Resigning and draws, the first half of phase 4, and the bot, phase 5, are built too. The clock, the other half, is built (2026-12-30) and waits to be tried in Telegram. The rules are in [chess.md](../games/chess.md) and the technical
-decisions in [ADR 0026](../adr/0026-chess-rules-and-state.md).
+Status: all five phases are built and merged to `main` (2026-12-30), in
+[PR 37](https://github.com/josemn24/xesmona-telegram/pull/37) (the game, resigning and draws, and the bot) and
+[PR 38](https://github.com/josemn24/xesmona-telegram/pull/38) (the clock). The points without a tick below have no
+recorded result: the checks in Telegram and on phones, and the bot's time on the server. The rules are in
+[chess.md](../games/chess.md) and the technical decisions in [ADR 0026](../adr/0026-chess-rules-and-state.md).
 
-Chess is built little by little: the board, then the rules, and the bots last. Each phase leaves
-something to try, and the next one waits until it has been tried.
+Chess was planned little by little: the board, then the rules, and the bots last, each phase leaving
+something to try.
 
 ```
 0  Design                      docs
@@ -16,7 +18,7 @@ something to try, and the next one waits until it has been tried.
 5  The bot                     packages/games
 ```
 
-One branch and one pull request per phase, each passing `pnpm check`. Phases 1 and 2 reach nobody: the
+The plan was one pull request per phase; in the end there were two. Phases 1 and 2 reach nobody: the
 Lab only exists in development.
 
 ## 1. Board in the Lab
@@ -99,7 +101,7 @@ is to play on or leave it, so it is better not to announce it until then.
 
 - Resign, offer and accept a draw, in the engine and on the screen, with a confirmation. Built first: it
   doesn't depend on the clock.
-- The clock, built second (2026-12-30), with its tests:
+- The clock, built second (2026-12-30), with its tests. It needed the points below.
 - **Database:** `games_flag_is_win` in `supabase/schemas/10_games.sql` refused a draw on time, so the
   timeout would fail and be tried again every second. `games_flag_has_result` replaces it and allows one.
 - `ChessScreen` gives `GameShell` the clock, for the lobby and the clocks, and the board leaves room for

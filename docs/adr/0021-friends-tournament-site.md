@@ -2,7 +2,7 @@
 
 - Status: accepted (2026-12-10); revised 2026-12-23 (14, 16 or 18 players, 6 rounds, league matches
   playable until the league closes, Cap Football added), 2026-12-25 (casual by agreement) and 2026-12-27 (12 players also allowed: 12 signed up); site
-  merged to `main`, served at `/apps/tournament/`; drawn 2026-12-27, first round that day; launch still to do
+  merged to `main`, served at `/apps/tournament/`; drawn 2026-12-27, first round that day
 - Builds on: ADR 0001 (monorepo), ADR 0003 (Vite for Mini Apps), ADR 0019 (competitive mode)
 - Plan: [plans/friends-tournament.md](../plans/friends-tournament.md)
 

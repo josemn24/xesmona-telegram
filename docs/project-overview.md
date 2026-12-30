@@ -12,18 +12,20 @@ first game with a real engine of its own.
 
 Per-game rules, bots and ideas live in [games/](games/README.md); this is the summary.
 
-| Game                  | Where it's played         | What it's for                                                                                                                            |
-| --------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Tic-tac-toe           | Chat: 3×3 inline keyboard | MVP, also playable vs bot. Validates the bot, persistence, move versioning and concurrency without a Mini App.                           |
-| Four in a row         | Mini App                  | Trivial engine (7×6 with gravity): validates the full Mini App pipeline (`initData` → JWT → Realtime). First version of `GameEngine`.    |
-| Walls                 | Mini App                  | Pawn race and wall placement. Non-trivial engine; settles `GameEngine`.                                                                  |
-| Wall Race             | Mini App                  | Walls variant on a 9×11 board: both pawns start at the bottom and race to the top. Same engine, a second layout.                         |
-| Rock, paper, scissors | Chat: inline keyboard     | First game with simultaneous, hidden moves (ADR 0014).                                                                                   |
-| Dots and boxes        | Mini App                  | First game with extra turns (ADR 0015).                                                                                                  |
-| Sink the Fleet        | Mini App                  | First game with hidden information in the Mini App: clients get per-seat views (ADR 0016).                                               |
-| Cap Football          | Mini App                  | Physics and continuous moves, against a friend or the bot (ADR 0022), with formations and competitive mode (ADR 0023, 0024).             |
-| Cap Sumo              | Mini App                  | Push the other player's caps off a shrinking platform. Against a friend or the bot, on the shared caps physics. No competitive mode yet. |
-| Dice (planned)        | Mini App                  | Dice game with its own name and design (not "Barricade", a registered trademark). Not built yet: Phase 6.                                |
+| Game                  | Where it's played         | What it's for                                                                                                                             |
+| --------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Tic-tac-toe           | Chat: 3×3 inline keyboard | MVP, also playable vs bot. Validates the bot, persistence, move versioning and concurrency without a Mini App.                            |
+| Four in a row         | Mini App                  | Trivial engine (7×6 with gravity): validates the full Mini App pipeline (`initData` → JWT → Realtime). First version of `GameEngine`.     |
+| Walls                 | Mini App                  | Pawn race and wall placement. Non-trivial engine; settles `GameEngine`.                                                                   |
+| Wall Race             | Mini App                  | Walls variant on a 9×11 board: both pawns start at the bottom and race to the top. Same engine, a second layout.                          |
+| Rock, paper, scissors | Chat: inline keyboard     | First game with simultaneous, hidden moves (ADR 0014).                                                                                    |
+| Dots and boxes        | Mini App                  | First game with extra turns (ADR 0015).                                                                                                   |
+| Sink the Fleet        | Mini App                  | First game with hidden information in the Mini App: clients get per-seat views (ADR 0016).                                                |
+| Cap Football          | Mini App                  | Physics and continuous moves, against a friend or the bot (ADR 0022), with formations and competitive mode (ADR 0023, 0024).              |
+| Cap Sumo              | Mini App                  | Push the other player's caps off a shrinking platform. Against a friend or the bot, on the shared caps physics. No competitive mode yet.  |
+| Cap Golf              | Mini App                  | A cap and a ball each: the first ball in the hole wins. Against a friend or the bot, on the shared caps physics. No competitive mode yet. |
+| Chess                 | Mini App                  | Standard rules on `chess.js` (ADR 0026), against a friend or the bot, with resigning, draw offers and competitive mode.                   |
+| Dice (planned)        | Mini App                  | Dice game with its own name and design (not "Barricade", a registered trademark). Not built yet: Phase 6.                                 |
 
 **Walls** (own name and design; don't use "Quoridor", a registered trademark): 9×9 board; each
 player moves their pawn to the opposite side or places two-square walls to slow down the
@@ -162,7 +164,7 @@ mode for two-player Mini App games started by command in a group, with a chess c
 player (one preset per game), a 2-minute "Ready" lobby and a loss on time; casual games stay
 the default (designed and built 2026-12-09, checked in Telegram with the test bot, in production;
 presets Dots and boxes and Sink the Fleet 2+2, Four in a row, Walls and Wall Race 3+2, Cap
-Football 2+3, Chess 5+3 (not released),
+Football 2+3, Chess 5+3,
 [ADR 0019](adr/0019-competitive-mode.md), plan in
 [plans/competitive-mode.md](plans/competitive-mode.md)). Admin metrics: a private Mini App,
 opened with `/admin` from the games bot and limited to the Telegram ids in
@@ -174,8 +176,8 @@ abandoned games (designed and built 2026-12-10, merged to `main`,
 of 12 friends, a 6-round league with one table and single-game knockouts for the top 8,
 competitive by default, followed on a public, read-only site (`apps/tournament`) whose data is a
 file edited by hand, with nothing in the bot (designed 2026-12-10; site merged to
-`main`, served by the server at `/apps/tournament/`; 12 players, drawn 2026-12-27, launch still
-to do,
+`main`, served by the server at `/apps/tournament/`; 12 players, drawn 2026-12-27, under way
+since that day,
 [ADR 0021](adr/0021-friends-tournament-site.md), plan in
 [plans/friends-tournament.md](plans/friends-tournament.md)).
 
@@ -186,12 +188,13 @@ the same physics on the server and in the Mini App ([ADR 0022](adr/0022-determin
 [Validation](spikes/cap-football-results.md) includes balance checks and tracks testing on
 iPhone and Mac.
 
-[Cap Sumo](games/cap-sumo.md), the second caps game, is built but not released (2026-12-28): casual
+[Cap Sumo](games/cap-sumo.md), the second caps game, is in production (2026-12-29): casual
 matches between two people or against the bot, on the physics and the slingshot it shares with Cap Football
 ([plan](plans/cap-sumo.md)).
 
 [Cap Golf](games/cap-golf.md), the third, is in production (2026-12-30), for two people or against the bot with `/golf`: a cap and a ball each, and the
 first ball in the hole wins. What is left to check with people is in its [plan](plans/cap-golf.md).
 
-[Chess](games/chess.md) is in progress (2026-12-30): it is played with `/chess`, between two people or against the bot, not released yet. It goes in phases: the board, the rules, two players in
-Telegram, resigning and draws, the bot, and the clock (competitive mode, 5+3). Trying it in Telegram is left ([plan](plans/chess.md)).
+[Chess](games/chess.md) is built and merged to `main` (2026-12-30): `/chess`, for two people or against the bot at three
+levels, with resigning, draw offers and competitive mode (5+3). The checks still without a recorded result are in its
+[plan](plans/chess.md).
