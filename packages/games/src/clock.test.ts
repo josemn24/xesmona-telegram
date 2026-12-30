@@ -14,6 +14,7 @@ import {
 import { capGolf } from './cap-golf/index';
 import { capSumo } from './cap-sumo/index';
 import { caps } from './caps/index';
+import { chess } from './chess/index';
 import { LINES_OF_BOX } from './dots-and-boxes/engine';
 import { dotsAndBoxes } from './dots-and-boxes/index';
 import type { Seat } from './engine';
@@ -35,12 +36,12 @@ function seeded(seed: number): () => number {
 }
 
 describe('time controls', () => {
-  it('has a preset for every Mini App game but Cap Sumo and Cap Golf, and none for the games played in the chat', () => {
+  it('has a preset for every Mini App game but Cap Sumo, Cap Golf and Chess, and none for the games played in the chat', () => {
     for (const engine of [fourInARow, dotsAndBoxes, walls, wallRace, fleet, caps]) {
       expect(timeControlFor(engine.type), engine.type).toBeDefined();
     }
-    // Cap Sumo and Cap Golf are casual only for now.
-    for (const engine of [ticTacToe, rockPaperScissors, capSumo, capGolf]) {
+    // Cap Sumo, Cap Golf and Chess are casual only for now.
+    for (const engine of [ticTacToe, rockPaperScissors, capSumo, capGolf, chess]) {
       expect(timeControlFor(engine.type), engine.type).toBeUndefined();
     }
     expect(timeControlFor('toString')).toBeUndefined();

@@ -190,7 +190,8 @@ iPhone and Mac.
 matches between two people or against the bot, on the physics and the slingshot it shares with Cap Football
 ([plan](plans/cap-sumo.md)).
 
-[Cap Golf](games/cap-golf.md), the third, can be played by two people or against the bot with `/golf` (2026-12-29), but isn't released yet: a cap and a ball each, and the
-first ball in the hole wins. Its six holes are settled; the rest of the check in Telegram is next ([plan](plans/cap-golf.md)).
+[Cap Golf](games/cap-golf.md), the third, is in production (2026-12-30), for two people or against the bot with `/golf`: a cap and a ball each, and the
+first ball in the hole wins. What is left to check with people is in its [plan](plans/cap-golf.md).
 
-**Backlog:** chess.
+[Chess](games/chess.md) is in progress (2026-12-30): it is played with `/chess`, between two people or against the bot, not released yet. It goes in phases: the board, the rules, two players in
+Telegram, resigning and draws, and the bot. The clock is left ([plan](plans/chess.md)).

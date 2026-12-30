@@ -5,6 +5,7 @@ import type { TurnState } from '@xesmona/games';
 import { capGolfGame } from './cap-golf/game';
 import { capSumoGame } from './cap-sumo/game';
 import { capsGame } from './caps/game';
+import { chessGame } from './chess/game';
 import { dotsAndBoxesGame } from './dots-and-boxes/game';
 import { fleetGame } from './fleet/game';
 import { fourInARowGame } from './four-in-a-row/game';
@@ -27,6 +28,7 @@ export const CHAT_GAMES: readonly ChatGame<TurnState>[] = [
   capsGame,
   capSumoGame,
   capGolfGame,
+  chessGame,
 ];
 
 /** The games that can be played here: a Mini App game needs the Mini App URL. */

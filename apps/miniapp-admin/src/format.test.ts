@@ -64,7 +64,7 @@ describe('labels', () => {
 
   it('names games and languages, falling back to the code', () => {
     expect(gameName('fleet')).toBe('Sink the Fleet');
-    expect(gameName('chess')).toBe('chess');
+    expect(gameName('petanque')).toBe('petanque');
     expect(languageName('es')).toBe('Spanish (es)');
     expect(languageName('unknown')).toBe('Unknown');
     expect(languageName('not a code!')).toBe('not a code!');

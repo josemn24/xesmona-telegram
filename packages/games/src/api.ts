@@ -105,6 +105,12 @@ export interface GameBroadcast<State> {
 export interface MoveRequest {
   /** The version the client saw; a stale one gets 409. */
   version: number;
+  /**
+   * The round the client saw. A move either seat may make in any order isn't refused for an old
+   * version (ADR 0014), but it must not land in a rematch: resigning late would lose the new game.
+   * Optional for pages opened before it existed.
+   */
+  round?: number;
   move: unknown;
 }
 

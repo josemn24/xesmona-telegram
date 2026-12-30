@@ -106,6 +106,8 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
       return c.json({ code: 'stale' satisfies ApiErrorCode }, 409);
     }
     const turn = await retryStale(async () => {
+      // Checked on every try: the round that ended may have a rematch by now.
+      if (body.round !== undefined && body.round !== game.round) return 'stale' as const;
       const played = await playTurn(db, engine, game, seat, body.move);
       if (played.ok || played.error !== 'stale' || !simultaneous) return played;
       game = (await load(id)) ?? game;

@@ -173,13 +173,7 @@ planned there.
 
 ## Chess
 
-- **Status:** backlog
-- **Where:** Mini App
-- Large rules surface (castling, en passant, promotion, draws), so it needs a library or a very
-  careful engine. Check that a third-party rules library keeps the "pure engine" principle and
-  fits the server bundle before building one.
-- Bot: wrapping an existing engine is more realistic than writing one. Strength control is the
-  question.
+Designed on its own page: [chess.md](chess.md), with [its plan](../plans/chess.md).
 
 ## Other ideas
 

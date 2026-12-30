@@ -1,7 +1,7 @@
 # Cap Golf
 
-- **Status:** two people can play it with `/golf`, or one against the [bot](#bot) (2026-12-29), on `feature/cap-golf` only: it isn't released
-  yet ([plan](../plans/cap-golf.md)). It was tried and liked in the Lab, and works well in Telegram with the test bot.
+- **Status:** two people can play it with `/golf`, or one against the [bot](#bot) (2026-12-29). In production since
+  2026-12-30 ([plan](../plans/cap-golf.md)), after being tried in the Lab and in Telegram with the test bot.
   The numbers are first values from simulations and can still change. Each round is played on
   one of six holes, drawn at random. All six stay (2026-12-29).
 - **Where:** invited to in the chat, played in the Mini App.

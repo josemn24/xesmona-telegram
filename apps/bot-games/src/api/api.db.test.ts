@@ -22,6 +22,7 @@ import {
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { capGolf, type State as GolfState } from '@xesmona/games/cap-golf';
 import { capSumo, type State as SumoState } from '@xesmona/games/cap-sumo';
+import { chess, stateAt, type State as ChessState } from '@xesmona/games/chess';
 import { caps, initialState as capsRound, type State as CapsState } from '@xesmona/games/caps';
 import type { TimeControl } from '@xesmona/games/clock';
 import { ticTacToe } from '@xesmona/games/tic-tac-toe';
@@ -30,6 +31,7 @@ import { signInitData } from '@xesmona/telegram-auth/testing';
 import type { Bot } from 'grammy';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BOT_PLAYER_NAME, type Game, type NewPlayer } from '../games/model';
+import { nextRound } from '../games/turns';
 import {
   attachMessage,
   clockTick,
@@ -39,6 +41,7 @@ import {
   readyGame,
   setTimeControl,
   upsertUser,
+  saveGame,
 } from '../games/store';
 import { loadPresence } from '../notices/store';
 import { gamesApi } from '.';
@@ -244,6 +247,193 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
     const rival = await app.request(`/cap-sumo/${game.id}`, { headers: auth(BEN) });
     expect(await rival.json()).toMatchObject({ you: 1, winnerSeat: 0, state: { turn: 1 } });
   });
+
+  it('plays chess with a promotion, refusing what the rules do not allow', async () => {
+    const game = await createGame<ChessState>(db, {
+      statePublic: false,
+      botId: 'games',
+      gameType: chess.type,
+      createdBy: ADA.id,
+      status: 'playing',
+      mode: 'pvp',
+      state: stateAt('6k1/P4ppp/8/8/8/8/8/K7 b - - 0 1'),
+      players: [
+        { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+        { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
+      ],
+    });
+    if (!game) throw Error('no game');
+    created.push(game.id);
+    let { version } = game;
+    const send = async (user: typeof ADA, move: Record<string, unknown>) => {
+      const res = await app.request(`/chess/${game.id}/moves`, {
+        method: 'POST',
+        headers: { ...auth(user), 'content-type': 'application/json' },
+        body: JSON.stringify({ version, move }),
+      });
+      if (res.ok) version++;
+      return res;
+    };
+    expect((await send(CY, { from: 'h7', to: 'h6' })).status).toBe(403);
+    // Ben has Black, and it is his turn.
+    expect((await send(BEN, { from: 'h7', to: 'h4' })).status).toBe(422);
+    expect((await send(BEN, { action: 'acceptDraw' })).status).toBe(422);
+    expect((await send(BEN, { from: 'f7', to: 'f5' })).status).toBe(200);
+    expect((await send(ADA, { from: 'a7', to: 'a8' })).status).toBe(422);
+    expect((await send(ADA, { from: 'a7', to: 'a8', promotion: 'q' })).status).toBe(200);
+    // The king has f7: only a check, so the game goes on.
+    expect((await send(BEN, { from: 'g8', to: 'f7' })).status).toBe(200);
+    const seen = await app.request(`/chess/${game.id}`, { headers: auth(CY) });
+    expect(await seen.json()).toMatchObject({
+      you: null,
+      status: 'playing',
+      state: { fen: 'Q7/5kpp/8/5p2/8/8/8/K7 w - - 1 3', last: { from: 'g8', to: 'f7' } },
+    });
+    const { data } = await db
+      .from('game_moves')
+      .select('move')
+      .eq('game_id', game.id)
+      .order('version');
+    expect(data).toEqual([
+      { move: { from: 'f7', to: 'f5' } },
+      { move: { from: 'a7', to: 'a8', promotion: 'q' } },
+      { move: { from: 'g8', to: 'f7' } },
+    ]);
+  });
+
+  describe('ending a chess game without a move on the board', () => {
+    const START = { from: 'e2', to: 'e4' };
+    const start = async () => {
+      const game = await createGame<ChessState>(db, {
+        statePublic: false,
+        botId: 'games',
+        gameType: chess.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'pvp',
+        state: chess.initialState(0),
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
+        ],
+      });
+      if (!game) throw Error('no game');
+      created.push(game.id);
+      return game;
+    };
+    const send = (id: string, user: typeof ADA, body: Record<string, unknown>) =>
+      app.request(`/chess/${id}/moves`, {
+        method: 'POST',
+        headers: { ...auth(user), 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+    it('agrees a draw offered with a move', async () => {
+      const { id, version } = await start();
+      const offer = await send(id, ADA, { version, move: { ...START, offerDraw: true } });
+      expect(await offer.json()).toMatchObject({ status: 'playing', state: { offer: 0 } });
+      const accept = { action: 'acceptDraw' };
+      expect((await send(id, ADA, { version: version + 1, move: accept })).status).toBe(409);
+      const agreed = await send(id, BEN, { version: version + 1, move: accept });
+      expect(await agreed.json()).toMatchObject({
+        status: 'finished',
+        result: 'draw',
+        winnerSeat: null,
+        state: { end: { reason: 'agreement' } },
+      });
+    });
+
+    it('resigns on an old version, during the other player’s turn', async () => {
+      const { id, version } = await start();
+      await send(id, ADA, { version, round: 0, move: START });
+      // Ada resigns on Ben's turn, without having seen her own move saved.
+      const resigned = await send(id, ADA, { version, round: 0, move: { action: 'resign' } });
+      expect(await resigned.json()).toMatchObject({
+        status: 'finished',
+        result: 'win',
+        winnerSeat: 1,
+        version: version + 2,
+      });
+      const late = await send(id, BEN, { version: version + 2, move: { from: 'e7', to: 'e5' } });
+      expect(await late.json()).toEqual({ code: 'not_playing' });
+    });
+
+    it('keeps a resignation sent at the same moment as the other player’s move', async () => {
+      const { id, version } = await start();
+      const [move, resigned] = await Promise.all([
+        send(id, ADA, { version, round: 0, move: START }),
+        send(id, BEN, { version, round: 0, move: { action: 'resign' } }),
+      ]);
+      expect(resigned.status).toBe(200);
+      expect([200, 409]).toContain(move.status);
+      const { state, ...game } = (await findGame<ChessState>(db, chess.type, id))!;
+      expect(game).toMatchObject({ status: 'finished', winnerSeat: 0 });
+      expect(state.end).toEqual({ reason: 'resignation', winner: 0 });
+    });
+
+    it('does not resign the rematch from a page still on the round before', async () => {
+      const game = await start();
+      const { error } = await db.from('games').update({ round: 1 }).eq('id', game.id);
+      expect(error).toBeNull();
+      const move = { action: 'resign' };
+      const late = await send(game.id, ADA, { version: game.version, round: 0, move });
+      expect(late.status).toBe(409);
+      expect(await late.json()).toEqual({ code: 'stale' });
+      expect((await findGame(db, chess.type, game.id))?.status).toBe('playing');
+    });
+  });
+
+  it.each(['normal', 'hard'] as const)(
+    'plays chess vs the bot on %s: its reply, resigning, and the rematch it starts',
+    async (botLevel) => {
+      const game = await createGame<ChessState>(db, {
+        statePublic: false,
+        botId: 'games',
+        gameType: chess.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'vs_bot',
+        botLevel,
+        state: chess.initialState(0),
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME },
+        ],
+      });
+      if (!game) throw Error('no game');
+      created.push(game.id);
+      const send = async (move: object) => {
+        const { version, round } = (await findGame(db, chess.type, game.id))!;
+        const res = await app.request(`/chess/${game.id}/moves`, {
+          method: 'POST',
+          headers: { ...auth(ADA), 'content-type': 'application/json' },
+          body: JSON.stringify({ version, round, move }),
+        });
+        expect(res.status).toBe(200);
+        return res.json();
+      };
+      expect(await send({ from: 'e2', to: 'e4' })).toMatchObject({
+        version: game.version + 2,
+        status: 'playing',
+        state: { turn: 0 },
+      });
+      // The bot doesn't answer a resignation.
+      expect(await send({ action: 'resign' })).toMatchObject({
+        version: game.version + 3,
+        status: 'finished',
+        winnerSeat: 1,
+      });
+      const over = (await findGame<ChessState>(db, chess.type, game.id))!;
+      const rematch = await saveGame(db, over, nextRound(chess, over));
+      expect(rematch).toMatchObject({ status: 'playing', round: 1, state: { white: 1, turn: 0 } });
+      const { data } = await db
+        .from('game_moves')
+        .select('seat')
+        .eq('game_id', game.id)
+        .order('version');
+      expect(data?.map((m) => m.seat)).toEqual([0, 1, 0, 1]);
+    },
+  );
 
   it('saves a Cap Sumo shot with the bot’s reply, and no reply once the match is over', async () => {
     const start = async (caps: SumoState['caps']) => {
