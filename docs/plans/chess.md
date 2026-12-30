@@ -1,7 +1,7 @@
 # Plan: Chess
 
 Status: the board, the rules and two players in Telegram are built (2026-12-30). The board was tried on a
-phone; the game in Telegram waits to be tried with the test bot. The rest is only designed. The rules are in [chess.md](../games/chess.md) and the technical
+phone; the game in Telegram waits to be tried with the test bot. Resigning and draws, the first half of phase 4, are built too. The rest is only designed. The rules are in [chess.md](../games/chess.md) and the technical
 decisions in [ADR 0026](../adr/0026-chess-rules-and-state.md).
 
 Chess is built little by little: the board, then the rules, and the bots last. Each phase leaves
@@ -97,7 +97,12 @@ is to play on or leave it, so it is better not to announce it until then.
 
 ## 4. Endings and clock
 
-- Resign, offer and accept a draw, in the engine and on the screen, with a confirmation to resign.
+- Resign, offer and accept a draw, in the engine and on the screen, with a confirmation. Built first: it
+  doesn't depend on the clock.
+- **Database:** `games_flag_is_win` in `supabase/schemas/10_games.sql` refuses a draw on time, so the
+  timeout would fail and be tried again every second. It must allow a draw, with a migration and a test.
+- `ChessScreen` gives `GameShell` the clock, for the lobby and the clocks, and the board leaves room for
+  them: without them, the compact sheet is already full.
 - The preset in `TIME_CONTROLS`, and `timeout` with the draw when the other player can't give mate.
 - The texts that take a time bonus to mean a goal: `games/texts.ts`, the end of the game and `statusText`.
 
@@ -107,6 +112,8 @@ unchanged.
 
 **Done when:**
 
+- [x] A casual game ends by resignation, on either turn, and by agreement. Tested against the local
+      database, and played in Chromium and WebKit against a stand-in backend (2026-12-30).
 - [ ] A competitive game in a group ends by mate, by resignation, by agreement and on time.
 - [ ] The length of 5+3 has been tried by people.
 

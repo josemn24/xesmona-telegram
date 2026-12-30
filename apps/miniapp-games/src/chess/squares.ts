@@ -4,7 +4,14 @@
 
 import type { Color, PieceType, Square, Step } from '@xesmona/games/chess';
 
-export type { Color, Move, PieceType, PromotionType, Square, Step } from '@xesmona/games/chess';
+export type {
+  BoardMove as Move,
+  Color,
+  PieceType,
+  PromotionType,
+  Square,
+  Step,
+} from '@xesmona/games/chess';
 
 export interface Piece {
   square: Square;

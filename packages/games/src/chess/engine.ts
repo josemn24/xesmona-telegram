@@ -16,11 +16,17 @@ export interface Step {
   to: Square;
 }
 /** Castling is the king's move. `promotion` is there only when a pawn reaches the last row. */
-export interface Move extends Step {
+export interface BoardMove extends Step {
   promotion?: PromotionType;
 }
+/** What ends a game without moving a piece (ADR 0026). */
+export interface Action {
+  action: 'resign' | 'acceptDraw';
+}
+/** A draw offer travels with a move on the board. */
+export type Move = (BoardMove & { offerDraw?: true }) | Action;
 
-/** A result the position doesn't show. Nothing sets it yet: resigning, draws and time are phase 4. */
+/** A result the position doesn't show. Nothing sets `timeout` yet: the clock isn't built. */
 export interface End {
   reason: 'resignation' | 'agreement' | 'timeout';
   /** Null for a draw. */
@@ -38,7 +44,7 @@ export interface State extends TurnState {
    */
   positions: string[];
   last: Step | null;
-  /** The seat whose draw offer is open (phase 4). */
+  /** The seat whose draw offer is open: it came with the last move, and the next one declines it. */
   offer: Seat | null;
   end: End | null;
 }
@@ -48,7 +54,9 @@ export type MoveError =
   | 'not_your_turn'
   | 'illegal_move'
   /** The move is legal once it says what the pawn becomes. */
-  | 'promotion_needed';
+  | 'promotion_needed'
+  /** There is no draw offer to accept. */
+  | 'no_offer';
 
 export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const REPETITIONS = 3;
@@ -122,28 +130,41 @@ export function checkedKing(state: State): Square | null {
   return chess.findPiece({ type: 'k', color: chess.turn() })[0] ?? null;
 }
 
-const moveOf = ({ from, to, promotion }: Move): Move => ({
+const moveOf = ({ from, to, promotion }: BoardMove): BoardMove => ({
   from,
   to,
   ...(promotion && { promotion }),
 });
 
 /** The legal moves, or only those of the piece on `from`: listing them all takes most of the time. */
-const movesOn = (chess: Chess, from?: Square): Move[] =>
+const movesOn = (chess: Chess, from?: Square): BoardMove[] =>
   chess
     .moves({ verbose: true, ...(from && { square: from as BoardSquare }) })
-    .map((move) => moveOf(move as Move));
+    .map((move) => moveOf(move as BoardMove));
 
-/** Every move on the board: a promotion counts once per piece. */
-export function legalMoves(state: State): Move[] {
+/** Every move on the board, never the actions: a promotion counts once per piece. */
+export function legalMoves(state: State): BoardMove[] {
   const chess = new Chess(state.fen);
   return endingOn(chess, state) ? [] : movesOn(chess);
 }
 
+const ended = (state: State, end: End): MoveResult<State, MoveError> => ({
+  ok: true,
+  state: { ...state, offer: null, end },
+});
+
 export function applyMove(state: State, seat: Seat, move: Move): MoveResult<State, MoveError> {
   const chess = new Chess(state.fen);
   if (endingOn(chess, state)) return { ok: false, reason: 'finished' };
+  // Before the turn: a player may resign during the other's.
+  if ('action' in move && move.action === 'resign') {
+    return ended(state, { reason: 'resignation', winner: other(seat) });
+  }
   if (seat !== state.turn) return { ok: false, reason: 'not_your_turn' };
+  if ('action' in move) {
+    if (state.offer !== other(seat)) return { ok: false, reason: 'no_offer' };
+    return ended(state, { reason: 'agreement', winner: null });
+  }
   // Compared here and not left to chess.js, which ignores a promotion on any other move.
   const between = movesOn(chess, move.from).filter((m) => m.to === move.to);
   if (!between.some((m) => m.promotion === move.promotion)) {
@@ -161,7 +182,8 @@ export function applyMove(state: State, seat: Seat, move: Move): MoveResult<Stat
       turn: other(seat),
       positions: quietMoves(fen) === 0 ? [position] : [...state.positions, position],
       last: { from: move.from, to: move.to },
-      offer: null,
+      // Without a new offer, moving declines the other player's.
+      offer: move.offerDraw ? seat : null,
     },
   };
 }

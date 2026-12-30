@@ -1,7 +1,6 @@
 # Chess
 
-- **Status:** in progress: two people can play it with `/chess` (2026-12-30), not released and not tried in
-  Telegram yet. No resigning, draw offers, clock or bot so far. Built in phases ([plan](../plans/chess.md)).
+- **Status:** in progress: two people can play it with `/chess` (2026-12-30), with resigning and draw offers, not released and not tried in Telegram yet. No clock or bot so far. Built in phases ([plan](../plans/chess.md)).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Engine:** `packages/games/src/chess/`, type `chess`
 - **Bot handlers:** `apps/bot-games/src/chess/`, command `/chess`, callback prefix `ch`
@@ -79,11 +78,14 @@ A move is one of:
 Castling is the king's move, two squares. A promotion without its piece is refused, and so is a
 `promotion` on any other move. `legalMoves` lists only the moves on the board, never the actions.
 
-The formats of the last three are settled now, because moves are saved, but they are built in phase 4.
+Resigning is tried again if the other player's move is saved first (`simultaneous`). The request also says
+which round it is for, so a late one can't lose the rematch.
 
 ## Ending a game
 
-- **Resign** asks for confirmation. It works on the other player's turn too.
+- **Resign** asks for confirmation. It works on the other player's turn too. Accepting a draw also asks: its
+  button appears where the offer's was, and a stray tap would end the game. The confirmation is on the
+  other side from the button that asked, so a double tap can't end it either.
 - **Offer a draw** by switching it on before moving; it is sent with the move. The other player sees
   it on their turn and accepts it, or declines it by moving. So an offer never touches a clock that
   is running, and takes no extra turn.

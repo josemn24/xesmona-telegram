@@ -10,14 +10,16 @@ import {
   legalMoves,
   type State,
 } from '@xesmona/games/chess';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { GameShell } from '../games/GameShell';
 import { isMyTurn } from '../games/status';
 import { useGame } from '../games/useGame';
 import { tap } from '../telegram';
 import { Board } from './Board';
 import { Captured } from './Captured';
+import { EndControls } from './EndControls';
 import { CHESS_FEEDBACK } from './moments';
+import { canAccept, offerText } from './offers';
 import { piecesOf, plyOf } from './squares';
 
 const SIDE_COLORS = { w: '#fdfcf8', b: '#0e1013' } as const;
@@ -39,9 +41,18 @@ export default function ChessScreen({ snapshot: lookup }: { snapshot: GameLookup
     [state],
   );
   const color = you === null ? null : colorOf(state, you);
+  const playing = snapshot.status === 'playing' && !end;
+  // From the position and not the version, which the server's answer to a move changes: the piece
+  // would slide twice.
+  const ply = plyOf(state.fen);
+  // The position a draw offer was switched on at, so that moving switches it off, and a refused
+  // move, which goes back to that position, keeps it.
+  const position = `${round}:${ply}`;
+  const [offeringAt, setOfferingAt] = useState<string>();
+  const offering = mine && offeringAt === position;
   const detail = end
     ? ENDING_NAMES[end.reason]
-    : check && snapshot.status === 'playing' && 'Check!';
+    : playing && [check && 'Check!', offerText(state, you, offering)].filter(Boolean).join(' · ');
 
   return (
     <GameShell
@@ -53,9 +64,24 @@ export default function ChessScreen({ snapshot: lookup }: { snapshot: GameLookup
       seatColor={(seat) => SIDE_COLORS[colorOf(state, seat)]}
       seatBelow={(seat) => <Captured by={colorOf(state, seat)} pieces={pieces} />}
       footer={(line) => (
-        <div className="text-center" aria-live="polite">
-          <p className="text-lg font-semibold">{line}</p>
-          {detail && <p className="text-tg-hint text-sm">{detail}</p>}
+        <div className="flex flex-col gap-3">
+          <div className="text-center" aria-live="polite">
+            <p className="text-lg font-semibold">{line}</p>
+            {/* Its height is kept when empty: a check or an offer must not move the buttons. */}
+            <p className="text-tg-hint min-h-5 text-sm">{detail}</p>
+          </div>
+          {playing && you !== null && (
+            <EndControls
+              // A rematch asks again.
+              key={round}
+              sending={sending}
+              canOffer={mine}
+              offering={offering}
+              onOffering={(on) => setOfferingAt(on ? position : undefined)}
+              canAccept={canAccept(state, you)}
+              onAction={(action) => void play(action)}
+            />
+          )}
         </div>
       )}
     >
@@ -68,12 +94,10 @@ export default function ChessScreen({ snapshot: lookup }: { snapshot: GameLookup
         // Spectators see it from White's side.
         turned={color === 'b'}
         last={state.last}
-        // From the position and not the version, which the server's answer to a move changes: the
-        // piece would slide twice.
-        ply={plyOf(state.fen)}
+        ply={ply}
         check={check}
         onTap={tap}
-        onMove={(move) => void play(move)}
+        onMove={(move) => void play(offering ? { ...move, offerDraw: true } : move)}
       />
     </GameShell>
   );

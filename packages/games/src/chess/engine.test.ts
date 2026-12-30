@@ -117,6 +117,13 @@ describe('chess moves', () => {
     expect(chess.parseMove({ from: 'e2', to: 'e4' })).toEqual({ from: 'e2', to: 'e4' });
     const promotion = { from: 'a7', to: 'a8', promotion: 'n' } as const;
     expect(chess.parseMove(chess.encodeMove(promotion))).toEqual(promotion);
+    for (const move of [
+      { from: 'e2', to: 'e4', offerDraw: true },
+      { action: 'resign' },
+      { action: 'acceptDraw' },
+    ] as const) {
+      expect(chess.parseMove(chess.encodeMove(move))).toEqual(move);
+    }
     for (const input of [
       null,
       'e2e4',
@@ -125,9 +132,9 @@ describe('chess moves', () => {
       { from: 'e2', to: 'e9' },
       { from: 'i2', to: 'e4' },
       { from: 'a7', to: 'a8', promotion: 'k' },
-      // Not built yet (ADR 0026): refused, not played without the offer.
-      { from: 'e2', to: 'e4', offerDraw: true },
-      { action: 'resign' },
+      { from: 'e2', to: 'e4', offerDraw: false },
+      { from: 'e2', to: 'e4', action: 'resign' },
+      { action: 'offerDraw' },
     ]) {
       expect(chess.parseMove(input)).toBeUndefined();
     }
@@ -196,6 +203,43 @@ describe('chess endings', () => {
   ])('%s: too few pieces is %s', (_, placement, draw) => {
     const end = ending(stateAt(`${placement} w - - 0 1`));
     expect(end).toEqual(draw ? { reason: 'few_pieces', winner: null } : null);
+  });
+
+  it('ends when either player resigns, on any turn', () => {
+    const state = initialState(0);
+    for (const seat of [0, 1] as const) {
+      const result = applyMove(state, seat, { action: 'resign' });
+      if (!result.ok) throw new Error(result.reason);
+      const winner = seat === 0 ? 1 : 0;
+      expect(ending(result.state)).toEqual({ reason: 'resignation', winner });
+      expect(applyMove(result.state, winner, { action: 'resign' })).toEqual({
+        ok: false,
+        reason: 'finished',
+      });
+    }
+    expect(chess.simultaneous({ action: 'resign' })).toBe(true);
+    expect(chess.simultaneous({ action: 'acceptDraw' })).toBe(false);
+    expect(chess.simultaneous({ from: 'e2', to: 'e4', offerDraw: true })).toBe(false);
+  });
+
+  it('agrees a draw only on an open offer of the other player, on your turn', () => {
+    const accept = { action: 'acceptDraw' } as const;
+    const start = initialState(0);
+    expect(applyMove(start, 0, accept)).toEqual({ ok: false, reason: 'no_offer' });
+    const offered = applyMove(start, 0, { from: 'e2', to: 'e4', offerDraw: true });
+    if (!offered.ok) throw new Error(offered.reason);
+    expect(offered.state.offer).toBe(0);
+    expect(outcome(offered.state)).toBeNull();
+    expect(applyMove(offered.state, 0, accept)).toEqual({ ok: false, reason: 'not_your_turn' });
+    const agreed = applyMove(offered.state, 1, accept);
+    if (!agreed.ok) throw new Error(agreed.reason);
+    expect(ending(agreed.state)).toEqual({ reason: 'agreement', winner: null });
+    // Moving declines it, and may offer another.
+    const declined = play(offered.state, 'e7e5');
+    expect(declined.offer).toBeNull();
+    expect(applyMove(declined, 0, accept)).toEqual({ ok: false, reason: 'no_offer' });
+    const back = applyMove(offered.state, 1, { from: 'e7', to: 'e5', offerDraw: true });
+    expect(back).toMatchObject({ ok: true, state: { offer: 1, turn: 0 } });
   });
 
   it('reads a result the position does not show', () => {

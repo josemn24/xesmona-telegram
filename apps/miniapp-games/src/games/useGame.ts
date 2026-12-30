@@ -208,7 +208,11 @@ export function useGame<
       }
       setSending(true);
       try {
-        const body: MoveRequest = { version: snapshot.version, move: engine.encodeMove(move) };
+        const body: MoveRequest = {
+          version: snapshot.version,
+          round: snapshot.round,
+          move: engine.encodeMove(move),
+        };
         accept(await api<GameSnapshot<View>>(`${path}/moves`, { method: 'POST', body }));
       } catch (error) {
         // The move came after the time ran out: the answer is the game ended on time (ADR 0019),

@@ -2,7 +2,7 @@
 // from the start or from a position with something to try (docs/plans/chess.md). No server.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { applyMove, checkedKing, colorOf, ending, legalMoves } from '@xesmona/games/chess';
-import type { Ending, Move, State } from '@xesmona/games/chess';
+import type { BoardMove, Ending, State } from '@xesmona/games/chess';
 import { feel, tap } from '../telegram';
 import { Board } from './Board';
 import { SAMPLES } from './samples';
@@ -95,7 +95,7 @@ export default function Lab() {
     setIndex(i);
     setStates([SAMPLES[i]!.state]);
   }
-  function play(move: Move) {
+  function play(move: BoardMove) {
     const next = applyMove(state, state.turn, move);
     // The board only offers legal moves.
     if (!next.ok) throw new Error(`${move.from}${move.to}: ${next.reason}`);

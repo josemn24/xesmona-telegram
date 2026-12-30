@@ -58,7 +58,8 @@ They go through the same validation, versions, broadcast and render as any move,
 route or database function. The result is kept in `end`, and `outcome` reads it.
 
 - **Resigning** is allowed on either player's turn, so it is `simultaneous`: if the other player's move is
-  saved first, it is tried again on the new state.
+  saved first, it is tried again on the new state. Its version isn't checked, so the request also says the
+  round (`MoveRequest.round`): a rematch is the same game, and a late resignation must not lose it.
 - **A draw offer travels with a move** (`offerDraw`), and moving declines the other's offer. A separate
   offer during the other player's turn would be wrong in a competitive game: every save restarts
   `clock_since`, and only the mover is charged, so it would give the other player their time back.
@@ -90,6 +91,7 @@ invitation, at the end of the game and in the Mini App.
 - The library is too slow through its public API for a deep search: about 1,800 moves in the 250 ms Hard
   has in Walls. The bot needs another way to generate moves, or an engine of its own. That is left to
   its phase, and doesn't change the state or the moves.
-- No database change except adding `chess` to the game types and to the public states.
+- Two database changes: `chess` in the game types and in the public states, and, with the clock,
+  `games_flag_is_win`, which today refuses a draw on time (found on 2026-12-30 by trying one).
 - Updating `chess.js` needs the known positions to pass again: a different en passant text would
   break the count of repetitions in games already started.

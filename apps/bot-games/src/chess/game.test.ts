@@ -58,3 +58,20 @@ it('saves the winning move, and says why the game ended, with a rematch', () => 
     '\n\nStalemate\nDraw! 🤝',
   );
 });
+
+it('says in the chat that a player resigned or both agreed a draw', () => {
+  const resigned = nextTurn(chess, game, 1, { action: 'resign' });
+  if (!resigned.ok) throw new Error(resigned.reason);
+  expect(
+    gameText({ ...game, status: 'finished', winnerSeat: 0, state: resigned.save.state }),
+  ).toContain('\n\nResignation\nAda wins! 🎉');
+  const offered = nextTurn(chess, game, 0, { from: 'e2', to: 'e4', offerDraw: true });
+  if (!offered.ok) throw new Error(offered.reason);
+  const { state } = offered.save;
+  const agreed = nextTurn(chess, { ...game, state }, 1, { action: 'acceptDraw' });
+  if (!agreed.ok) throw new Error(agreed.reason);
+  expect(agreed.save).toMatchObject({ status: 'finished', result: 'draw' });
+  expect(gameText({ ...game, status: 'finished', state: agreed.save.state })).toContain(
+    '\n\nDraw by agreement\nDraw! 🤝',
+  );
+});
