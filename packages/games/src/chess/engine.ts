@@ -80,6 +80,18 @@ export interface Ending {
   winner: Seat | null;
 }
 
+/** Why a game ended, as the chat and the Mini App say it. */
+export const ENDING_NAMES: Record<Ending['reason'], string> = {
+  checkmate: 'Checkmate',
+  stalemate: 'Stalemate',
+  repetition: 'Third repetition',
+  fifty_moves: '50 moves without a capture or a pawn move',
+  few_pieces: 'Too few pieces to give mate',
+  resignation: 'Resignation',
+  agreement: 'Draw by agreement',
+  timeout: 'Out of time',
+};
+
 function endingOn(chess: Chess, state: State): Ending | null {
   if (state.end) return state.end;
   // Checkmate first: on the last of the 50 moves it still wins.

@@ -1,10 +1,10 @@
 # Chess
 
-- **Status:** in progress: two people can play a whole game on one device in the Lab (2026-12-30).
-  Built in phases ([plan](../plans/chess.md)).
+- **Status:** in progress: two people can play it with `/chess` (2026-12-30), not released and not tried in
+  Telegram yet. No resigning, draw offers, clock or bot so far. Built in phases ([plan](../plans/chess.md)).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Engine:** `packages/games/src/chess/`, type `chess`
-- **Bot handlers:** `apps/bot-games/src/chess/`, command `/chess`
+- **Bot handlers:** `apps/bot-games/src/chess/`, command `/chess`, callback prefix `ch`
 - **Mini App:** `apps/miniapp-games/src/chess/`
 - **Decisions:** [ADR 0026](../adr/0026-chess-rules-and-state.md) (rules library, state, ending a game),
   [ADR 0005](../adr/0005-play-vs-bot.md) (vs bot), [ADR 0019](../adr/0019-competitive-mode.md) (clocks)
@@ -41,7 +41,9 @@ Two knights against a king isn't an automatic draw: mate is possible, though it 
 - **Promotion:** a picker with the four pieces opens over the pawn's square. Closing it cancels the
   move. There is no automatic queen.
 - **Coordinates** on the edge squares, small.
-- **Captured pieces** and the difference in material go under each player's name.
+- **Captured pieces** and the difference in material go under each player's name. They come from the
+  position alone: if a captured piece was replaced by a promotion, a pawn shows in its place. The
+  difference is always right.
 - **Movement:** a piece slides to its square; castling moves both. It is short, and a new update
   goes straight to the saved position.
 - **Pieces:** SVG drawn for this game, in `pieces.tsx`. Not the Unicode symbols: they depend on the
@@ -86,8 +88,8 @@ The formats of the last three are settled now, because moves are saved, but they
   it on their turn and accepts it, or declines it by moving. So an offer never touches a clock that
   is running, and takes no extra turn.
 - **Vs bot** there is no draw offer in the first version. Resigning works.
-- **The result says why:** "Checkmate", "Stalemate", "Draw by repetition", "Ada resigned". The same in the
-  Mini App and in the chat.
+- **The result says why:** "Checkmate", "Stalemate", "Third repetition", "Resignation"
+  (`ENDING_NAMES`), next to who won. The same in the Mini App and in the chat.
 - An abandoned game expires after 7 days without a move, as in every game.
 
 ## Competitive mode

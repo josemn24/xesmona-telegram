@@ -1,7 +1,7 @@
 # Plan: Chess
 
-Status: the board and the rules are built (2026-12-30) and wait to be tried by people, the board on a
-phone too; the rest is only designed. The rules are in [chess.md](../games/chess.md) and the technical
+Status: the board, the rules and two players in Telegram are built (2026-12-30). The board was tried on a
+phone; the game in Telegram waits to be tried with the test bot. The rest is only designed. The rules are in [chess.md](../games/chess.md) and the technical
 decisions in [ADR 0026](../adr/0026-chess-rules-and-state.md).
 
 Chess is built little by little: the board, then the rules, and the bots last. Each phase leaves
@@ -44,7 +44,8 @@ it prints under Network with `?chessLab=1` at the end.
 
 - [x] Every sample can be played by tapping, from both sides. Checked in Chromium on 2026-12-30.
 - [x] The pieces and marks read well in the light and dark themes.
-- [ ] Tried on a real phone, also at the height of the compact sheet, and it is comfortable.
+- [x] Tried on a real phone, and tapping is comfortable (2026-12-30).
+- [ ] Also at the height of the compact sheet.
 
 ## 2. Rules
 
@@ -75,7 +76,7 @@ Tests:
 
 - **Bot:** `apps/bot-games/src/chess/` and its entry in `CHAT_GAMES`. Without `chooseMove` there is no "Play vs
   bot", and without a preset no competitive mode.
-- **Mini App:** `ChessScreen.tsx` with `useGame` and `GameShell`, the captured pieces, the reason of the result, its
+- **Mini App:** `ChessScreen.tsx` with `useGame` and `GameShell`, the captured pieces (`Captured.tsx`), the reason of the result, its
   entries in `SCREENS` and `GAME_COMMANDS`, and haptics for a capture and a check.
 - **Database:** `chess` in the `game_type` check and in `game_state_is_public`; `pnpm db:diff chess`, review, `pnpm
 db:reset`, `pnpm db:types`.
@@ -88,6 +89,8 @@ is to play on or leave it, so it is better not to announce it until then.
 
 **Done when:**
 
+- [x] It is built, with its tests. The real screen was played in Chromium and WebKit against a stand-in
+      backend: both colours, a promotion, a capture and mate (2026-12-30).
 - [ ] With the test bot and two accounts: a whole game, a promotion, a rematch with the colours
       swapped, closing and reopening, a spectator, and the result in the chat.
 - [ ] The same on iPhone and Android.

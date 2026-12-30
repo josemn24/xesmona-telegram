@@ -19,6 +19,7 @@ describe('commands menu', () => {
       'caps',
       'sumo',
       'golf',
+      'chess',
     ];
     expect(names(commands.private)).toEqual(['start', 'help', ...games]);
     expect(names(commands.groups)).toEqual([...games, 'help']);
@@ -64,7 +65,7 @@ describe('commands menu', () => {
   });
 
   it('refuses an announced command that is not a game, aliases included', () => {
-    for (const command of ['chess', 'play']) {
+    for (const command of ['petanque', 'play']) {
       expect(() => announcedGames({ MINIAPP_URL, ANNOUNCED: ['rps', command] })).toThrow(
         new RegExp(`unknown games \\(${command}\\)`),
       );

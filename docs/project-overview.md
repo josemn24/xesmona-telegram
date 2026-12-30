@@ -32,7 +32,7 @@ search on every placement). 2 players first; 4 players later.
 
 ## Play vs bot
 
-All implemented games support a bot opponent in any chat, including
+All implemented games but Chess, whose bot comes last, support a bot opponent in any chat, including
 Saved Messages through inline mode. See
 [ADR 0005](adr/0005-play-vs-bot.md).
 
@@ -193,5 +193,5 @@ matches between two people or against the bot, on the physics and the slingshot 
 [Cap Golf](games/cap-golf.md), the third, is in production (2026-12-30), for two people or against the bot with `/golf`: a cap and a ball each, and the
 first ball in the hole wins. What is left to check with people is in its [plan](plans/cap-golf.md).
 
-[Chess](games/chess.md) is in progress (2026-12-30): its board and rules can be tried in development. It goes in phases: the board, the rules, two players in
+[Chess](games/chess.md) is in progress (2026-12-30): two people can play it with `/chess`, not released yet. It goes in phases: the board, the rules, two players in
 Telegram, resigning, draws and the clock, and the bot last ([plan](plans/chess.md)).

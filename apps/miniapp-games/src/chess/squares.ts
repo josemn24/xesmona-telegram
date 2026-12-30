@@ -81,3 +81,9 @@ export function slidesOf(last: Step | null, pieces: readonly Piece[]): Step[] {
     files > 0 ? { from: `h${rank}`, to: `f${rank}` } : { from: `a${rank}`, to: `d${rank}` };
   return [last, rook];
 }
+
+/** How many moves have been played, from the FEN's move number and turn: 0 at the start. */
+export function plyOf(fen: string): number {
+  const [, turn, , , , number] = fen.split(' ');
+  return (Number(number) - 1) * 2 + (turn === 'b' ? 1 : 0);
+}

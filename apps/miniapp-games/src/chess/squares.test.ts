@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLight, piecesOf, placeOf, slidesOf, squareAt, squaresOnScreen } from './squares';
+import { isLight, piecesOf, plyOf, placeOf, slidesOf, squareAt, squaresOnScreen } from './squares';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -48,5 +48,11 @@ describe('chess squares', () => {
       { from: 'a8', to: 'd8' },
     ]);
     expect(slidesOf(last, piecesOf('8/8/8/8/8/8/8/6R1'))).toEqual([last]);
+  });
+
+  it('counts the moves played', () => {
+    expect(plyOf(START)).toBe(0);
+    expect(plyOf('8/8/8/8/8/8/8/8 b - - 0 1')).toBe(1);
+    expect(plyOf('8/8/8/8/8/8/8/8 w - - 4 12')).toBe(22);
   });
 });

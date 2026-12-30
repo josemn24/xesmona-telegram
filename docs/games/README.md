@@ -68,7 +68,7 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
   Race 3+2; Cap Football 2+3 (`TIME_CONTROLS` in
   [packages/games/src/clock.ts](../../packages/games/src/clock.ts),
   [ADR 0019](../adr/0019-competitive-mode.md)). A new Mini App game gets the mode by adding
-  its preset there; Cap Sumo and Cap Golf have none yet.
+  its preset there; Cap Sumo, Cap Golf and Chess have none yet.
 - **Naming.** Use generic or original names. Avoid trademarks: "Connect Four", "Quoridor",
   "Barricade", "Battleship", "Soccer Stars".
 

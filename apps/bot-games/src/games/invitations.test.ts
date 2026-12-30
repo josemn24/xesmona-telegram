@@ -190,8 +190,9 @@ describe('inline results', () => {
         description: 'Challenge someone or play vs the bot',
       },
       { id: 'cg-challenge', title: 'Cap Golf' },
+      { id: 'ch-challenge', title: 'Chess', description: 'Challenge someone' },
     ]);
-    expect(results).toHaveLength(10);
+    expect(results).toHaveLength(11);
   });
 
   it('carry a tip to use the command when asked from a group, for Mini App games only', () => {
@@ -603,6 +604,6 @@ describe('inline query matching', () => {
     expect(matching('FOUR')).toEqual(['four']);
     expect(matching('fóur, row')).toEqual(['four']);
     expect(matching('four walls')).toEqual([]);
-    expect(matching('chess')).toEqual([]);
+    expect(matching('petanque')).toEqual([]);
   });
 });

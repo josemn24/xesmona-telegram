@@ -22,6 +22,7 @@ import {
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { capGolf, type State as GolfState } from '@xesmona/games/cap-golf';
 import { capSumo, type State as SumoState } from '@xesmona/games/cap-sumo';
+import { chess, stateAt, type State as ChessState } from '@xesmona/games/chess';
 import { caps, initialState as capsRound, type State as CapsState } from '@xesmona/games/caps';
 import type { TimeControl } from '@xesmona/games/clock';
 import { ticTacToe } from '@xesmona/games/tic-tac-toe';
@@ -243,6 +244,59 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
     });
     const rival = await app.request(`/cap-sumo/${game.id}`, { headers: auth(BEN) });
     expect(await rival.json()).toMatchObject({ you: 1, winnerSeat: 0, state: { turn: 1 } });
+  });
+
+  it('plays chess with a promotion, refusing what the rules or phase 4 do not allow', async () => {
+    const game = await createGame<ChessState>(db, {
+      statePublic: false,
+      botId: 'games',
+      gameType: chess.type,
+      createdBy: ADA.id,
+      status: 'playing',
+      mode: 'pvp',
+      state: stateAt('6k1/P4ppp/8/8/8/8/8/K7 b - - 0 1'),
+      players: [
+        { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+        { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
+      ],
+    });
+    if (!game) throw Error('no game');
+    created.push(game.id);
+    let { version } = game;
+    const send = async (user: typeof ADA, move: Record<string, unknown>) => {
+      const res = await app.request(`/chess/${game.id}/moves`, {
+        method: 'POST',
+        headers: { ...auth(user), 'content-type': 'application/json' },
+        body: JSON.stringify({ version, move }),
+      });
+      if (res.ok) version++;
+      return res;
+    };
+    expect((await send(CY, { from: 'h7', to: 'h6' })).status).toBe(403);
+    // Ben has Black, and it is his turn.
+    expect((await send(BEN, { from: 'h7', to: 'h4' })).status).toBe(422);
+    expect((await send(BEN, { action: 'resign' })).status).toBe(422);
+    expect((await send(BEN, { from: 'f7', to: 'f5' })).status).toBe(200);
+    expect((await send(ADA, { from: 'a7', to: 'a8' })).status).toBe(422);
+    expect((await send(ADA, { from: 'a7', to: 'a8', promotion: 'q' })).status).toBe(200);
+    // The king has f7: only a check, so the game goes on.
+    expect((await send(BEN, { from: 'g8', to: 'f7' })).status).toBe(200);
+    const seen = await app.request(`/chess/${game.id}`, { headers: auth(CY) });
+    expect(await seen.json()).toMatchObject({
+      you: null,
+      status: 'playing',
+      state: { fen: 'Q7/5kpp/8/5p2/8/8/8/K7 w - - 1 3', last: { from: 'g8', to: 'f7' } },
+    });
+    const { data } = await db
+      .from('game_moves')
+      .select('move')
+      .eq('game_id', game.id)
+      .order('version');
+    expect(data).toEqual([
+      { move: { from: 'f7', to: 'f5' } },
+      { move: { from: 'a7', to: 'a8', promotion: 'q' } },
+      { move: { from: 'g8', to: 'f7' } },
+    ]);
   });
 
   it('saves a Cap Sumo shot with the bot’s reply, and no reply once the match is over', async () => {

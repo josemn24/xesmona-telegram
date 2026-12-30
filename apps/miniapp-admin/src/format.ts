@@ -50,6 +50,7 @@ const GAME_NAMES: Record<string, string> = {
   caps: 'Cap Football',
   'cap-sumo': 'Cap Sumo',
   'cap-golf': 'Cap Golf',
+  chess: 'Chess',
 };
 
 export const gameName = (type: string) => GAME_NAMES[type] ?? type;

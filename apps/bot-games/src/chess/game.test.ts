@@ -1,0 +1,60 @@
+import { chess, initialState, stateAt } from '@xesmona/games/chess';
+import { expect, it } from 'vitest';
+import { gameOf } from '../games/fixtures';
+import { inlineResults, invitationKeyboard, miniAppGameKeyboard } from '../games/invitations';
+import { invitationText } from '../games/texts';
+import { nextRound, nextTurn } from '../games/turns';
+import { chessGame, gameText } from './game';
+
+const link = 'https://t.me/test_bot/games';
+const game = gameOf(initialState(0), {
+  gameType: 'chess',
+  round: 0,
+  players: [
+    { seat: 0, kind: 'human', displayName: 'Ada', telegramUserId: 1 },
+    { seat: 1, kind: 'human', displayName: 'Ben', telegramUserId: 2 },
+  ],
+});
+
+it('is only for two people, without a bot or competitive mode, even in a group', () => {
+  const buttons = invitationKeyboard(
+    chessGame,
+    { ...game, status: 'waiting' },
+    { competitive: true },
+  ).inline_keyboard.flat();
+  expect(buttons).toEqual([
+    expect.objectContaining({ callback_data: expect.stringMatching(/^chj:/) }),
+  ]);
+  expect(invitationText(chessGame, 'Ada')).toBe("Ada wants to play Chess. Who's in?");
+  const inline = JSON.stringify(inlineResults(chessGame, link, 'Ada', 1));
+  expect(inline).toContain('chi:j:1');
+  expect(inline).not.toContain('chi:b:1');
+});
+
+it('names White first, and swaps the colours in the rematch', () => {
+  expect(gameText(game)).toBe('Chess\n⚪ Ada vs ⚫ Ben\n\nThe game is on: open it to play.');
+  const over = { ...game, status: 'finished', result: 'win', winnerSeat: 1 } as const;
+  const { state } = nextRound(chess, over);
+  expect(gameText({ ...game, round: 1, state })).toContain('Chess · round 2\n⚪ Ben vs ⚫ Ada\n');
+  expect(gameText({ ...game, status: 'expired' })).toContain('This game expired');
+});
+
+it('saves the winning move, and says why the game ended, with a rematch', () => {
+  const state = stateAt('7k/8/6K1/8/8/8/8/R7 w - - 10 80');
+  const turn = nextTurn(chess, { ...game, state }, 0, { from: 'a1', to: 'a8' });
+  if (!turn.ok) throw new Error(turn.reason);
+  expect(turn.save).toMatchObject({ status: 'finished', result: 'win', winnerSeat: 0 });
+  const mate = {
+    ...game,
+    status: 'finished',
+    result: 'win',
+    winnerSeat: 0,
+    state: turn.save.state,
+  } as const;
+  expect(gameText(mate)).toBe('Chess\n⚪ Ada vs ⚫ Ben\n\nCheckmate\nAda wins! 🎉');
+  expect(JSON.stringify(miniAppGameKeyboard('ch', mate, link))).toContain('chr:');
+  const stalemate = stateAt('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1');
+  expect(gameText({ ...mate, result: 'draw', winnerSeat: null, state: stalemate })).toContain(
+    '\n\nStalemate\nDraw! 🤝',
+  );
+});
