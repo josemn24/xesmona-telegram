@@ -117,7 +117,16 @@ export const tournament = defineTournament({
       result: 'away',
       link: 'https://t.me/c/5724403287/3948',
     },
-    { id: 'r2m5', round: 2, home: 'sergio', away: 'vedas' },
+    {
+      id: 'r2m5',
+      round: 2,
+      home: 'sergio',
+      away: 'vedas',
+      result: 'home',
+      // Played late; the time is approximate and only orders the results.
+      playedAt: '2026-12-30T15:00:00+01:00',
+      link: 'https://t.me/c/5724403287/5112',
+    },
     {
       id: 'r2m6',
       round: 2,
@@ -159,7 +168,16 @@ export const tournament = defineTournament({
       result: 'away',
       link: 'https://t.me/c/5724403287/4696',
     },
-    { id: 'r3m6', round: 3, home: 'vedas', away: 'carlos' },
+    {
+      id: 'r3m6',
+      round: 3,
+      home: 'vedas',
+      away: 'carlos',
+      result: 'home',
+      // Played late; the time is approximate and only orders the results.
+      playedAt: '2026-12-30T15:30:00+01:00',
+      link: 'https://t.me/c/5724403287/5137',
+    },
     { id: 'r4m1', round: 4, home: 'dark', away: 'lambda' },
     { id: 'r4m2', round: 4, home: 'jackobo', away: 'palmera' },
     { id: 'r4m3', round: 4, home: 'sergio', away: 'diego' },
