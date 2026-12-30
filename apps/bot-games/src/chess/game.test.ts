@@ -1,7 +1,13 @@
 import { chess, initialState, stateAt } from '@xesmona/games/chess';
 import { expect, it } from 'vitest';
 import { gameOf } from '../games/fixtures';
-import { inlineResults, invitationKeyboard, miniAppGameKeyboard } from '../games/invitations';
+import {
+  inlineLevelKeyboard,
+  inlineResults,
+  invitationKeyboard,
+  levelKeyboard,
+  miniAppGameKeyboard,
+} from '../games/invitations';
 import { invitationText } from '../games/texts';
 import { nextRound, nextTurn } from '../games/turns';
 import { chessGame, gameText } from './game';
@@ -16,7 +22,7 @@ const game = gameOf(initialState(0), {
   ],
 });
 
-it('is only for two people, without a bot or competitive mode, even in a group', () => {
+it('is for two people or the bot, without a competitive mode, even in a group', () => {
   const buttons = invitationKeyboard(
     chessGame,
     { ...game, status: 'waiting' },
@@ -24,11 +30,14 @@ it('is only for two people, without a bot or competitive mode, even in a group',
   ).inline_keyboard.flat();
   expect(buttons).toEqual([
     expect.objectContaining({ callback_data: expect.stringMatching(/^chj:/) }),
+    expect.objectContaining({ callback_data: expect.stringMatching(/^chb:/) }),
   ]);
-  expect(invitationText(chessGame, 'Ada')).toBe("Ada wants to play Chess. Who's in?");
+  expect(invitationText(chessGame, 'Ada')).toBe(
+    "Ada wants to play Chess. Who's in?\n\nOr play against the bot.",
+  );
   const inline = JSON.stringify(inlineResults(chessGame, link, 'Ada', 1));
   expect(inline).toContain('chi:j:1');
-  expect(inline).not.toContain('chi:b:1');
+  expect(inline).toContain('chi:b:1');
 });
 
 it('names White first, and swaps the colours in the rematch', () => {
@@ -74,4 +83,10 @@ it('says in the chat that a player resigned or both agreed a draw', () => {
   expect(gameText({ ...game, status: 'finished', state: agreed.save.state })).toContain(
     '\n\nDraw by agreement\nDraw! 🤝',
   );
+});
+
+it('offers Easy and Normal, and no Hard yet', () => {
+  const invitation = { ...game, status: 'waiting' as const };
+  for (const keyboard of [levelKeyboard(chessGame, invitation), inlineLevelKeyboard(chessGame, 1)])
+    expect(keyboard.inline_keyboard.flat().map((b) => b.text)).toEqual(['🙂 Easy', '😐 Normal']);
 });

@@ -1,12 +1,15 @@
 // Resigning and draws, under the board (docs/games/chess.md). Always one row of two buttons, so
 // asking first doesn't move anything. What ends the game appears on the other side from the button
-// that asked, so a double tap can't confirm it.
+// that asked, so a double tap can't confirm it. Against the bot there are no draw offers, and
+// resigning keeps its place at the right.
 import type { Action } from '@xesmona/games/chess';
 import { useState } from 'react';
 
 interface EndControlsProps {
   /** A move is on its way: nothing else can be sent. */
   sending: boolean;
+  /** Against the bot there is nobody to agree a draw with. */
+  draws: boolean;
   /** The player can move, so an offer can go with it. */
   canOffer: boolean;
   offering: boolean;
@@ -22,6 +25,7 @@ const STRONG = `${BUTTON} bg-tg-button text-tg-button-text`;
 
 export function EndControls({
   sending,
+  draws,
   canOffer,
   offering,
   onOffering,
@@ -72,7 +76,9 @@ export function EndControls({
         </>
       ) : (
         <>
-          {canAccept ? (
+          {!draws ? (
+            <span className="flex-1 px-3" aria-hidden />
+          ) : canAccept ? (
             <button
               key="accept"
               type="button"

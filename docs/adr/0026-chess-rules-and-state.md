@@ -16,7 +16,8 @@ Engines must stay pure, run the same on the server and in the Mini App, and keep
 
 ### 1. `chess.js` for the rules, behind our engine
 
-`packages/games/src/chess/` implements `GameEngine` and is the only code that imports the library.
+`packages/games/src/chess/` implements `GameEngine` and is the only code that imports the library: the rules
+(`engine.ts`) and the bot (`ai.ts`).
 Each call builds a `Chess` from the saved position, uses it and drops it, so its mutable object
 never leaves the function and the engine is pure from outside.
 
@@ -89,8 +90,8 @@ invitation, at the end of the game and in the Mini App.
 
 - `packages/games` gets its first dependency besides Zod.
 - The library is too slow through its public API for a deep search: about 1,800 moves in the 250 ms Hard
-  has in Walls. The bot needs another way to generate moves, or an engine of its own. That is left to
-  its phase, and doesn't change the state or the moves.
+  has in Walls. Easy and Normal look one and two moves ahead, and the library is enough for them (2026-12-30). Hard
+  needs another way to generate moves. That is left to its phase, and doesn't change the state or the moves.
 - Two database changes: `chess` in the game types and in the public states, and, with the clock,
   `games_flag_is_win`, which today refuses a draw on time (found on 2026-12-30 by trying one).
 - Updating `chess.js` needs the known positions to pass again: a different en passant text would

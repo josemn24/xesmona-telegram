@@ -31,6 +31,7 @@ import { signInitData } from '@xesmona/telegram-auth/testing';
 import type { Bot } from 'grammy';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BOT_PLAYER_NAME, type Game, type NewPlayer } from '../games/model';
+import { nextRound } from '../games/turns';
 import {
   attachMessage,
   clockTick,
@@ -40,6 +41,7 @@ import {
   readyGame,
   setTimeControl,
   upsertUser,
+  saveGame,
 } from '../games/store';
 import { loadPresence } from '../notices/store';
 import { gamesApi } from '.';
@@ -379,6 +381,55 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       expect(await late.json()).toEqual({ code: 'stale' });
       expect((await findGame(db, chess.type, game.id))?.status).toBe('playing');
     });
+  });
+
+  it('plays chess vs the bot: its reply, resigning, and the rematch it starts', async () => {
+    const game = await createGame<ChessState>(db, {
+      statePublic: false,
+      botId: 'games',
+      gameType: chess.type,
+      createdBy: ADA.id,
+      status: 'playing',
+      mode: 'vs_bot',
+      botLevel: 'normal',
+      state: chess.initialState(0),
+      players: [
+        { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+        { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME },
+      ],
+    });
+    if (!game) throw Error('no game');
+    created.push(game.id);
+    const send = async (move: object) => {
+      const { version, round } = (await findGame(db, chess.type, game.id))!;
+      const res = await app.request(`/chess/${game.id}/moves`, {
+        method: 'POST',
+        headers: { ...auth(ADA), 'content-type': 'application/json' },
+        body: JSON.stringify({ version, round, move }),
+      });
+      expect(res.status).toBe(200);
+      return res.json();
+    };
+    expect(await send({ from: 'e2', to: 'e4' })).toMatchObject({
+      version: game.version + 2,
+      status: 'playing',
+      state: { turn: 0 },
+    });
+    // The bot doesn't answer a resignation.
+    expect(await send({ action: 'resign' })).toMatchObject({
+      version: game.version + 3,
+      status: 'finished',
+      winnerSeat: 1,
+    });
+    const over = (await findGame<ChessState>(db, chess.type, game.id))!;
+    const rematch = await saveGame(db, over, nextRound(chess, over));
+    expect(rematch).toMatchObject({ status: 'playing', round: 1, state: { white: 1, turn: 0 } });
+    const { data } = await db
+      .from('game_moves')
+      .select('seat')
+      .eq('game_id', game.id)
+      .order('version');
+    expect(data?.map((m) => m.seat)).toEqual([0, 1, 0, 1]);
   });
 
   it('saves a Cap Sumo shot with the bot’s reply, and no reply once the match is over', async () => {

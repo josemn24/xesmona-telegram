@@ -1,6 +1,6 @@
-// Chess (docs/games/chess.md, ADR 0026). The rules come from chess.js, and this is the only file
-// that uses it: each call builds its board from the saved position and drops it, so the engine is
-// pure from outside. Here are what the position can't say (repetitions, how a game ended without
+// Chess (docs/games/chess.md, ADR 0026). The rules come from chess.js, which only this file
+// and the bot (ai.ts) use: each call builds its board from the saved position and drops it, so the
+// engine is pure from outside. Here are what the position can't say (repetitions, how a game ended without
 // a move) and the order in which the endings are looked at.
 import { Chess, type Square as BoardSquare } from 'chess.js';
 import { other, type MoveResult, type Outcome, type Seat, type TurnState } from '../engine';
@@ -100,7 +100,8 @@ export const ENDING_NAMES: Record<Ending['reason'], string> = {
   timeout: 'Out of time',
 };
 
-function endingOn(chess: Chess, state: State): Ending | null {
+/** `ending`, with the board of `state` already built. */
+export function endingOn(chess: Chess, state: State): Ending | null {
   if (state.end) return state.end;
   // Checkmate first: on the last of the 50 moves it still wins.
   if (chess.isCheckmate()) return { reason: 'checkmate', winner: other(state.turn) };
@@ -130,7 +131,8 @@ export function checkedKing(state: State): Square | null {
   return chess.findPiece({ type: 'k', color: chess.turn() })[0] ?? null;
 }
 
-const moveOf = ({ from, to, promotion }: BoardMove): BoardMove => ({
+/** Only what a move says, from any object that has it. */
+export const moveOf = ({ from, to, promotion }: BoardMove): BoardMove => ({
   from,
   to,
   ...(promotion && { promotion }),
@@ -153,6 +155,20 @@ const ended = (state: State, end: End): MoveResult<State, MoveError> => ({
   state: { ...state, offer: null, end },
 });
 
+/** The state once a move on the board has led to `fen`. */
+export function advance(state: State, fen: string, { from, to }: Step): State {
+  const position = positionOf(fen);
+  return {
+    ...state,
+    fen,
+    turn: other(state.turn),
+    positions: quietMoves(fen) === 0 ? [position] : [...state.positions, position],
+    last: { from, to },
+    // Moving declines the other player's offer.
+    offer: null,
+  };
+}
+
 export function applyMove(state: State, seat: Seat, move: Move): MoveResult<State, MoveError> {
   const chess = new Chess(state.fen);
   if (endingOn(chess, state)) return { ok: false, reason: 'finished' };
@@ -172,18 +188,6 @@ export function applyMove(state: State, seat: Seat, move: Move): MoveResult<Stat
     return { ok: false, reason: needed ? 'promotion_needed' : 'illegal_move' };
   }
   chess.move(moveOf(move));
-  const fen = chess.fen();
-  const position = positionOf(fen);
-  return {
-    ok: true,
-    state: {
-      ...state,
-      fen,
-      turn: other(seat),
-      positions: quietMoves(fen) === 0 ? [position] : [...state.positions, position],
-      last: { from: move.from, to: move.to },
-      // Without a new offer, moving declines the other player's.
-      offer: move.offerDraw ? seat : null,
-    },
-  };
+  const next = advance(state, chess.fen(), move);
+  return { ok: true, state: move.offerDraw ? { ...next, offer: seat } : next };
 }

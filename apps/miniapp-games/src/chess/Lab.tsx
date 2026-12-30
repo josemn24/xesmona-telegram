@@ -1,7 +1,15 @@
-// Only reachable in a Vite development build, at `?chessLab=1`: chess for two people on one device,
-// from the start or from a position with something to try (docs/plans/chess.md). No server.
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { applyMove, checkedKing, colorOf, ending, legalMoves } from '@xesmona/games/chess';
+// Only reachable in a Vite development build, at `?chessLab=1`: chess for two people on one device
+// or against the bot, from the start or from a position with something to try (docs/plans/chess.md). No server.
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
+import { BOT_LEVEL_NAMES, type BotLevel } from '@xesmona/games';
+import { applyMove, checkedKing, chess, colorOf, ending, legalMoves } from '@xesmona/games/chess';
 import type { BoardMove, Ending, State } from '@xesmona/games/chess';
 import { feel, tap } from '../telegram';
 import { Board } from './Board';
@@ -51,6 +59,9 @@ function Choice({
   );
 }
 
+/** The levels /chess offers. */
+const LEVELS = ['easy', 'normal'] as const satisfies readonly BotLevel[];
+
 const NAMES = { w: 'White', b: 'Black' } as const;
 const DRAWS: Partial<Record<Ending['reason'], string>> = {
   stalemate: 'stalemate',
@@ -72,6 +83,8 @@ export default function Lab() {
   const [turned, setTurned] = useState(false);
   const [following, setFollowing] = useState(false);
   const [theme, setTheme] = useState<Theme>('Dark');
+  /** Who plays Black: a level of the bot, or a person. */
+  const [level, setLevel] = useState<BotLevel | null>(null);
   const [compact, setCompact] = useState(false);
   const [side, setSide] = useState(0);
   const holder = useRef<HTMLDivElement>(null);
@@ -81,6 +94,7 @@ export default function Lab() {
   const end = ending(state);
   const check = checkedKing(state);
   const color = colorOf(state, state.turn);
+  const botsTurn = level !== null && !end && color === 'b';
 
   useLayoutEffect(() => {
     const board = holder.current?.querySelector('svg');
@@ -104,6 +118,19 @@ export default function Lab() {
     if (over) feel({ kind: 'gameOver', result: over.winner === null ? 'draw' : 'won' });
   }
 
+  function undo() {
+    const left = states.slice(0, -1);
+    // Against the bot, back to the person's last turn.
+    while (level && left.length > 1 && colorOf(left.at(-1)!, left.at(-1)!.turn) === 'b') left.pop();
+    if (left.length > 0) setStates(left);
+  }
+  useEffect(() => {
+    if (!botsTurn) return;
+    // Once the person's piece has slid to its square.
+    const id = setTimeout(() => play(chess.chooseMove(state, state.turn, level)), 250);
+    return () => clearTimeout(id);
+  });
+
   return (
     <div className="min-h-dvh bg-tg-bg text-tg-text" style={styleOf(theme, compact)}>
       <main className="mx-auto flex max-w-md flex-col gap-3 p-4 text-sm">
@@ -116,7 +143,7 @@ export default function Lab() {
             key={index}
             pieces={piecesOf(state.fen)}
             moves={legalMoves(state)}
-            player={end ? null : color}
+            player={end || botsTurn ? null : color}
             turned={following ? color === 'b' : turned}
             last={state.last}
             ply={states.length}
@@ -130,7 +157,7 @@ export default function Lab() {
         </p>
         <p className="text-tg-hint text-center">{sample.hint}</p>
         <div className="flex gap-2">
-          <Choice on={false} onClick={() => states.length > 1 && setStates(states.slice(0, -1))}>
+          <Choice on={false} onClick={undo}>
             Undo
           </Choice>
           <Choice on={false} onClick={() => open(index)}>
@@ -150,6 +177,16 @@ export default function Lab() {
           <Choice on={following} onClick={() => setFollowing(!following)}>
             Turn every move
           </Choice>
+        </div>
+        <div className="flex gap-2" role="group" aria-label="Black">
+          <Choice on={level === null} onClick={() => setLevel(null)}>
+            Two people
+          </Choice>
+          {LEVELS.map((name) => (
+            <Choice key={name} on={name === level} onClick={() => setLevel(name)}>
+              Bot, {BOT_LEVEL_NAMES[name]}
+            </Choice>
+          ))}
         </div>
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="Position">
           {SAMPLES.map(({ name }, i) => (

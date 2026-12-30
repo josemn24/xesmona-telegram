@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { GameEngine } from '../engine';
+import { chooseMove } from './ai';
 import {
   applyMove,
   initialState,
@@ -30,7 +31,7 @@ const clean = (move: z.infer<typeof moveSchema>) => {
   return { from, to, ...(promotion && { promotion }), ...(offerDraw && { offerDraw }) };
 };
 
-/** Chess as a GameEngine. No `chooseMove`: the bot is the last phase (docs/plans/chess.md). */
+/** Chess as a GameEngine. Its bot has no Hard level yet (docs/plans/chess.md). */
 export const chess = {
   type: 'chess',
   initialState,
@@ -42,6 +43,7 @@ export const chess = {
   applyMove,
   outcome,
   legalMoves,
+  chooseMove,
   // Resigning is allowed on either turn, so it is tried again if the other's move is saved first.
   simultaneous: (move) => 'action' in move && move.action === 'resign',
 } satisfies GameEngine<State, Move, MoveError>;

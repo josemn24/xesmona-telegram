@@ -1,6 +1,6 @@
 # Chess
 
-- **Status:** in progress: two people can play it with `/chess` (2026-12-30), with resigning and draw offers, not released and not tried in Telegram yet. No clock or bot so far. Built in phases ([plan](../plans/chess.md)).
+- **Status:** in progress: two people can play it with `/chess`, or one against the bot on Easy or Normal (2026-12-30), with resigning and draw offers, not released and not tried in Telegram yet. No clock or Hard bot so far. Built in phases ([plan](../plans/chess.md)).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Engine:** `packages/games/src/chess/`, type `chess`
 - **Bot handlers:** `apps/bot-games/src/chess/`, command `/chess`, callback prefix `ch`
@@ -89,7 +89,7 @@ which round it is for, so a late one can't lose the rematch.
 - **Offer a draw** by switching it on before moving; it is sent with the move. The other player sees
   it on their turn and accepts it, or declines it by moving. So an offer never touches a clock that
   is running, and takes no extra turn.
-- **Vs bot** there is no draw offer in the first version. Resigning works.
+- **Vs bot** there are no draw offers, so the button isn't there. Resigning works.
 - **The result says why:** "Checkmate", "Stalemate", "Third repetition", "Resignation"
   (`ENDING_NAMES`), next to who won. The same in the Mini App and in the chat.
 - An abandoned game expires after 7 days without a move, as in every game.
@@ -104,9 +104,18 @@ sequence of moves gives mate.
 
 ## Bot
 
-Easy, Normal and Hard, built last. Easy must be beatable by someone who only knows the rules. How
-each level plays, and with what, is decided at the start of its phase
+`packages/games/src/chess/ai.ts`. Easy and Normal; Hard isn't built or offered yet
 ([plan](../plans/chess.md#5-the-bot)).
+
+- **Easy** plays any legal move about one time in three. Otherwise it takes what looks best right after its own
+  move, without looking at the answer: it captures what it can and leaves pieces where they can be taken.
+  It must be beatable by someone who only knows the rules.
+- **Normal** looks at its move and every answer to it. It always mates in one, avoids being mated in one when it
+  can, and doesn't give pieces away. It doesn't see plans or combinations longer than that.
+
+Both score a position by material, pieces near the centre, advanced pawns and a sheltered king; in an endgame the
+king comes out, and a king left alone is pushed to the edge. A draw is worth nothing, so a bot that is winning
+avoids stalemate and repeating. Between moves that are almost as good, it picks one at random.
 
 ## Open questions
 

@@ -75,6 +75,7 @@ export default function ChessScreen({ snapshot: lookup }: { snapshot: GameLookup
               // A rematch asks again.
               key={round}
               sending={sending}
+              draws={snapshot.mode !== 'vs_bot'}
               canOffer={mine}
               offering={offering}
               onOffering={(on) => setOfferingAt(on ? position : undefined)}

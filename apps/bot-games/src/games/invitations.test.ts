@@ -190,7 +190,11 @@ describe('inline results', () => {
         description: 'Challenge someone or play vs the bot',
       },
       { id: 'cg-challenge', title: 'Cap Golf' },
-      { id: 'ch-challenge', title: 'Chess', description: 'Challenge someone' },
+      {
+        id: 'ch-challenge',
+        title: 'Chess',
+        description: 'Challenge someone or play vs the bot',
+      },
     ]);
     expect(results).toHaveLength(11);
   });

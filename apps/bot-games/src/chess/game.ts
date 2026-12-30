@@ -30,6 +30,8 @@ export const chessGame: ChatGame<State> = {
   name: 'Chess',
   command: 'chess',
   prefix,
+  // Hard waits for a faster search (docs/plans/chess.md).
+  botLevels: ['easy', 'normal'],
   play: {
     miniApp: true,
     view: (game, url) => ({
