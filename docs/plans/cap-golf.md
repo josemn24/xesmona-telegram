@@ -1,8 +1,9 @@
 # Plan: Cap Golf
 
-Status: in progress, on `feature/cap-golf`. Two people can play it (2026-12-29). Each round
-draws its hole, and there is a bot. It was tried in Telegram with the test bot, and works well. All six
-holes stay. Next are the rest of the check in Telegram and the release.
+Status: in production since 2026-12-30
+([PR 36](https://github.com/josemn24/xesmona-telegram/pull/36)), for two people or against the bot, on six holes. What is
+left is to learn from real matches: the [open questions](../games/cap-golf.md#open-questions) and the points without a
+tick [below](#done-when).
 
 The rules and how the numbers were chosen are in [cap-golf.md](../games/cap-golf.md). It is the third game on the
 [shared physics](caps-shared-physics.md) and the [shared slingshot](caps-shared-slingshot.md), after Cap Football and
@@ -30,7 +31,7 @@ their hole by its place in the list, so taking one out needs care with the match
 
 ## 2. Telegram
 
-A first try with the test bot went well (2026-12-29). Which of these cases it covered isn't recorded:
+It works well with the test bot (2026-12-29). Which of these cases were covered isn't recorded:
 
 With the test bot and two accounts, on iPhone and Android: a whole match, a rematch on another hole, a piece in the water, the other's
 ball holed, the last shot, a match and a rematch against the bot, from a group and inline, closing and reopening, and the result in the chat.
@@ -44,6 +45,8 @@ About 5 matches at each level on a phone, and the time of Hard's shot on the ser
 
 ## 4. Release
 
+Done on 2026-12-30: the migration was applied, then PR 36 was merged, and the bot answers well on the server.
+
 The migration goes first, then the code ([deploy.md](../deploy.md)). If `BOT_GAMES_ANNOUNCED` isn't set in production,
 the game is shown to everyone as soon as it is deployed. **To undo it,** hide it with `BOT_GAMES_ANNOUNCED`. Don't remove
 the type from the database while there are saved matches.
@@ -52,9 +55,10 @@ the type from the database while there are saved matches.
 
 - [ ] The page has the final numbers.
 - [x] The three bot levels meet the goal.
-- [ ] A person has played every level on a phone, and Hard's shot takes under 500 ms on the server.
-- [ ] The drag test passes in Chromium and WebKit, for the three games.
-- [ ] `pnpm check` passes in CI, database tests included.
+- [ ] A person has played every level on a phone.
+- [ ] Hard's shot takes under 500 ms on the server. The bot answers well there, but its time wasn't measured.
+- [x] The drag test passes in Chromium and WebKit, for the three games.
+- [x] `pnpm check` passes in CI, database tests included.
 - [ ] The check in Telegram passes on both phones.
 
 ## Out of scope
