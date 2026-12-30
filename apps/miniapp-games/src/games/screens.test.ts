@@ -1,4 +1,5 @@
 import { dotsAndBoxes } from '@xesmona/games/dots-and-boxes';
+import { capGolf } from '@xesmona/games/cap-golf';
 import { capSumo } from '@xesmona/games/cap-sumo';
 import { caps } from '@xesmona/games/caps';
 import { fleet } from '@xesmona/games/fleet';
@@ -17,6 +18,7 @@ describe('screens', () => {
       fleet.type,
       caps.type,
       capSumo.type,
+      capGolf.type,
     ]);
   });
 

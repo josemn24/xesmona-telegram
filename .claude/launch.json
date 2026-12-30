@@ -19,6 +19,16 @@
       }
     },
     {
+      "name": "games-lab",
+      "runtimeExecutable": "apps/video-capture/node_modules/.bin/tsx",
+      "runtimeArgs": ["apps/video-capture/src/lab.ts"],
+      "port": 5195,
+      "autoPort": false,
+      "env": {
+        "PORT": "5195"
+      }
+    },
+    {
       "name": "miniapp-admin",
       "runtimeExecutable": "apps/miniapp-admin/node_modules/.bin/vite",
       "runtimeArgs": ["apps/miniapp-admin"],

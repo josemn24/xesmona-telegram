@@ -20,6 +20,7 @@ import {
   type State as FleetState,
 } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
+import { capGolf, type State as GolfState } from '@xesmona/games/cap-golf';
 import { capSumo, type State as SumoState } from '@xesmona/games/cap-sumo';
 import { caps, initialState as capsRound, type State as CapsState } from '@xesmona/games/caps';
 import type { TimeControl } from '@xesmona/games/clock';
@@ -280,6 +281,123 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
     const lone = [{ x: 300, y: 140 }, null, null, null, { x: 300, y: 40 }, null, null, null];
     const won = await shoot(await start(lone));
     expect(won.snapshot).toMatchObject({ status: 'finished', winnerSeat: 0, state: { shots: 1 } });
+    expect(won.seats).toEqual([0]);
+  });
+
+  it('plays Cap Golf to the end, with the last shot of whoever didn’t start', async () => {
+    // Ada started, and her cap and her ball are in line with the first hole.
+    const game = await createGame<GolfState>(db, {
+      statePublic: false,
+      botId: 'games',
+      gameType: capGolf.type,
+      createdBy: ADA.id,
+      status: 'playing',
+      mode: 'pvp',
+      state: {
+        ...capGolf.initialState(0),
+        hole: 0,
+        pieces: [
+          { x: 300, y: 330 },
+          { x: 500, y: 900 },
+          { x: 300, y: 270 },
+          { x: 500, y: 700 },
+        ],
+      },
+      players: [
+        { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+        { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
+      ],
+    });
+    if (!game) throw Error('no game');
+    created.push(game.id);
+    let { version } = game;
+    const send = async (user: typeof ADA, move: object) => {
+      const res = await app.request(`/cap-golf/${game.id}/moves`, {
+        method: 'POST',
+        headers: { ...auth(user), 'content-type': 'application/json' },
+        body: JSON.stringify({ version, move }),
+      });
+      if (res.ok) version++;
+      return res;
+    };
+    expect((await send(CY, { dx: 0, dy: -500 })).status).toBe(403);
+    // Too much power, and a cap to choose, which this game doesn't have.
+    for (const move of [
+      { dx: 0, dy: -1001 },
+      { cap: 0, dx: 0, dy: -500 },
+    ])
+      expect((await send(ADA, move)).status).toBe(422);
+    const holed = await send(ADA, { dx: 0, dy: -500 });
+    expect(await holed.json()).toMatchObject({
+      status: 'playing',
+      state: { turn: 1, shots: 1, pieces: [{}, {}, null, {}] },
+    });
+    expect((await send(ADA, { dx: 0, dy: -500 })).status).toBeGreaterThanOrEqual(400);
+    expect(await (await send(BEN, { dx: 40, dy: 0 })).json()).toMatchObject({
+      status: 'finished',
+      result: 'win',
+      winnerSeat: 0,
+      state: { shots: 2, last: { seat: 1, dx: 40, dy: 0 } },
+    });
+  });
+
+  it('saves a Cap Golf shot with the bot’s reply, and none once the match is over', async () => {
+    /** Ada, vs bot, shoots `dy` straight up from `state`, and who shot in what is saved. */
+    const shoot = async (state: Partial<GolfState>, dy: number) => {
+      const game = await createGame<GolfState>(db, {
+        statePublic: false,
+        botId: 'games',
+        gameType: capGolf.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: 'vs_bot',
+        botLevel: 'normal',
+        state: { ...capGolf.initialState(0), hole: 0, ...state },
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME },
+        ],
+      });
+      if (!game) throw Error('no game');
+      created.push(game.id);
+      const res = await app.request(`/cap-golf/${game.id}/moves`, {
+        method: 'POST',
+        headers: { ...auth(ADA), 'content-type': 'application/json' },
+        body: JSON.stringify({ version: 0, move: { dx: 0, dy } }),
+      });
+      expect(res.status).toBe(200);
+      const { data } = await db.from('game_moves').select('seat').eq('game_id', game.id);
+      return { snapshot: await res.json(), seats: data?.map((m) => m.seat).sort() };
+    };
+    const open = await shoot({}, -100);
+    expect(open.snapshot).toMatchObject({
+      status: 'playing',
+      state: { shots: 2, turn: 0, last: { seat: 1 } },
+    });
+    expect(open.seats).toEqual([0, 1]);
+
+    // Ada's cap and ball are in line with the hole, and the bot's are too far to hole in one.
+    const pieces: GolfState['pieces'] = [
+      { x: 300, y: 330 },
+      { x: 500, y: 900 },
+      { x: 300, y: 270 },
+      { x: 560, y: 960 },
+    ];
+    // She started, so the bot has one last shot, in the same save.
+    const answered = await shoot({ pieces }, -500);
+    expect(answered.snapshot).toMatchObject({
+      status: 'finished',
+      winnerSeat: 0,
+      state: { shots: 2, last: { seat: 1 } },
+    });
+    expect(answered.seats).toEqual([0, 1]);
+    // The bot started, so her ball ends the match.
+    const won = await shoot({ pieces, starting: 1, shots: 1 }, -500);
+    expect(won.snapshot).toMatchObject({
+      status: 'finished',
+      winnerSeat: 0,
+      state: { shots: 2, last: { seat: 0 } },
+    });
     expect(won.seats).toEqual([0]);
   });
 

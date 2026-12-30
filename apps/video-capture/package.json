@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "record": "tsx src/record.ts",
+    "lab": "tsx src/lab.ts",
     "typecheck": "tsc",
     "test": "vitest run",
     "test:drag": "vitest run --config vitest.drag.config.ts"

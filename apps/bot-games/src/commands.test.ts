@@ -8,7 +8,18 @@ const names = (list: { command: string }[]) => list.map((c) => c.command);
 describe('commands menu', () => {
   it('lists every game in private and in groups, in the catalog order', () => {
     const commands = botCommands(availableGames({ MINIAPP_URL }));
-    const games = ['three', 'four', 'walls', 'wallsrace', 'rps', 'boxes', 'fleet', 'caps', 'sumo'];
+    const games = [
+      'three',
+      'four',
+      'walls',
+      'wallsrace',
+      'rps',
+      'boxes',
+      'fleet',
+      'caps',
+      'sumo',
+      'golf',
+    ];
     expect(names(commands.private)).toEqual(['start', 'help', ...games]);
     expect(names(commands.groups)).toEqual([...games, 'help']);
     expect(commands.private[2]).toEqual({

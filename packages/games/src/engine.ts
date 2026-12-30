@@ -34,6 +34,12 @@ export interface GameEngine<State extends TurnState, Move, MoveError extends str
   /** Stored in `games.game_type`. */
   type: string;
   initialState(starting: Seat): State;
+  /**
+   * The first state of a rematch, for a game whose rounds depend on the one before: `last` is the
+   * state that one ended in. `rng` is injected for deterministic tests. Without it a rematch
+   * starts from `initialState`.
+   */
+  rematchState?(last: State, starting: Seat, rng?: () => number): State;
   /** Reads a move from untrusted JSON (API body, stored move). Undefined if malformed. */
   parseMove(input: unknown): Move | undefined;
   /** The JSON form of a move, as stored in `game_moves.move` and sent by clients. */

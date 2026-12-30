@@ -189,8 +189,9 @@ describe('inline results', () => {
         title: 'Cap Sumo',
         description: 'Challenge someone or play vs the bot',
       },
+      { id: 'cg-challenge', title: 'Cap Golf' },
     ]);
-    expect(results).toHaveLength(9);
+    expect(results).toHaveLength(10);
   });
 
   it('carry a tip to use the command when asked from a group, for Mini App games only', () => {

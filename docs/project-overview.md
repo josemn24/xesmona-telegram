@@ -190,4 +190,7 @@ iPhone and Mac.
 matches between two people or against the bot, on the physics and the slingshot it shares with Cap Football
 ([plan](plans/cap-sumo.md)).
 
+[Cap Golf](games/cap-golf.md), the third, can be played by two people or against the bot with `/golf` (2026-12-29), but isn't released yet: a cap and a ball each, and the
+first ball in the hole wins. Its six holes are settled; the rest of the check in Telegram is next ([plan](plans/cap-golf.md)).
+
 **Backlog:** chess.
