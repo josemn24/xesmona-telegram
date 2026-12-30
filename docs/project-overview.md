@@ -198,3 +198,6 @@ first ball in the hole wins. What is left to check with people is in its [plan](
 [Chess](games/chess.md) is built and merged to `main` (2026-12-30): `/chess`, for two people or against the bot at three
 levels, with resigning, draw offers and competitive mode (5+3). The checks still without a recorded result are in its
 [plan](plans/chess.md).
+
+[Five in a row](games/five-in-a-row.md) is in progress (2026-12-30): on an 11×11 board, with the engine, the
+bot at three levels and a Lab to play on one device. Telegram is left ([plan](plans/five-in-a-row.md)).

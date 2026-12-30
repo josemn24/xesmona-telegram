@@ -21,7 +21,7 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 | Cap Golf              | Implemented | Mini App          | Outside phases | Easy, Normal, Hard (shot search)    | [cap-golf.md](cap-golf.md)                       |
 | Petanque              | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#petanque)                    |
 | Cap Race              | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#cap-race)                    |
-| Five in a row         | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#five-in-a-row)               |
+| Five in a row         | In progress | Mini App          | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [five-in-a-row.md](five-in-a-row.md)             |
 | Mills                 | Idea        | Mini App          | Not scheduled  | Minimax                             | [ideas.md](ideas.md#mills)                       |
 | Hex                   | Idea        | Mini App          | Not scheduled  | To be decided (MCTS for Hard)       | [ideas.md](ideas.md#hex)                         |
 | Chess                 | Implemented | Mini App          | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [chess.md](chess.md)                             |
@@ -35,7 +35,7 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 | Picas y fijas         | Idea        | Mini App          | Not scheduled  | Easy, Normal, Hard (best split)     | [ideas.md](ideas.md#picas-y-fijas)               |
 | Mancala               | Idea        | Chat (inline kbd) | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [ideas.md](ideas.md#mancala)                     |
 
-Status meanings: **Implemented** = playable end to end; **Planned** = has a roadmap phase;
+Status meanings: **Implemented** = playable end to end; **In progress** = being built, with its own plan; **Planned** = has a roadmap phase;
 **Designed** = has its own page, not built yet; **Idea** = worth keeping, no decision yet;
 **Backlog** = accepted but unscheduled.
 

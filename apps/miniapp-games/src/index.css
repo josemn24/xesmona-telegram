@@ -283,7 +283,18 @@ body {
   animation: chess-slide 0.18s ease-out;
 }
 
+/* Five in a row: a stone settles on its crossing. */
+@keyframes five-place {
+  from {
+    transform: scale(1.25);
+  }
+}
+.five-place {
+  animation: five-place 0.14s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .five-place,
   .chess-slide,
   .walls-flag,
   .walls-flag-cheer,

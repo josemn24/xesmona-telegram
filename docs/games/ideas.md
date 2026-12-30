@@ -136,15 +136,7 @@ planned there.
 
 ## Five in a row
 
-- **Status:** idea
-- **Where:** Mini App. 15×15 is tight on a phone; 13×13 is more comfortable.
-- **Rules:** five stones in a row on a grid (the game is known as gomoku). Minimal rules and a
-  trivial engine; much of Four in a row's board can be reused.
-- **Drawbacks:** another "N in a row" game after Tic-tac-toe and Four in a row. In free-style
-  rules the first player has a large advantage: accept it or add a balancing rule.
-- **Bot:** a decent bot is easy (threat detection); a strong one is hard, since there are many
-  candidate moves.
-- **Cost:** low.
+Designed on its own page: [five-in-a-row.md](five-in-a-row.md), with [its plan](../plans/five-in-a-row.md).
 
 ## Mills
 
