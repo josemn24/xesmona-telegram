@@ -164,7 +164,7 @@ mode for two-player Mini App games started by command in a group, with a chess c
 player (one preset per game), a 2-minute "Ready" lobby and a loss on time; casual games stay
 the default (designed and built 2026-12-09, checked in Telegram with the test bot, in production;
 presets Dots and boxes and Sink the Fleet 2+2, Four in a row, Walls and Wall Race 3+2, Cap
-Football 2+3, Chess 5+3,
+Football 2+3, Chess 5+3, Five in a row 3+2,
 [ADR 0019](adr/0019-competitive-mode.md), plan in
 [plans/competitive-mode.md](plans/competitive-mode.md)). Admin metrics: a private Mini App,
 opened with `/admin` from the games bot and limited to the Telegram ids in
@@ -199,5 +199,6 @@ first ball in the hole wins. What is left to check with people is in its [plan](
 levels, with resigning, draw offers and competitive mode (5+3). The checks still without a recorded result are in its
 [plan](plans/chess.md).
 
-[Five in a row](games/five-in-a-row.md) is in progress (2026-12-30): on an 11×11 board, with the engine, the
-bot at three levels and a Lab to play on one device. Telegram is left ([plan](plans/five-in-a-row.md)).
+[Five in a row](games/five-in-a-row.md) is built but not released (2026-12-30): `/five`, on an 11×11
+board, for two people or against the bot at three levels, with competitive mode (3+2). Trying it in Telegram and on phones is
+left ([plan](plans/five-in-a-row.md)).

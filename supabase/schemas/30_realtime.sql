@@ -33,7 +33,7 @@ set search_path = ''
 as $$
   select p_game_type in (
     'tic-tac-toe', 'four-in-a-row', 'walls', 'wall-race', 'dots-and-boxes', 'cap-sumo', 'cap-golf',
-    'chess'
+    'chess', 'five-in-a-row'
   );
 $$;
 

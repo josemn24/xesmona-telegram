@@ -23,6 +23,7 @@ import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { capGolf, type State as GolfState } from '@xesmona/games/cap-golf';
 import { capSumo, type State as SumoState } from '@xesmona/games/cap-sumo';
 import { chess, stateAt, type State as ChessState } from '@xesmona/games/chess';
+import { fiveInARow, type State as FiveState } from '@xesmona/games/five-in-a-row';
 import { caps, initialState as capsRound, type State as CapsState } from '@xesmona/games/caps';
 import type { TimeControl } from '@xesmona/games/clock';
 import { ticTacToe } from '@xesmona/games/tic-tac-toe';
@@ -434,6 +435,72 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       expect(data?.map((m) => m.seat)).toEqual([0, 1, 0, 1]);
     },
   );
+
+  describe('five in a row', () => {
+    const start = async (extra: { botLevel?: 'easy' | 'normal' | 'hard' }, stones: number[]) => {
+      const game = await createGame<FiveState>(db, {
+        statePublic: false,
+        botId: 'games',
+        gameType: fiveInARow.type,
+        createdBy: ADA.id,
+        status: 'playing',
+        mode: extra.botLevel ? 'vs_bot' : 'pvp',
+        ...extra,
+        state: { stones, turn: stones.length % 2 === 0 ? 0 : 1 },
+        players: [
+          { seat: 0, kind: 'human', telegramUserId: ADA.id, displayName: 'Ada' },
+          extra.botLevel
+            ? { seat: 1, kind: 'bot', displayName: BOT_PLAYER_NAME }
+            : { seat: 1, kind: 'human', telegramUserId: BEN.id, displayName: 'Ben' },
+        ],
+      });
+      if (!game) throw Error('no game');
+      created.push(game.id);
+      return game;
+    };
+    const send = async (id: string, user: typeof ADA, move: unknown) => {
+      const { version, round } = (await findGame(db, fiveInARow.type, id))!;
+      return app.request(`/five-in-a-row/${id}/moves`, {
+        method: 'POST',
+        headers: { ...auth(user), 'content-type': 'application/json' },
+        body: JSON.stringify({ version, round, move }),
+      });
+    };
+
+    it('is played to a win, refusing what the rules do not allow', async () => {
+      // Ada has four across the top.
+      const { id } = await start({}, [0, 22, 1, 24, 2, 26, 3]);
+      expect((await send(id, CY, { cell: 60 })).status).toBe(403);
+      expect((await send(id, ADA, { cell: 4 })).status).toBe(409);
+      expect((await send(id, BEN, { cell: 0 })).status).toBe(422);
+      expect((await send(id, BEN, { cell: 121 })).status).toBe(422);
+      expect((await send(id, BEN, { cell: 28 })).status).toBe(200);
+      const won = await send(id, ADA, { cell: 4 });
+      expect(await won.json()).toMatchObject({ status: 'finished', result: 'win', winnerSeat: 0 });
+      const { data } = await db
+        .from('game_moves')
+        .select('move')
+        .eq('game_id', id)
+        .order('version');
+      expect(data).toEqual([{ move: { cell: 28 } }, { move: { cell: 4 } }]);
+    });
+
+    it.each(['easy', 'normal', 'hard'] as const)(
+      'saves the reply of the bot on %s, and it starts the rematch',
+      async (botLevel) => {
+        const { id, version } = await start({ botLevel }, []);
+        const res = await send(id, ADA, { cell: 60 });
+        expect(await res.json()).toMatchObject({
+          version: version + 2,
+          status: 'playing',
+          state: { turn: 0, stones: [60, expect.any(Number)] },
+        });
+        const game = (await findGame<FiveState>(db, fiveInARow.type, id))!;
+        const rematch = nextRound(fiveInARow, { ...game, status: 'finished' });
+        expect(rematch.state).toMatchObject({ turn: 0, stones: [expect.any(Number)] });
+      },
+    );
+  });
 
   it('saves a Cap Sumo shot with the bot’s reply, and no reply once the match is over', async () => {
     const start = async (caps: SumoState['caps']) => {

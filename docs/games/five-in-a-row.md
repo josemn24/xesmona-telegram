@@ -1,11 +1,12 @@
 # Five in a row
 
-- **Status:** in progress (2026-12-30): designed, with its engine and a [bot](#bot) on three levels, to play in the Lab
-  against someone on the same device or the bot. Nothing in Telegram yet ([plan](../plans/five-in-a-row.md)).
+- **Status:** in progress (2026-12-30): built, for two people or against the [bot](#bot), also in
+  [competitive mode](#competitive-mode). Not released, and not tried in Telegram or on a phone yet ([plan](../plans/five-in-a-row.md)).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Engine:** `packages/games/src/five-in-a-row/`
-- **Mini App:** `apps/miniapp-games/src/five-in-a-row/`, for now only the Lab
-- **Telegram:** planned: game type `five-in-a-row`, command `/five`, callback prefix `c5`.
+- **Bot handlers:** `apps/bot-games/src/five-in-a-row/`
+- **Mini App:** `apps/miniapp-games/src/five-in-a-row/`
+- **Telegram:** game type `five-in-a-row`, command `/five`, callback prefix `c5`.
 - **Name:** generic. The game is also known as gomoku.
 - **Decisions:** [ADR 0005](../adr/0005-play-vs-bot.md) (vs bot), [ADR 0009](../adr/0009-mini-app-sessions-and-realtime.md)
   (Mini App), [ADR 0019](../adr/0019-competitive-mode.md) (clocks)
@@ -86,7 +87,9 @@ Hard won 21 of 25 with each colour. Its moves took 101 ms at most, from the open
 
 ## Competitive mode
 
-Planned: **3+2**, as in [Four in a row](four-in-a-row.md#competitive-mode). Running out of time loses.
+**3+2**, as in [Four in a row](four-in-a-row.md#competitive-mode): 3 minutes each, and 2 more seconds with every stone. Running out of
+time loses. The player who sends the invitation has Black, and there is no rematch to swap, so the
+[advantage of starting](#no-opening-rule) weighs more here.
 
 ## Open questions
 

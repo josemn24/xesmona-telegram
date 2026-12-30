@@ -203,7 +203,7 @@ describe('inline results', () => {
   }
 
   it('offers every game for an empty query', async () => {
-    expect(await titles('')).toHaveLength(11);
+    expect(await titles('')).toHaveLength(12);
   });
 
   it('offers only the games the text asks for', async () => {
@@ -213,10 +213,11 @@ describe('inline results', () => {
     expect(await titles('sumo')).toEqual(['Cap Sumo']);
     expect(await titles('golf')).toEqual(['Cap Golf']);
     expect(await titles('chess')).toEqual(['Chess']);
+    expect(await titles('five')).toEqual(['Five in a row']);
   });
 
   it('offers every game when the text matches none', async () => {
-    expect(await titles('petanque')).toHaveLength(11);
+    expect(await titles('petanque')).toHaveLength(12);
   });
 
   describe('with some games announced', () => {
@@ -249,6 +250,7 @@ describe('games not announced (ADR 0025)', () => {
     '/sumo',
     '/golf',
     '/chess',
+    '/five',
   ];
   const mentionsHidden = (text: string) =>
     HIDDEN.some((command) => new RegExp(`${command}\\b`).test(text));

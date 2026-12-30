@@ -1,6 +1,7 @@
 # Plan: Five in a row
 
-Status: phases 1 to 3 built (2026-12-30) on `feature/five-in-a-row`. After a first try, the opening rule and the
+Status: phases 1 to 3 built (2026-12-30) on `feature/five-in-a-row`, and phase 4 on `feature/five-in-a-row-telegram`, not
+released. After a first try, the opening rule and the
 button to place were taken out; tapping well on a phone is still to be checked. The rules and the reasons
 are in [five-in-a-row.md](../games/five-in-a-row.md).
 
@@ -69,6 +70,10 @@ the rows of the player to move double fixed it.
 - **Admin and docs:** the name in `apps/miniapp-admin/src/format.ts`, the catalogue, the overview, `CLAUDE.md` and the commands in
   [deploy.md](../deploy.md).
 
+- [x] Against the local database (2026-12-30): a game to its win, refused moves, the bot's reply on each level and the rematch it
+      starts.
+- [x] The real screen in Chromium and WebKit with a stand-in backend, at 375×667 (2026-12-30): tapping, sliding, a taken
+      cell, a win, each bot level, the ready lobby and a loss on time.
 - [ ] With the test bot and two accounts, on iPhone and Android: a game, a rematch with the colours swapped, closing and
       reopening, a competitive game, and a game on each bot level.
 - [ ] The time per move is measured on the server.

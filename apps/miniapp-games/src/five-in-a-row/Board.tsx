@@ -118,7 +118,7 @@ export function Board({
     const cell = aimed.current;
     aimed.current = null;
     onAim(null);
-    if (event.type === 'pointerup' && cell !== null) onPlay(cell);
+    if (event.type === 'pointerup' && cell !== null && player !== null) onPlay(cell);
   }
 
   const ghost = aim && player !== null ? { ...pointOf(aim.cell), ...aim } : null;

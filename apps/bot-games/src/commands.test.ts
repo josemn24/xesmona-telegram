@@ -20,6 +20,7 @@ describe('commands menu', () => {
       'sumo',
       'golf',
       'chess',
+      'five',
     ];
     expect(names(commands.private)).toEqual(['start', 'help', ...games]);
     expect(names(commands.groups)).toEqual([...games, 'help']);
