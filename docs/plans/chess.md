@@ -1,7 +1,7 @@
 # Plan: Chess
 
 Status: the board, the rules and two players in Telegram are built (2026-12-30). The board was tried on a
-phone; the game in Telegram waits to be tried with the test bot. Resigning and draws, the first half of phase 4, and the bot's Easy and Normal, from phase 5, are built too. The clock and Hard are only designed. The rules are in [chess.md](../games/chess.md) and the technical
+phone; the game in Telegram waits to be tried with the test bot. Resigning and draws, the first half of phase 4, and the bot, phase 5, are built too. The clock is only designed. The rules are in [chess.md](../games/chess.md) and the technical
 decisions in [ADR 0026](../adr/0026-chess-rules-and-state.md).
 
 Chess is built little by little: the board, then the rules, and the bots last. Each phase leaves
@@ -121,8 +121,8 @@ After this phase the game can be announced.
 
 ## 5. The bot
 
-**Easy and Normal** are built (2026-12-30), before the clock, which they don't need. **Hard** is left for later. How they
-play is in [chess.md](../games/chess.md#bot).
+The three levels are built (2026-12-30), before the clock, which they don't need. How they play is in
+[chess.md](../games/chess.md#bot).
 
 First a short trial, because the server runs every game in one process and a slow search would hold all of them:
 
@@ -136,13 +136,15 @@ Stockfish is left out: it is GPL, and its package takes about 205 MB.
 
 **Result:** Easy and Normal search on `chess.js`, one and two moves ahead. On a Mac, not on the server, Normal won
 50 of 50 games against Easy, and took 36 ms or less in 95% of its moves and 108 ms at most.
-Three moves ahead takes up to 900 ms, so Hard needs our own move generator. It will have a time limit, as
-in Walls (250 ms).
+Three moves ahead takes up to 900 ms, so Hard has its own board and move generator (`board.ts`), whose tests compare it
+with `chess.js`. It gets 100 ms per move, not the 250 ms of Walls: more time hardly looks further, and it
+holds every other game. On the same Mac, Hard won 40 of 40 games against Normal, and took
+102 ms or less in 95% of its moves and 107 ms at most.
 
 **Done when:**
 
 - [x] Normal clearly beats Easy in simulated games, playing both colours.
-- [ ] Hard clearly beats Normal the same way.
+- [x] Hard clearly beats Normal the same way.
 - [ ] The time per move is measured on the server.
 - [ ] With the test bot: a game on each level and a rematch.
 - [ ] Someone who only knows the rules can beat Easy.

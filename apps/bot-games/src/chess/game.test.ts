@@ -85,8 +85,12 @@ it('says in the chat that a player resigned or both agreed a draw', () => {
   );
 });
 
-it('offers Easy and Normal, and no Hard yet', () => {
+it('offers the three levels', () => {
   const invitation = { ...game, status: 'waiting' as const };
   for (const keyboard of [levelKeyboard(chessGame, invitation), inlineLevelKeyboard(chessGame, 1)])
-    expect(keyboard.inline_keyboard.flat().map((b) => b.text)).toEqual(['🙂 Easy', '😐 Normal']);
+    expect(keyboard.inline_keyboard.flat().map((b) => b.text)).toEqual([
+      '🙂 Easy',
+      '😐 Normal',
+      '😈 Hard',
+    ]);
 });

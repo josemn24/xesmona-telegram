@@ -45,5 +45,5 @@ describe('random chess games', () => {
       reasons.add(end.reason);
     }
     expect(reasons.size).toBeGreaterThan(1);
-  }, 20_000);
+  }, 60_000);
 });

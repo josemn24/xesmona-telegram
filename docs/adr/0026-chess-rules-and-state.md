@@ -90,8 +90,10 @@ invitation, at the end of the game and in the Mini App.
 
 - `packages/games` gets its first dependency besides Zod.
 - The library is too slow through its public API for a deep search: about 1,800 moves in the 250 ms Hard
-  has in Walls. Easy and Normal look one and two moves ahead, and the library is enough for them (2026-12-30). Hard
-  needs another way to generate moves. That is left to its phase, and doesn't change the state or the moves.
+  has in Walls. Easy and Normal look one and two moves ahead, and the library is enough for them. Hard
+  has a board of its own (`board.ts`, 2026-12-30), used only to search: the engine still checks the move it picks with
+  `chess.js`, so a mistake there can fail a move but never save an illegal one. The price is two move generators;
+  the tests compare them in known positions and random games.
 - Two database changes: `chess` in the game types and in the public states, and, with the clock,
   `games_flag_is_win`, which today refuses a draw on time (found on 2026-12-30 by trying one).
 - Updating `chess.js` needs the known positions to pass again: a different en passant text would

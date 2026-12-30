@@ -31,7 +31,7 @@ const clean = (move: z.infer<typeof moveSchema>) => {
   return { from, to, ...(promotion && { promotion }), ...(offerDraw && { offerDraw }) };
 };
 
-/** Chess as a GameEngine. Its bot has no Hard level yet (docs/plans/chess.md). */
+/** Chess as a GameEngine. */
 export const chess = {
   type: 'chess',
   initialState,

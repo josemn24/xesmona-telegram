@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { BOT_LEVEL_NAMES, type BotLevel } from '@xesmona/games';
+import { BOT_LEVELS, BOT_LEVEL_NAMES, type BotLevel } from '@xesmona/games';
 import { applyMove, checkedKing, chess, colorOf, ending, legalMoves } from '@xesmona/games/chess';
 import type { BoardMove, Ending, State } from '@xesmona/games/chess';
 import { feel, tap } from '../telegram';
@@ -58,9 +58,6 @@ function Choice({
     </button>
   );
 }
-
-/** The levels /chess offers. */
-const LEVELS = ['easy', 'normal'] as const satisfies readonly BotLevel[];
 
 const NAMES = { w: 'White', b: 'Black' } as const;
 const DRAWS: Partial<Record<Ending['reason'], string>> = {
@@ -182,7 +179,7 @@ export default function Lab() {
           <Choice on={level === null} onClick={() => setLevel(null)}>
             Two people
           </Choice>
-          {LEVELS.map((name) => (
+          {BOT_LEVELS.map((name) => (
             <Choice key={name} on={name === level} onClick={() => setLevel(name)}>
               Bot, {BOT_LEVEL_NAMES[name]}
             </Choice>

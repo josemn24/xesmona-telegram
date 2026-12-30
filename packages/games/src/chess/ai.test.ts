@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { BotLevel, Seat } from '../engine';
-import { EASY_RANDOM_CHANCE, chooseMove } from './ai';
+import { EASY_RANDOM_CHANCE, HARD_BUDGET_MS, chooseMove } from './ai';
 import { applyMove, ending, initialState, stateAt, type BoardMove, type State } from './engine';
+import { searchMove } from './search';
 
 /** Small seeded random source (mulberry32), so every run plays the same games. */
 function seeded(seed: number): () => number {
@@ -37,7 +38,12 @@ function playGame(levels: readonly [BotLevel, BotLevel], white: Seat, rng: () =>
     const end = ending(state);
     if (end) return end;
     const before = JSON.stringify(state);
-    const move = chooseMove(state, state.turn, levels[state.turn], rng);
+    const level = levels[state.turn];
+    // Hard at a fixed depth, below what it reaches: results don't depend on the machine's speed.
+    const move =
+      level === 'hard'
+        ? searchMove(state, { maxDepth: 3, rng })
+        : chooseMove(state, state.turn, level, rng);
     expect(JSON.stringify(state)).toBe(before);
     state = apply(state, move);
   }
@@ -53,6 +59,16 @@ describe('chess bot', () => {
       if (playGame(['normal', 'easy'], game % 2 === 0 ? 0 : 1, rng)?.winner === 0) won++;
     }
     expect(won).toBeGreaterThanOrEqual(7);
+  }, 60_000);
+
+  it('Hard beats Normal with both colours', () => {
+    const rng = seeded(20261231);
+    let won = 0;
+    for (let game = 0; game < 6; game++) {
+      // Hard is seat 0.
+      if (playGame(['hard', 'normal'], game % 2 === 0 ? 0 : 1, rng)?.winner === 0) won++;
+    }
+    expect(won).toBeGreaterThanOrEqual(5);
   }, 60_000);
 
   it('mates in one, with either colour', () => {
@@ -107,16 +123,16 @@ describe('chess bot', () => {
     }
   });
 
-  it('refuses Hard, which does not exist yet', () => {
-    expect(() => chooseMove(initialState(0), 0, 'hard')).toThrow('no Hard bot');
-  });
-
-  it('answers in time in a position with many moves', () => {
+  it.each([
+    ['normal', 0],
+    ['hard', HARD_BUDGET_MS],
+  ] as const)('answers in time on %s in a position with many moves', (level, budget) => {
     const state = stateAt('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1');
     const started = Date.now();
-    chooseMove(state, 0, 'normal', seeded(1));
+    const move = chooseMove(state, 0, level, seeded(1));
     const elapsed = Date.now() - started;
+    expect(applyMove(state, 0, move).ok).toBe(true);
     // Loose, so slow CI runners don't fail; the measured figure is in the message.
-    expect(elapsed, `${elapsed} ms`).toBeLessThan(1000);
+    expect(elapsed, `${elapsed} ms`).toBeLessThan(budget + 1000);
   });
 });

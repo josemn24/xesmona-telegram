@@ -1,6 +1,6 @@
 # Chess
 
-- **Status:** in progress: two people can play it with `/chess`, or one against the bot on Easy or Normal (2026-12-30), with resigning and draw offers, not released and not tried in Telegram yet. No clock or Hard bot so far. Built in phases ([plan](../plans/chess.md)).
+- **Status:** in progress: two people can play it with `/chess`, or one against the bot on three levels (2026-12-30), with resigning and draw offers, not released and not tried in Telegram yet. No clock so far. Built in phases ([plan](../plans/chess.md)).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Engine:** `packages/games/src/chess/`, type `chess`
 - **Bot handlers:** `apps/bot-games/src/chess/`, command `/chess`, callback prefix `ch`
@@ -104,8 +104,7 @@ sequence of moves gives mate.
 
 ## Bot
 
-`packages/games/src/chess/ai.ts`. Easy and Normal; Hard isn't built or offered yet
-([plan](../plans/chess.md#5-the-bot)).
+`packages/games/src/chess/ai.ts`.
 
 - **Easy** plays any legal move about one time in three. Otherwise it takes what looks best right after its own
   move, without looking at the answer: it captures what it can and leaves pieces where they can be taken.
@@ -113,9 +112,16 @@ sequence of moves gives mate.
 - **Normal** looks at its move and every answer to it. It always mates in one, avoids being mated in one when it
   can, and doesn't give pieces away. It doesn't see plans or combinations longer than that.
 
-Both score a position by material, pieces near the centre, advanced pawns and a sheltered king; in an endgame the
-king comes out, and a king left alone is pushed to the edge. A draw is worth nothing, so a bot that is winning
-avoids stalemate and repeating. Between moves that are almost as good, it picks one at random.
+- **Hard** searches for 100 ms (`search.ts`): about four moves ahead in the middle game, counting both players', and
+  more in an endgame, and then every capture until the position is quiet. It sees forks, pins and short mates.
+  It has no opening book and doesn't think during the other player's turn.
+
+All score a position by material, pieces near the centre, advanced pawns and a sheltered king; in an endgame the
+king comes out, and a king left alone is pushed to the edge. Hard also looks at passed, doubled and isolated pawns,
+open files for the rooks, the bishop pair and the pawns in front of the king (`structure.ts`).
+
+A draw is worth nothing, so a bot that is winning avoids stalemate and repeating, and Hard looks for them when it is
+losing. Between moves that are almost as good, it picks one at random; Hard only does in its first six moves.
 
 ## Open questions
 
