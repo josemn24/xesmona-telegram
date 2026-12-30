@@ -1,0 +1,133 @@
+# Plan: Chess
+
+Status: the board is built (2026-12-30) and waits for the try on a phone; the rest is only designed. The rules are in [chess.md](../games/chess.md) and the technical
+decisions in [ADR 0026](../adr/0026-chess-rules-and-state.md).
+
+Chess is built little by little: the board, then the rules, and the bots last. Each phase leaves
+something to try, and the next one waits until it has been tried.
+
+```
+0  Design                      docs
+1  Board in the Lab            apps/miniapp-games
+2  Rules                       packages/games
+3  Two players in Telegram     apps/bot-games, supabase, apps/miniapp-games
+4  Endings and clock           all
+5  The bot                     packages/games
+```
+
+One branch and one pull request per phase, each passing `pnpm check`. Phases 1 and 2 reach nobody: the
+Lab only exists in development.
+
+## 1. Board in the Lab
+
+New `apps/miniapp-games/src/chess/`:
+
+| File            | What it has                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| `Board.tsx`     | The SVG board. It gets the pieces, the squares to mark and who looks; it knows no rules  |
+| `pieces.tsx`    | The twelve pieces, with their licence if they aren't ours                                |
+| `Promotion.tsx` | The picker                                                                               |
+| `squares.ts`    | Square names to places on the board, also turned, and back. Pure, with tests             |
+| `selection.ts`  | What each tap does: select, change, move, ask for a promotion or clear. Pure, with tests |
+| `Lab.tsx`       | Sample positions, only in development, at `?chessLab=1`                                  |
+
+The Lab has positions written by hand with every legal move, listed with `chess.js` (`samples.ts`): the
+start, a capture, castling, en passant, a promotion, a check and a mate. Each can be played as White or Black.
+It can turn the board, change the theme and give the board the height of the compact sheet, and it
+shows the size of a square.
+
+To try it on a phone in the same Wi-Fi, run `pnpm --filter @xesmona/miniapp-games dev --host` and open the address
+it prints under Network with `?chessLab=1` at the end.
+
+**Done when:**
+
+- [x] Every sample can be played by tapping, from both sides. Checked in Chromium on 2026-12-30.
+- [x] The pieces and marks read well in the light and dark themes.
+- [ ] Tried on a real phone, also at the height of the compact sheet, and it is comfortable.
+
+## 2. Rules
+
+New `packages/games/src/chess/`, exported as `@xesmona/games/chess`, with `chess.js` as a dependency:
+`engine.ts`, `index.ts` (Zod and the `GameEngine` object, without `chooseMove`) and tests. The Lab then uses the
+engine instead of the written moves, so two people can play on one device.
+
+Resigning, draw offers and the timeout wait for phase 4: until then their moves are refused. The state has
+their fields from the start, so no saved game needs converting.
+
+Tests:
+
+- Move counts in the known positions, to the depths in the ADR if they stay fast enough for CI.
+- Castling refused through check, en passant only at once, a pinned piece, each promotion.
+- A promotion without its piece, and one on another move, are refused.
+- Each ending: mate, stalemate, third repetition, 50 moves, too few pieces. Mate on the 50th move wins.
+- Repetition works on a state saved and read as JSON at every move, and a capture starts the count again.
+- Random games always end or stay legal, and the input isn't changed.
+
+**Done when:**
+
+- [ ] The tests pass, and the size of the chess screen is close to the one measured.
+- [ ] Two people have finished a game in the Lab.
+
+## 3. Two players in Telegram
+
+- **Bot:** `apps/bot-games/src/chess/` and its entry in `CHAT_GAMES`. Without `chooseMove` there is no "Play vs
+  bot", and without a preset no competitive mode.
+- **Mini App:** `ChessScreen.tsx` with `useGame` and `GameShell`, the captured pieces, the reason of the result, its
+  entries in `SCREENS` and `GAME_COMMANDS`, and haptics for a capture and a check.
+- **Database:** `chess` in the `game_type` check and in `game_state_is_public`; `pnpm db:diff chess`, review, `pnpm
+db:reset`, `pnpm db:types`.
+- **Admin:** the game's name in `apps/miniapp-admin/src/format.ts`.
+- **Docs:** the page, the catalogue, the overview, `CLAUDE.md` and the commands in [deploy.md](../deploy.md).
+
+**Release.** The migration goes first, then the code. To try it without showing it, `BOT_GAMES_ANNOUNCED` must
+be set, without `chess`: when it is unset, every game is shown. Before phase 4 the only way out of a lost game
+is to play on or leave it, so it is better not to announce it until then.
+
+**Done when:**
+
+- [ ] With the test bot and two accounts: a whole game, a promotion, a rematch with the colours
+      swapped, closing and reopening, a spectator, and the result in the chat.
+- [ ] The same on iPhone and Android.
+
+## 4. Endings and clock
+
+- Resign, offer and accept a draw, in the engine and on the screen, with a confirmation to resign.
+- The preset in `TIME_CONTROLS`, and `timeout` with the draw when the other player can't give mate.
+- The texts that take a time bonus to mean a goal: `games/texts.ts`, the end of the game and `statusText`.
+
+Tests, besides each rule: a resignation at the same moment as the other's move; an offer never
+changes the other's clock; a timeout against a bare king is a draw; Cap Football's timeouts and texts are
+unchanged.
+
+**Done when:**
+
+- [ ] A competitive game in a group ends by mate, by resignation, by agreement and on time.
+- [ ] The length of 5+3 has been tried by people.
+
+After this phase the game can be announced.
+
+## 5. The bot
+
+First a short trial, because the server runs every game in one process and a slow search would hold all of them:
+
+| Option                      | For                                | Against                                                     |
+| --------------------------- | ---------------------------------- | ----------------------------------------------------------- |
+| Search on `chess.js`        | Nothing new                        | About 7,000 moves per second: enough for Easy, maybe Normal |
+| Our own fast move generator | Fits the pattern of the other bots | More code; checked against `chess.js`                       |
+| `js-chess-engine`           | MIT, ready made                    | Its strength, speed and purity aren't checked               |
+
+Stockfish is left out: it is GPL, and its package takes about 205 MB.
+
+The trial measures the time per move on the server's machine and how often each option beats the others.
+Then Easy and Normal, and Hard last. Hard has a time limit, as in Walls (250 ms).
+
+**Done when:**
+
+- [ ] Each level clearly beats the one below in simulated games, playing both colours.
+- [ ] Someone who only knows the rules can beat Easy.
+- [ ] Hard keeps to its limit on the server.
+
+## Out of scope
+
+Dragging pieces, moves prepared in advance, taking a move back, a list of moves, analysis, ratings, other
+starting positions and variants. A list of moves would be the first to add: the moves are already saved.

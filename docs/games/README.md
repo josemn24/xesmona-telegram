@@ -24,7 +24,7 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 | Five in a row         | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#five-in-a-row)               |
 | Mills                 | Idea        | Mini App          | Not scheduled  | Minimax                             | [ideas.md](ideas.md#mills)                       |
 | Hex                   | Idea        | Mini App          | Not scheduled  | To be decided (MCTS for Hard)       | [ideas.md](ideas.md#hex)                         |
-| Chess                 | Backlog     | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#chess)                       |
+| Chess                 | In progress | Mini App          | Not scheduled  | Easy, Normal, Hard (built last)     | [chess.md](chess.md)                             |
 
 Status meanings: **Implemented** = playable end to end; **Planned** = has a roadmap phase;
 **Designed** = has its own page, not built yet; **Idea** = worth keeping, no decision yet;

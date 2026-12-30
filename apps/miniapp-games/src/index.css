@@ -273,7 +273,18 @@ body {
   animation: walls-confetti 1.2s ease-out both;
 }
 
+/* Chess: a piece slides from the square it left. */
+@keyframes chess-slide {
+  from {
+    transform: translate(var(--dx), var(--dy));
+  }
+}
+.chess-slide {
+  animation: chess-slide 0.18s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .chess-slide,
   .walls-flag,
   .walls-flag-cheer,
   .walls-drop,
