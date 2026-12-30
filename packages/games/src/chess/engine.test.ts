@@ -6,10 +6,12 @@ import {
   chess,
   colorOf,
   ending,
+  endingText,
   initialState,
   legalMoves,
   outcome,
   stateAt,
+  timeout,
   type Move,
   type State,
 } from './index';
@@ -248,5 +250,63 @@ describe('chess endings', () => {
     expect(refusal(resigned, 'e2e4')).toBe('finished');
     const agreed = { ...initialState(0), end: { reason: 'agreement', winner: null } as const };
     expect(outcome(agreed)).toBe('draw');
+  });
+});
+
+describe('running out of time', () => {
+  /** White to move and out of time, against a king and `pieces` on Black's first row. */
+  const against = (pieces: string) => stateAt(`${pieces} w - - 0 40`);
+  const ended = (state: State) => {
+    const result = timeout(state, state.turn);
+    if (!result.ok) throw new Error(result.reason);
+    return ending(result.state);
+  };
+
+  it('loses, with either colour, and closes an open offer', () => {
+    const start = initialState(0);
+    expect(ended(start)).toEqual({ reason: 'timeout', winner: 1 });
+    const offered = applyMove(start, 0, { from: 'e2', to: 'e4', offerDraw: true });
+    if (!offered.ok) throw new Error(offered.reason);
+    const result = timeout(offered.state, 1);
+    expect(result).toMatchObject({ ok: true, state: { offer: null } });
+    if (!result.ok) throw new Error(result.reason);
+    expect(outcome(result.state)).toEqual({ winner: 0 });
+    expect(legalMoves(result.state)).toEqual([]);
+    expect(endingText(ending(result.state)!)).toBe('Out of time');
+    // The input isn't changed.
+    expect(start.end).toBeNull();
+  });
+
+  it.each([
+    ['a king', '4k3/8/8/8/8/8/8/Q3K3'],
+    ['a king and a bishop', '2b1k3/8/8/8/8/8/8/Q3K3'],
+    ['a king and a knight', '1n2k3/8/8/8/8/8/8/Q3K3'],
+  ])('draws against %s', (_, pieces) => {
+    const end = ended(against(pieces));
+    expect(end).toEqual({ reason: 'timeout', winner: null });
+    expect(endingText(end!)).toBe('Out of time, but too few pieces to give mate');
+  });
+
+  it.each([
+    ['a pawn', '4k3/p7/8/8/8/8/8/Q3K3'],
+    ['a rook', 'r3k3/8/8/8/8/8/8/Q3K3'],
+    ['a queen', '3qk3/8/8/8/8/8/8/Q3K3'],
+    ['two knights', '1n2k1n1/8/8/8/8/8/8/Q3K3'],
+  ])('loses against %s', (_, pieces) => {
+    expect(ended(against(pieces))).toEqual({ reason: 'timeout', winner: 1 });
+  });
+
+  it("looks at the other player's pieces with either colour", () => {
+    // Black runs out of time: White has only its king, whatever Black has.
+    expect(ended(stateAt('q3k3/8/8/8/8/8/8/4K3 b - - 0 40'))?.winner).toBeNull();
+    expect(ended(stateAt('4k3/8/8/8/8/8/8/R3K3 b - - 0 40'))?.winner).toBe(0);
+  });
+
+  it("is refused out of turn and once the game is over, and isn't a move clients can send", () => {
+    expect(timeout(initialState(0), 1)).toEqual({ ok: false, reason: 'not_your_turn' });
+    const mate = stateAt('R6k/8/6K1/8/8/8/8/8 b - - 11 80');
+    expect(timeout(mate, mate.turn)).toEqual({ ok: false, reason: 'finished' });
+    expect(chess.parseMove({ timeout: true })).toBeUndefined();
+    expect(chess.parseMove({ action: 'timeout' })).toBeUndefined();
   });
 });

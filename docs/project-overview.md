@@ -162,7 +162,7 @@ mode for two-player Mini App games started by command in a group, with a chess c
 player (one preset per game), a 2-minute "Ready" lobby and a loss on time; casual games stay
 the default (designed and built 2026-12-09, checked in Telegram with the test bot, in production;
 presets Dots and boxes and Sink the Fleet 2+2, Four in a row, Walls and Wall Race 3+2, Cap
-Football 2+3,
+Football 2+3, Chess 5+3 (not released),
 [ADR 0019](adr/0019-competitive-mode.md), plan in
 [plans/competitive-mode.md](plans/competitive-mode.md)). Admin metrics: a private Mini App,
 opened with `/admin` from the games bot and limited to the Telegram ids in
@@ -194,4 +194,4 @@ matches between two people or against the bot, on the physics and the slingshot 
 first ball in the hole wins. What is left to check with people is in its [plan](plans/cap-golf.md).
 
 [Chess](games/chess.md) is in progress (2026-12-30): it is played with `/chess`, between two people or against the bot, not released yet. It goes in phases: the board, the rules, two players in
-Telegram, resigning and draws, and the bot. The clock is left ([plan](plans/chess.md)).
+Telegram, resigning and draws, the bot, and the clock (competitive mode, 5+3). Trying it in Telegram is left ([plan](plans/chess.md)).

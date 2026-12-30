@@ -59,7 +59,8 @@ export function statusText<State extends TurnState>(
     const winner = snapshot.winnerSeat ?? outcome?.winner ?? null;
     if (winner === null) return 'Game over';
     // Won on time (ADR 0019); not where running out of time only gave a goal (ADR 0024): that
-    // match was won on goals, as the "TIME!" banner before it showed.
+    // match was won on goals, as the "TIME!" banner before it showed. Chess says why a game ended
+    // on a line of its own (ADR 0026).
     const onTime =
       snapshot.clock?.endReason === 'flag' &&
       snapshot.clock.timeControl.timeoutBonusMs === undefined;

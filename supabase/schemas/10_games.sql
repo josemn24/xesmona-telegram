@@ -133,7 +133,12 @@ create table public.games (
   constraint games_cancelled_is_expired check (
     end_reason is distinct from 'cancelled' or status = 'expired'
   ),
-  constraint games_flag_is_win check (end_reason is distinct from 'flag' or result = 'win')
+  -- A draw on time only where running out of time is a rule of the game (chess against a player
+  -- who can't give mate, ADR 0026). `is not distinct from`, so a missing result fails the check.
+  constraint games_flag_has_result check (
+    end_reason is distinct from 'flag' or result is not distinct from 'win'
+    or (result is not distinct from 'draw' and time_control -> 'timeout_bonus_ms' is not null)
+  )
 );
 
 create unique index games_inline_message_idx

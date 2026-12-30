@@ -59,7 +59,8 @@ export const wonOnTimeText = (winner: string) => `⏱ ${winner} won on time.`;
 
 /**
  * The competitive invitation's rule where running out of time gives the opponent a goal
- * (ADR 0024), so players know it before they join. Only Cap Football's preset has a bonus.
+ * (ADR 0024), so players know it before they join. Only for a preset that adds time: chess' adds
+ * none, and there running out of time ends the game (ADR 0026).
  */
 export const timeoutRuleLine = (bonusMs: number) =>
   `Out of time: a goal for the opponent, then +${bonusMs / 1000} s each.`;
@@ -83,9 +84,9 @@ export const invitationText = (
 ) =>
   `${player} wants to play ${game.name}. Who's in?` +
   (clock ? `\n${competitiveLine(formatTimeControl(clock.timeControl))}` : '') +
-  (clock?.timeControl.timeoutBonusMs === undefined
-    ? ''
-    : `\n${timeoutRuleLine(clock.timeControl.timeoutBonusMs)}`) +
+  (clock?.timeControl.timeoutBonusMs
+    ? `\n${timeoutRuleLine(clock.timeControl.timeoutBonusMs)}`
+    : '') +
   (withBot(game) ? '\n\nOr play against the bot.' : '');
 
 export const levelText = (game: Described, player: string) =>

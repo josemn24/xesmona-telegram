@@ -36,16 +36,16 @@ function seeded(seed: number): () => number {
 }
 
 describe('time controls', () => {
-  it('has a preset for every Mini App game but Cap Sumo, Cap Golf and Chess, and none for the games played in the chat', () => {
-    for (const engine of [fourInARow, dotsAndBoxes, walls, wallRace, fleet, caps]) {
+  it('has a preset for every Mini App game but Cap Sumo and Cap Golf, and none for the games played in the chat', () => {
+    for (const engine of [fourInARow, dotsAndBoxes, walls, wallRace, fleet, caps, chess]) {
       expect(timeControlFor(engine.type), engine.type).toBeDefined();
     }
-    // Cap Sumo, Cap Golf and Chess are casual only for now.
-    for (const engine of [ticTacToe, rockPaperScissors, capSumo, capGolf, chess]) {
+    // Cap Sumo and Cap Golf are casual only for now.
+    for (const engine of [ticTacToe, rockPaperScissors, capSumo, capGolf]) {
       expect(timeControlFor(engine.type), engine.type).toBeUndefined();
     }
     expect(timeControlFor('toString')).toBeUndefined();
-    expect(Object.keys(TIME_CONTROLS)).toHaveLength(6);
+    expect(Object.keys(TIME_CONTROLS)).toHaveLength(7);
   });
 
   it('writes them as minutes+seconds', () => {
@@ -54,6 +54,7 @@ describe('time controls', () => {
       TIME_CONTROLS['four-in-a-row'] && formatTimeControl(TIME_CONTROLS['four-in-a-row']),
     ).toBe('3+2');
     expect(TIME_CONTROLS.caps && formatTimeControl(TIME_CONTROLS.caps)).toBe('2+3');
+    expect(TIME_CONTROLS.chess && formatTimeControl(TIME_CONTROLS.chess)).toBe('5+3');
   });
 });
 
@@ -89,10 +90,13 @@ describe('timeoutRuleFor', () => {
   it("is in Cap Football's preset, with 30 s, and only in presets of engines that have it", () => {
     expect(TIME_CONTROLS.caps?.timeoutBonusMs).toBe(30_000);
     expect(timeoutRuleFor(caps, timeControlFor(caps.type))).toBe(true);
+    // Chess ends the game with no time added (ADR 0026): 0 is still the rule.
+    expect(TIME_CONTROLS.chess?.timeoutBonusMs).toBe(0);
+    expect(timeoutRuleFor(chess, timeControlFor(chess.type))).toBe(true);
     // A bonus on an engine without `timeout` would make the database wait for a server that
     // can't apply it (ADR 0024).
     const engines = new Map(
-      [fourInARow, dotsAndBoxes, walls, wallRace, fleet, caps].map((e) => [e.type, e]),
+      [fourInARow, dotsAndBoxes, walls, wallRace, fleet, caps, chess].map((e) => [e.type, e]),
     );
     for (const [type, preset] of Object.entries(TIME_CONTROLS)) {
       if (preset.timeoutBonusMs === undefined) continue;

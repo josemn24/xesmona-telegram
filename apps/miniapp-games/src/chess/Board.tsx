@@ -37,12 +37,23 @@ interface BoardProps extends Options {
   ply: number;
   /** The king in check. */
   check: Square | null;
+  /** The header has clocks, which leave less height for the board. */
+  clocks?: boolean;
   onMove: (move: Move) => void;
   /** Any tap that selects a piece or moves it. */
   onTap?: () => void;
 }
 
-export function Board({ turned, last, ply, check, onMove, onTap, ...options }: BoardProps) {
+export function Board({
+  turned,
+  last,
+  ply,
+  check,
+  clocks = false,
+  onMove,
+  onTap,
+  ...options
+}: BoardProps) {
   const [stored, setSelection] = useState(NONE);
   const selection = current(stored, options);
   const { pieces, player } = options;
@@ -83,7 +94,9 @@ export function Board({ turned, last, ply, check, onMove, onTap, ...options }: B
       className="mx-auto block w-full touch-manipulation rounded-lg select-none"
       // Fits the width, or the height left for the board, whichever is smaller. The Lab sets
       // the variable to try the compact sheet's height.
-      style={{ maxWidth: 'calc(var(--chess-height, 100dvh) - 13rem)' }}
+      style={{
+        maxWidth: `calc(var(--chess-height, 100dvh) - ${clocks ? '15.25rem' : '13rem'})`,
+      }}
       role="group"
       aria-label="Chess board"
     >

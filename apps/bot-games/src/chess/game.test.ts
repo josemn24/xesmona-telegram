@@ -1,7 +1,9 @@
-import { chess, initialState, stateAt } from '@xesmona/games/chess';
-import { expect, it } from 'vitest';
+import { chess, initialState, stateAt, timeout, type State } from '@xesmona/games/chess';
+import { timeControlFor, type ClockSnapshot } from '@xesmona/games/clock';
+import { describe, expect, it } from 'vitest';
 import { gameOf } from '../games/fixtures';
 import {
+  chatView,
   inlineLevelKeyboard,
   inlineResults,
   invitationKeyboard,
@@ -22,7 +24,7 @@ const game = gameOf(initialState(0), {
   ],
 });
 
-it('is for two people or the bot, without a competitive mode, even in a group', () => {
+it('is for two people or the bot, with a competitive mode in a group', () => {
   const buttons = invitationKeyboard(
     chessGame,
     { ...game, status: 'waiting' },
@@ -31,6 +33,7 @@ it('is for two people or the bot, without a competitive mode, even in a group', 
   expect(buttons).toEqual([
     expect.objectContaining({ callback_data: expect.stringMatching(/^chj:/) }),
     expect.objectContaining({ callback_data: expect.stringMatching(/^chb:/) }),
+    expect.objectContaining({ callback_data: expect.stringMatching(/^chc:/) }),
   ]);
   expect(invitationText(chessGame, 'Ada')).toBe(
     "Ada wants to play Chess. Who's in?\n\nOr play against the bot.",
@@ -93,4 +96,59 @@ it('offers the three levels', () => {
       '😐 Normal',
       '😈 Hard',
     ]);
+});
+
+describe('competitive mode', () => {
+  const timeControl = timeControlFor('chess');
+  if (!timeControl) throw new Error('no preset');
+  const clock: ClockSnapshot = {
+    timeControl,
+    ms: [300_000, 300_000],
+    runningSeat: null,
+    since: null,
+    pause: null,
+    lobby: null,
+    endReason: null,
+  };
+  const view = chatView(chessGame, link);
+  if (!view) throw new Error('no view');
+  /** The chat message once the player to move at `state` runs out of time. */
+  const outOfTime = (state: State) => {
+    const ended = timeout(state, state.turn);
+    if (!ended.ok) throw new Error(ended.reason);
+    const winner = ended.state.end?.winner ?? null;
+    return view({
+      ...game,
+      status: 'finished',
+      state: ended.state,
+      result: winner === null ? 'draw' : 'win',
+      winnerSeat: winner,
+      clock: { ...clock, endReason: 'flag' },
+    });
+  };
+
+  it('shows the preset, and no goals', () => {
+    const invited = view({ ...game, status: 'waiting', mode: null, clock });
+    expect(invited.text).toBe(
+      "Ada wants to play Chess. Who's in?\n⏱ Competitive · 5+3\n\nOr play against the bot.",
+    );
+    const lobby = { ready: [], deadline: 0 };
+    expect(view({ ...game, status: 'lobby', clock: { ...clock, lobby } }).text).toContain(
+      'Waiting for both players to be ready',
+    );
+  });
+
+  it('says once who won on time, without a rematch', () => {
+    const { text, keyboard } = outOfTime(initialState(0));
+    expect(text).toBe(
+      'Chess\n⚪ Ada vs ⚫ Ben\n\nOut of time\nBen wins! 🎉\n\nStart another with /chess.',
+    );
+    expect(JSON.stringify(keyboard)).not.toContain('chr:');
+  });
+
+  it('says why running out of time was a draw', () => {
+    expect(outOfTime(stateAt('4k3/8/8/8/8/8/8/Q3K3 w - - 0 40')).text).toContain(
+      '\n\nOut of time, but too few pieces to give mate\nDraw! 🤝\n\nStart another with /chess.',
+    );
+  });
 });

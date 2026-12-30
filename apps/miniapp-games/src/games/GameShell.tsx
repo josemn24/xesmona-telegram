@@ -45,6 +45,8 @@ interface GameShellProps<State extends TurnState> {
   clockSnapshot?: ClockSnapshot | null;
   /** The line over a setup lobby, before both players' first moves start the clocks. */
   lobbyText?: string;
+  /** What running out of time does, on the ready lobby: losing the game, without it. */
+  timeoutText?: string;
   /**
    * A full-screen board (Cap Football): no page scroll, the board takes the height left and the
    * whole width, and the page clears Telegram's fullscreen safe areas.
@@ -82,6 +84,7 @@ export function GameShell<State extends TurnState>({
   clock: controls,
   clockSnapshot,
   lobbyText = 'The clocks start once both fleets are placed',
+  timeoutText = 'Running out of time loses the game.',
   immersive = false,
   footer,
   children,
@@ -165,6 +168,7 @@ export function GameShell<State extends TurnState>({
           skewMs={controls.skewMs}
           ready={controls.ready}
           readying={controls.readying}
+          timeoutText={timeoutText}
         />
       ) : (
         <div className={immersive ? 'relative flex min-h-0 flex-1 flex-col' : 'relative'}>

@@ -289,15 +289,24 @@ function competitiveView<State extends TurnState>(
   const footer =
     current.status === 'playing'
       ? competitiveLine(preset)
-      : clock.endReason === 'flag' && current.winnerSeat !== null
-        ? `${
-            // Running out of time gave the deciding goal (ADR 0024), not the game.
-            timeoutRuleFor(game.engine, clock.timeControl)
-              ? decidedOnTimeText
-              : wonOnTimeText(name(current.winnerSeat))
-          }\n${playAgainHint(game)}`
-        : playAgainHint(game);
+      : [endedOnTimeText(game, current, clock, name), playAgainHint(game)]
+          .filter(Boolean)
+          .join('\n');
   return { ...view, text: `${view.text}\n\n${footer}` };
+}
+
+/** How the clock ended a game, or undefined when it didn't or the game's own message says it. */
+function endedOnTimeText<State extends TurnState>(
+  game: ChatGame<State>,
+  { winnerSeat }: Game<State>,
+  { endReason, timeControl }: ClockSnapshot,
+  name: (seat: Seat) => string,
+): string | undefined {
+  if (endReason !== 'flag' || winnerSeat === null) return undefined;
+  if (!timeoutRuleFor(game.engine, timeControl)) return wonOnTimeText(name(winnerSeat));
+  // Running out of time gave the deciding goal (ADR 0024), not the game. Without time added it
+  // ended the game, and the engine's state has the reason (chess, ADR 0026).
+  return timeControl.timeoutBonusMs ? decidedOnTimeText : undefined;
 }
 
 /** Lowercase words without accents: "Rock, paper, scissors" → ["rock", "paper", "scissors"]. */

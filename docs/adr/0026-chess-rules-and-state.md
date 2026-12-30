@@ -72,7 +72,7 @@ for chess to revisit. Chess defines `timeout`, which ends the game as a loss, or
 other player can't give mate. Its preset has `timeoutBonusMs: 0`, which the database already accepts,
 so the server applies the rule through the path of ADR 0024 with no time added.
 
-The texts that take a time bonus to mean "a goal for the opponent" must stop assuming it: on the
+The texts that took a time bonus to mean "a goal for the opponent" do so only when it adds time: on the
 invitation, at the end of the game and in the Mini App.
 
 ## Alternatives considered
@@ -95,6 +95,7 @@ invitation, at the end of the game and in the Mini App.
   `chess.js`, so a mistake there can fail a move but never save an illegal one. The price is two move generators;
   the tests compare them in known positions and random games.
 - Two database changes: `chess` in the game types and in the public states, and, with the clock,
-  `games_flag_is_win`, which today refuses a draw on time (found on 2026-12-30 by trying one).
+  `games_flag_is_win`, which refused a draw on time. `games_flag_has_result` replaces it (2026-12-30): a game that
+  ends on time needs a result, a draw only where the time control has `timeout_bonus_ms`.
 - Updating `chess.js` needs the known positions to pass again: a different en passant text would
   break the count of repetitions in games already started.

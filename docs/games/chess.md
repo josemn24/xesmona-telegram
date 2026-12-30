@@ -1,6 +1,6 @@
 # Chess
 
-- **Status:** in progress: two people can play it with `/chess`, or one against the bot on three levels (2026-12-30), with resigning and draw offers, not released and not tried in Telegram yet. No clock so far. Built in phases ([plan](../plans/chess.md)).
+- **Status:** in progress: two people can play it with `/chess`, or one against the bot on three levels (2026-12-30), with resigning and draw offers, and with clocks in a [competitive game](#competitive-mode), not released and not tried in Telegram yet. Built in phases ([plan](../plans/chess.md)).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Engine:** `packages/games/src/chess/`, type `chess`
 - **Bot handlers:** `apps/bot-games/src/chess/`, command `/chess`, callback prefix `ch`
@@ -96,11 +96,17 @@ which round it is for, so a late one can't lose the rematch.
 
 ## Competitive mode
 
-First value: **5+3**, 5 minutes plus 3 seconds per move, to tune in play tests.
+Started by `/chess` in a group, the creator can switch the invitation to competitive mode
+([ADR 0019](../adr/0019-competitive-mode.md)): a Fischer clock per player, **5+3** (5 minutes plus 3 seconds per move;
+a first value, to tune in play tests). The lobby, the clocks and no rematch work as in [Walls](walls.md#competitive-mode).
 
 Running out of time loses, except when the other player has only a king, or a king and one bishop or
 knight: then it is a draw. This is simpler than the official rule, which asks whether any possible
-sequence of moves gives mate.
+sequence of moves gives mate. The ready lobby says it before the game. The engine's `timeout` decides it, with a
+`timeoutBonusMs` of 0: no time is added ([ADR 0026](../adr/0026-chess-rules-and-state.md)).
+
+A draw offer goes with a move, so it is charged to the player who offers. Resigning stops both clocks, on
+either turn, but is refused in the 3 seconds before the first clock starts.
 
 ## Bot
 

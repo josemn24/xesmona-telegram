@@ -178,16 +178,18 @@ describe('competitive games (ADR 0019)', () => {
     expect(statusText(flagged(0), null, false)).toBe('You win on time! 🎉');
     expect(statusText(flagged(1), null, false)).toBe('Bob won on time');
     // Cap Football (ADR 0024): running out of time gave the deciding goal, not the match.
-    const decided = (winnerSeat: 0 | 1) => {
+    const decided = (winnerSeat: 0 | 1, timeoutBonusMs = 30_000) => {
       const game = flagged(winnerSeat);
       const timed = game.clock && {
         ...game.clock,
-        timeControl: { ...game.clock.timeControl, timeoutBonusMs: 30_000 },
+        timeControl: { ...game.clock.timeControl, timeoutBonusMs },
       };
       return { ...game, clock: timed ?? null };
     };
     expect(statusText(decided(0), null, false)).toBe('You win! 🎉');
     expect(statusText(decided(1), null, false)).toBe('Bob wins!');
+    // Chess adds no time, and says why it ended on its own line (ADR 0026).
+    expect(statusText(decided(1, 0), null, false)).toBe('Bob wins!');
     // The state has no outcome: the saved result does.
     expect(savedOutcome(flagged(1))).toEqual({ winner: 1 });
   });

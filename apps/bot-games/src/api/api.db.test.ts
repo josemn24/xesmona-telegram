@@ -1294,6 +1294,55 @@ describe.skipIf(!url || !key)('games API (local database)', () => {
       });
     });
 
+    it('ends chess on time for a flag, and refuses resigning before the start', async () => {
+      const lobby = await competitive(chess, 'lobby', { ...TC, timeoutBonusMs: 0 });
+      await readyGame(db, lobby, 0, 0);
+      const game = await readyGame(db, lobby, 1, 0);
+      const resign = (user: typeof ADA) =>
+        app.request(`/chess/${game.id}/moves`, {
+          method: 'POST',
+          headers: { ...auth(user), 'content-type': 'application/json' },
+          body: JSON.stringify({ version: game.version, round: 0, move: { action: 'resign' } }),
+        });
+      const early = await resign(BEN);
+      expect(early.status).toBe(409);
+      expect(await early.json()).toEqual({ code: 'not_started' });
+
+      await shift(game.id, 'clock_since', -COUNTDOWN_MS);
+      const left = await post(`/chess/${game.id}/flag`, CY);
+      expect(await left.json()).toMatchObject({ status: 'playing', version: game.version });
+      await shift(game.id, 'clock_since', -(TC.baseMs + 1_000));
+      const flagged = await post(`/chess/${game.id}/flag`, CY);
+      expect(await flagged.json()).toMatchObject({
+        status: 'finished',
+        winnerSeat: 1,
+        state: { end: { reason: 'timeout', winner: 1 } },
+        clock: { endReason: 'flag', runningSeat: null },
+      });
+    });
+
+    it('keeps a resignation in a competitive chess game against a move at the same moment', async () => {
+      const lobby = await competitive(chess, 'lobby', { ...TC, timeoutBonusMs: 0 });
+      await readyGame(db, lobby, 0, 0);
+      const { id, version } = await readyGame(db, lobby, 1, 0);
+      await shift(id, 'clock_since', -COUNTDOWN_MS);
+      const send = (user: typeof ADA, move: object) =>
+        app.request(`/chess/${id}/moves`, {
+          method: 'POST',
+          headers: { ...auth(user), 'content-type': 'application/json' },
+          body: JSON.stringify({ version, round: 0, move }),
+        });
+      const [, resigned] = await Promise.all([
+        send(ADA, { from: 'e2', to: 'e4' }),
+        send(BEN, { action: 'resign' }),
+      ]);
+      expect(await resigned.json()).toMatchObject({
+        status: 'finished',
+        winnerSeat: 0,
+        clock: { endReason: 'outcome', runningSeat: null },
+      });
+    });
+
     it("plays Sink the Fleet's setup as its lobby", async () => {
       const place = (id: string, user: typeof ADA, version: number) =>
         app.request(`/fleet/${id}/moves`, {
