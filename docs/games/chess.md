@@ -1,7 +1,7 @@
 # Chess
 
-- **Status:** in progress: the board can be tried in the Lab (2026-12-30), with sample positions and no
-  rules yet. Built in phases ([plan](../plans/chess.md)).
+- **Status:** in progress: two people can play a whole game on one device in the Lab (2026-12-30).
+  Built in phases ([plan](../plans/chess.md)).
 - **Where:** invited to in the chat, played in the Mini App.
 - **Engine:** `packages/games/src/chess/`, type `chess`
 - **Bot handlers:** `apps/bot-games/src/chess/`, command `/chess`

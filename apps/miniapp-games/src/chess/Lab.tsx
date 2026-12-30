@@ -1,10 +1,12 @@
-// Only reachable in a Vite development build, at `?chessLab=1`: the chess board with positions
-// written by hand, to try how it looks and feels before the rules exist (docs/plans/chess.md).
+// Only reachable in a Vite development build, at `?chessLab=1`: chess for two people on one device,
+// from the start or from a position with something to try (docs/plans/chess.md). No server.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { tap } from '../telegram';
+import { applyMove, checkedKing, colorOf, ending, legalMoves } from '@xesmona/games/chess';
+import type { Ending, Move, State } from '@xesmona/games/chess';
+import { feel, tap } from '../telegram';
 import { Board } from './Board';
-import { SAMPLES, mirrored, play } from './samples';
-import type { Color, Move } from './squares';
+import { SAMPLES } from './samples';
+import { piecesOf } from './squares';
 
 const THEMES = {
   Dark: { bg: '#17212b', text: '#f5f5f5', hint: '#708499', button: '#5288c1' },
@@ -49,23 +51,36 @@ function Choice({
   );
 }
 
-const describeMove = ({ from, to, promotion }: Move) =>
-  `Played ${from}–${to}${promotion ? ` = ${promotion.toUpperCase()}` : ''}`;
+const NAMES = { w: 'White', b: 'Black' } as const;
+const DRAWS: Partial<Record<Ending['reason'], string>> = {
+  stalemate: 'stalemate',
+  repetition: 'third repetition',
+  fifty_moves: '50 moves',
+  few_pieces: 'too few pieces to mate',
+};
+
+function statusOf(state: State, end: Ending | null, inCheck: boolean): string {
+  if (end?.winner != null) return `Checkmate: ${NAMES[colorOf(state, end.winner)]} wins!`;
+  if (end) return `Draw: ${DRAWS[end.reason] ?? end.reason}`;
+  return `${inCheck ? 'Check! ' : ''}${NAMES[colorOf(state, state.turn)]} to move`;
+}
 
 export default function Lab() {
   const [index, setIndex] = useState(0);
-  const [color, setColor] = useState<Color>('w');
+  // Every state of the game, to take a move back.
+  const [states, setStates] = useState<State[]>([SAMPLES[0]!.state]);
   const [turned, setTurned] = useState(false);
-  const [played, setPlayed] = useState<Move | null>(null);
+  const [following, setFollowing] = useState(false);
   const [theme, setTheme] = useState<Theme>('Dark');
   const [compact, setCompact] = useState(false);
-  // Counts moves and resets, so the board slides each move once.
-  const [ply, setPly] = useState(0);
   const [side, setSide] = useState(0);
   const holder = useRef<HTMLDivElement>(null);
 
-  const original = SAMPLES[index]!;
-  const sample = color === 'w' ? original : mirrored(original);
+  const sample = SAMPLES[index]!;
+  const state = states.at(-1)!;
+  const end = ending(state);
+  const check = checkedKing(state);
+  const color = colorOf(state, state.turn);
 
   useLayoutEffect(() => {
     const board = holder.current?.querySelector('svg');
@@ -73,21 +88,21 @@ export default function Lab() {
     const observer = new ResizeObserver(() => setSide(board.getBoundingClientRect().width / 8));
     observer.observe(board);
     return () => observer.disconnect();
-    // Another position or colour is another board.
-  }, [index, color]);
+    // Another position is another board.
+  }, [index]);
 
-  function reset() {
-    setPlayed(null);
-    setPly(ply + 1);
+  function open(i: number) {
+    setIndex(i);
+    setStates([SAMPLES[i]!.state]);
   }
-
-  const status = played
-    ? describeMove(played)
-    : sample.moves.length === 0
-      ? 'Checkmate'
-      : sample.check
-        ? 'Check! Your turn'
-        : 'Your turn';
+  function play(move: Move) {
+    const next = applyMove(state, state.turn, move);
+    // The board only offers legal moves.
+    if (!next.ok) throw new Error(`${move.from}${move.to}: ${next.reason}`);
+    setStates([...states, next.state]);
+    const over = ending(next.state);
+    if (over) feel({ kind: 'gameOver', result: over.winner === null ? 'draw' : 'won' });
+  }
 
   return (
     <div className="min-h-dvh bg-tg-bg text-tg-text" style={styleOf(theme, compact)}>
@@ -98,59 +113,48 @@ export default function Lab() {
         </header>
         <div ref={holder}>
           <Board
-            key={`${index}${color}`}
-            pieces={played ? play(sample.pieces, played) : sample.pieces}
-            moves={played ? [] : sample.moves}
-            player={played ? null : sample.player}
-            turned={turned}
-            last={played ?? sample.last}
-            ply={ply}
-            check={played ? null : sample.check}
+            key={index}
+            pieces={piecesOf(state.fen)}
+            moves={legalMoves(state)}
+            player={end ? null : color}
+            turned={following ? color === 'b' : turned}
+            last={state.last}
+            ply={states.length}
+            check={check}
             onTap={tap}
-            onMove={(move) => {
-              setPlayed(move);
-              setPly(ply + 1);
-            }}
+            onMove={play}
           />
         </div>
         <p className="text-center text-lg font-semibold" aria-live="polite">
-          {status}
+          {statusOf(state, end, check !== null)}
         </p>
         <p className="text-tg-hint text-center">{sample.hint}</p>
         <div className="flex gap-2">
-          <Choice on={false} onClick={reset}>
-            Back to the start
+          <Choice on={false} onClick={() => states.length > 1 && setStates(states.slice(0, -1))}>
+            Undo
           </Choice>
-          <Choice on={turned} onClick={() => setTurned(!turned)}>
-            Turn the board
+          <Choice on={false} onClick={() => open(index)}>
+            Restart
+          </Choice>
+        </div>
+        <div className="flex gap-2">
+          <Choice
+            on={turned && !following}
+            onClick={() => {
+              setTurned(!turned);
+              setFollowing(false);
+            }}
+          >
+            Black at the bottom
+          </Choice>
+          <Choice on={following} onClick={() => setFollowing(!following)}>
+            Turn every move
           </Choice>
         </div>
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="Position">
           {SAMPLES.map(({ name }, i) => (
-            <Choice
-              key={name}
-              on={i === index}
-              onClick={() => {
-                setIndex(i);
-                reset();
-              }}
-            >
+            <Choice key={name} on={i === index} onClick={() => open(i)}>
               {name}
-            </Choice>
-          ))}
-        </div>
-        <div className="flex gap-2" role="group" aria-label="Colour">
-          {(['w', 'b'] as const).map((c) => (
-            <Choice
-              key={c}
-              on={c === color}
-              onClick={() => {
-                setColor(c);
-                setTurned(c === 'b');
-                reset();
-              }}
-            >
-              {c === 'w' ? 'Play White' : 'Play Black'}
             </Choice>
           ))}
         </div>

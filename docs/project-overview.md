@@ -193,5 +193,5 @@ matches between two people or against the bot, on the physics and the slingshot 
 [Cap Golf](games/cap-golf.md), the third, can be played by two people or against the bot with `/golf` (2026-12-29), but isn't released yet: a cap and a ball each, and the
 first ball in the hole wins. Its six holes are settled; the rest of the check in Telegram is next ([plan](plans/cap-golf.md)).
 
-[Chess](games/chess.md) is in progress (2026-12-30): its board can be tried in development. It goes in phases: the board, the rules, two players in
+[Chess](games/chess.md) is in progress (2026-12-30): its board and rules can be tried in development. It goes in phases: the board, the rules, two players in
 Telegram, resigning, draws and the clock, and the bot last ([plan](plans/chess.md)).

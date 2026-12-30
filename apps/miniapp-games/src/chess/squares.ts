@@ -2,25 +2,14 @@
 // Also the pieces of a FEN placement and what slides after a move. Pure, tested without a DOM.
 // It knows how the board looks, not the rules: those are the engine's (ADR 0026).
 
-export type Color = 'w' | 'b';
-export type PieceType = 'k' | 'q' | 'r' | 'b' | 'n' | 'p';
-export type PromotionType = 'q' | 'r' | 'b' | 'n';
-/** File and rank: 'a1' to 'h8'. */
-export type Square = string;
+import type { Color, PieceType, Square, Step } from '@xesmona/games/chess';
+
+export type { Color, Move, PieceType, PromotionType, Square, Step } from '@xesmona/games/chess';
 
 export interface Piece {
   square: Square;
   color: Color;
   type: PieceType;
-}
-
-export interface Step {
-  from: Square;
-  to: Square;
-}
-/** A move as the engine saves it. A promotion is one move per piece it can become. */
-export interface Move extends Step {
-  promotion?: PromotionType;
 }
 
 export const SIZE = 8;

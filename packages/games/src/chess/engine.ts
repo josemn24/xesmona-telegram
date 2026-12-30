@@ -1,0 +1,155 @@
+// Chess (docs/games/chess.md, ADR 0026). The rules come from chess.js, and this is the only file
+// that uses it: each call builds its board from the saved position and drops it, so the engine is
+// pure from outside. Here are what the position can't say (repetitions, how a game ended without
+// a move) and the order in which the endings are looked at.
+import { Chess, type Square as BoardSquare } from 'chess.js';
+import { other, type MoveResult, type Outcome, type Seat, type TurnState } from '../engine';
+
+export type Color = 'w' | 'b';
+export type PieceType = 'k' | 'q' | 'r' | 'b' | 'n' | 'p';
+export type PromotionType = 'q' | 'r' | 'b' | 'n';
+/** File and rank: 'a1' to 'h8'. */
+export type Square = string;
+
+export interface Step {
+  from: Square;
+  to: Square;
+}
+/** Castling is the king's move. `promotion` is there only when a pawn reaches the last row. */
+export interface Move extends Step {
+  promotion?: PromotionType;
+}
+
+/** A result the position doesn't show. Nothing sets it yet: resigning, draws and time are phase 4. */
+export interface End {
+  reason: 'resignation' | 'agreement' | 'timeout';
+  /** Null for a draw. */
+  winner: Seat | null;
+}
+
+export interface State extends TurnState {
+  /** The position, with castling, en passant and the counters. */
+  fen: string;
+  /** The seat with White. */
+  white: Seat;
+  /**
+   * The positions since the last capture or pawn move, the current one last, to count
+   * repetitions. None from before can come back.
+   */
+  positions: string[];
+  last: Step | null;
+  /** The seat whose draw offer is open (phase 4). */
+  offer: Seat | null;
+  end: End | null;
+}
+
+export type MoveError =
+  | 'finished'
+  | 'not_your_turn'
+  | 'illegal_move'
+  /** The move is legal once it says what the pawn becomes. */
+  | 'promotion_needed';
+
+export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const REPETITIONS = 3;
+/** 50 moves by each player, counted one by one. */
+const QUIET_MOVES = 100;
+
+/**
+ * What makes two positions the same: pieces, turn, castling and en passant. chess.js writes the en
+ * passant square only when a pawn can really take, as the rule asks.
+ */
+const positionOf = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
+/** Moves without a capture or a pawn move. */
+const quietMoves = (fen: string) => Number(fen.split(' ')[4]);
+
+/** A game that starts at a position, for tests and the Lab. */
+export function stateAt(fen: string, white: Seat = 0, last: Step | null = null): State {
+  const turn = fen.split(' ')[1] === 'w' ? white : other(white);
+  return { fen, turn, white, positions: [positionOf(fen)], last, offer: null, end: null };
+}
+
+/** The player who starts has White. */
+export const initialState = (starting: Seat): State => stateAt(START, starting);
+
+export const colorOf = (state: State, seat: Seat): Color => (seat === state.white ? 'w' : 'b');
+
+export interface Ending {
+  reason: 'checkmate' | 'stalemate' | 'repetition' | 'fifty_moves' | 'few_pieces' | End['reason'];
+  /** Null for a draw. */
+  winner: Seat | null;
+}
+
+function endingOn(chess: Chess, state: State): Ending | null {
+  if (state.end) return state.end;
+  // Checkmate first: on the last of the 50 moves it still wins.
+  if (chess.isCheckmate()) return { reason: 'checkmate', winner: other(state.turn) };
+  const draw = (reason: Ending['reason']): Ending => ({ reason, winner: null });
+  if (chess.isStalemate()) return draw('stalemate');
+  if (chess.isInsufficientMaterial()) return draw('few_pieces');
+  const now = positionOf(state.fen);
+  if (state.positions.filter((position) => position === now).length >= REPETITIONS) {
+    return draw('repetition');
+  }
+  return quietMoves(state.fen) >= QUIET_MOVES ? draw('fifty_moves') : null;
+}
+
+/** How the game ended and why, or null while it goes on. */
+export const ending = (state: State): Ending | null => endingOn(new Chess(state.fen), state);
+
+export function outcome(state: State): Outcome {
+  const end = ending(state);
+  if (!end) return null;
+  return end.winner === null ? 'draw' : { winner: end.winner };
+}
+
+/** The square of the king in check, or null. */
+export function checkedKing(state: State): Square | null {
+  const chess = new Chess(state.fen);
+  if (!chess.isCheck()) return null;
+  return chess.findPiece({ type: 'k', color: chess.turn() })[0] ?? null;
+}
+
+const moveOf = ({ from, to, promotion }: Move): Move => ({
+  from,
+  to,
+  ...(promotion && { promotion }),
+});
+
+/** The legal moves, or only those of the piece on `from`: listing them all takes most of the time. */
+const movesOn = (chess: Chess, from?: Square): Move[] =>
+  chess
+    .moves({ verbose: true, ...(from && { square: from as BoardSquare }) })
+    .map((move) => moveOf(move as Move));
+
+/** Every move on the board: a promotion counts once per piece. */
+export function legalMoves(state: State): Move[] {
+  const chess = new Chess(state.fen);
+  return endingOn(chess, state) ? [] : movesOn(chess);
+}
+
+export function applyMove(state: State, seat: Seat, move: Move): MoveResult<State, MoveError> {
+  const chess = new Chess(state.fen);
+  if (endingOn(chess, state)) return { ok: false, reason: 'finished' };
+  if (seat !== state.turn) return { ok: false, reason: 'not_your_turn' };
+  // Compared here and not left to chess.js, which ignores a promotion on any other move.
+  const between = movesOn(chess, move.from).filter((m) => m.to === move.to);
+  if (!between.some((m) => m.promotion === move.promotion)) {
+    const needed = move.promotion === undefined && between.length > 0;
+    return { ok: false, reason: needed ? 'promotion_needed' : 'illegal_move' };
+  }
+  chess.move(moveOf(move));
+  const fen = chess.fen();
+  const position = positionOf(fen);
+  return {
+    ok: true,
+    state: {
+      ...state,
+      fen,
+      turn: other(seat),
+      positions: quietMoves(fen) === 0 ? [position] : [...state.positions, position],
+      last: { from: move.from, to: move.to },
+      offer: null,
+    },
+  };
+}

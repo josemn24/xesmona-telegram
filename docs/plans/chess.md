@@ -1,6 +1,7 @@
 # Plan: Chess
 
-Status: the board is built (2026-12-30) and waits for the try on a phone; the rest is only designed. The rules are in [chess.md](../games/chess.md) and the technical
+Status: the board and the rules are built (2026-12-30) and wait to be tried by people, the board on a
+phone too; the rest is only designed. The rules are in [chess.md](../games/chess.md) and the technical
 decisions in [ADR 0026](../adr/0026-chess-rules-and-state.md).
 
 Chess is built little by little: the board, then the rules, and the bots last. Each phase leaves
@@ -31,8 +32,8 @@ New `apps/miniapp-games/src/chess/`:
 | `selection.ts`  | What each tap does: select, change, move, ask for a promotion or clear. Pure, with tests |
 | `Lab.tsx`       | Sample positions, only in development, at `?chessLab=1`                                  |
 
-The Lab has positions written by hand with every legal move, listed with `chess.js` (`samples.ts`): the
-start, a capture, castling, en passant, a promotion, a check and a mate. Each can be played as White or Black.
+The Lab has positions to start from (`samples.ts`): the start, a capture, castling, en passant, a
+promotion, a check and three about to end. In this phase their moves were written by hand; since phase 2 the engine gives them.
 It can turn the board, change the theme and give the board the height of the compact sheet, and it
 shows the size of a square.
 
@@ -65,7 +66,9 @@ Tests:
 
 **Done when:**
 
-- [ ] The tests pass, and the size of the chess screen is close to the one measured.
+- [x] The tests pass, and the engine with `chess.js` is close to the size measured: 13.4 kB with gzip, without
+      Zod. 40 random games, checked once against a board that keeps its history, agreed on every move (2026-12-30);
+      another 8 stay in the tests.
 - [ ] Two people have finished a game in the Lab.
 
 ## 3. Two players in Telegram

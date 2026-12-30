@@ -41,8 +41,8 @@ Three things our engine must handle, seen in the same check:
 
 The position is saved as FEN, the standard text notation. It includes castling, en passant and the
 50-move counter, but not repetitions, so the state also has `positions`: the first four fields of
-the FEN (board, turn, castling, en passant) after each move. A capture or a pawn move empties the
-list, because no earlier position can come back. The 50-move rule keeps it to about 100 entries.
+the FEN (board, turn, castling, en passant) after each move. A capture or a pawn move starts the
+list again, because no earlier position can come back. The 50-move rule keeps it to about 100 entries.
 
 `chess.js` writes the en passant square only when the capture is legal, so two positions that
 are the same for the rules have the same text.
