@@ -27,6 +27,8 @@ export const TIME_CONTROLS: Readonly<Record<string, TimeControl>> = {
   fleet: preset(2, 2),
   // Running out of time gives the opponent a goal and both players 30 s more (ADR 0024).
   caps: { ...preset(2, 3), timeoutBonusMs: 30 * SECOND },
+  // No time added: the engine ends the game, as a loss or a draw (ADR 0026).
+  chess: { ...preset(5, 3), timeoutBonusMs: 0 },
 };
 
 /** The game type's preset, or undefined when it has no competitive mode. */

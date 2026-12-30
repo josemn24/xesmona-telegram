@@ -6,6 +6,7 @@ import {
   initialState,
   legalMoves,
   outcome,
+  timeout,
   type Move,
   type MoveError,
   type State,
@@ -46,4 +47,6 @@ export const chess = {
   chooseMove,
   // Resigning is allowed on either turn, so it is tried again if the other's move is saved first.
   simultaneous: (move) => 'action' in move && move.action === 'resign',
+  // Competitive mode: running out of time is a draw when the other player can't give mate.
+  timeout,
 } satisfies GameEngine<State, Move, MoveError>;

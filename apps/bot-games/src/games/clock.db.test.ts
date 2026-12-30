@@ -11,6 +11,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@xesmona/contracts';
 import { other, type Seat } from '@xesmona/games';
 import { caps, type State as CapsState } from '@xesmona/games/caps';
+import { chess, stateAt, type State as ChessState } from '@xesmona/games/chess';
 import { fleet, randomFleet, type State as FleetState } from '@xesmona/games/fleet';
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -130,7 +131,9 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
         ? fleet.initialState(0)
         : type === 'caps'
           ? caps.initialState(0)
-          : fourInARow.initialState(0);
+          : type === 'chess'
+            ? chess.initialState(0)
+            : fourInARow.initialState(0);
     const game = await createGame(db, {
       statePublic: false,
       botId: 'games',
@@ -1208,6 +1211,128 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
         clock: { endReason: 'flag', runningSeat: null, ms: [0, BASE] },
         state: { score: [0, 2], timeouts: [0, 1] },
       });
+    });
+  });
+
+  // Chess ends a game on time through the same path, with no time added (ADR 0026).
+  describe('Chess timeouts (server)', () => {
+    const CONTROL = { ...TIME_CONTROL, timeout_bonus_ms: 0 };
+    const engineFor = (type: string) => (type === 'chess' ? chess : undefined);
+    /** White has a queen and Black only its king: White can lose no more than its time. */
+    const BARE_KING = stateAt('4k3/8/8/8/8/8/8/Q3K3 w - - 0 40');
+    const MOVE = { from: 'e2', to: 'e4' };
+
+    async function load(id: string) {
+      const game = await findGame<ChessState>(db, 'chess', id);
+      if (!game) throw new Error('no game');
+      return game;
+    }
+
+    /** A competitive game at `state` with seat 0, White, to move and its clock running. */
+    async function running(state = chess.initialState(0)) {
+      const lobby = await join(await competitive({ type: 'chess', timeControl: CONTROL }));
+      await ready(lobby, 0);
+      const { error } = await ready(lobby, 1);
+      if (error) throw error;
+      const update = await db
+        .from('games')
+        .update({ state: state as unknown as Json })
+        .eq('id', lobby.id);
+      if (update.error) throw update.error;
+      await shift(lobby.id, { clock_since: -COUNTDOWN_MS });
+      return load(lobby.id);
+    }
+
+    async function outOfTime(state?: ChessState) {
+      const { id } = await running(state);
+      await shift(id, { clock_since: -(BASE + 1_000) });
+      return load(id);
+    }
+
+    it('loses on time, with the clocks stopped and no time added', async () => {
+      const late = await outOfTime();
+      expect(await applyTimeout(db, chess, late)).toMatchObject({
+        status: 'finished',
+        result: 'win',
+        winnerSeat: 1,
+        state: { end: { reason: 'timeout', winner: 1 } },
+        clock: { endReason: 'flag', runningSeat: null, ms: [0, BASE] },
+      });
+      expect((await movesWithSeat(late.id)).at(-1)?.move).toEqual({ timeout: true });
+    });
+
+    it("draws for a late move when the other player can't give mate", async () => {
+      const late = await outOfTime(BARE_KING);
+      const turn = await playTurn(db, chess, late, 0, { from: 'a1', to: 'a8' });
+      expect(turn).toMatchObject({
+        ok: false,
+        error: 'timed_out',
+        game: {
+          status: 'finished',
+          result: 'draw',
+          winnerSeat: null,
+          state: { fen: BARE_KING.fen, end: { reason: 'timeout', winner: null } },
+          clock: { endReason: 'flag', runningSeat: null },
+        },
+      });
+    });
+
+    it('lets the tick end both kinds, once', async () => {
+      const lost = await outOfTime();
+      const drawn = await outOfTime(BARE_KING);
+      expect((await tickClocks(db, engineFor)).timedOut).toBeGreaterThanOrEqual(2);
+      expect(await row(lost.id)).toMatchObject({ result: 'win', winner_seat: 1 });
+      expect(await row(drawn.id)).toMatchObject({ result: 'draw', end_reason: 'flag' });
+      await tickClocks(db, engineFor);
+      expect((await row(drawn.id)).version).toBe(drawn.version + 1);
+    });
+
+    it('does nothing while time is left', async () => {
+      const game = await running();
+      expect(await applyTimeout(db, chess, game)).toBeUndefined();
+      expect((await row(game.id)).version).toBe(game.version);
+    });
+
+    it('charges a draw offer to the player who moves, and accepting it stops the clocks', async () => {
+      const game = await running();
+      await shift(game.id, { clock_since: -10_000 });
+      const offer = await playTurn(db, chess, await load(game.id), 0, { ...MOVE, offerDraw: true });
+      if (!offer.ok) throw new Error(offer.error);
+      const { ms, runningSeat, pause } = offer.game.clock!;
+      expect(ms[0]).toBeLessThanOrEqual(BASE - 10_000 + INCREMENT);
+      expect(ms[0]).toBeGreaterThan(BASE - 10_000 + INCREMENT - SLACK_MS);
+      expect({ other: ms[1], runningSeat, pause }).toEqual({
+        other: BASE,
+        runningSeat: 1,
+        pause: null,
+      });
+      const agreed = await playTurn(db, chess, offer.game, 1, { action: 'acceptDraw' });
+      expect(agreed).toMatchObject({
+        ok: true,
+        game: { result: 'draw', clock: { endReason: 'outcome', runningSeat: null } },
+      });
+    });
+
+    it("resigns during the other player's turn, stopping the clocks", async () => {
+      const game = await running();
+      expect(await playTurn(db, chess, game, 1, { action: 'resign' })).toMatchObject({
+        ok: true,
+        game: {
+          status: 'finished',
+          winnerSeat: 0,
+          clock: { endReason: 'outcome', runningSeat: null, since: null, ms: [BASE, BASE] },
+        },
+      });
+    });
+
+    it('needs a result on time, and a draw only where the rule allows it', async () => {
+      const end = (id: string, result: 'draw' | null) =>
+        db.from('games').update({ status: 'finished', end_reason: 'flag', result }).eq('id', id);
+      const chessGame = await running();
+      expect((await end(chessGame.id, null)).error?.message).toContain('games_flag_has_result');
+      expect((await end(chessGame.id, 'draw')).error).toBeNull();
+      const plain = await started();
+      expect((await end(plain.id, 'draw')).error?.message).toContain('games_flag_has_result');
     });
   });
 });

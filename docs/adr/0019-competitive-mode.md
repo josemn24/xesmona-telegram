@@ -71,6 +71,9 @@ casual mode stays the default and doesn't change.
   | Wall Race      | 3+2    | As Walls                                 |
   | Sink the Fleet | 2+2    | The fleet setup is its lobby (section 7) |
 
+  Added later: Cap Football 2+3 ([ADR 0024](0024-cap-football-competitive-mode.md)) and Chess 5+3
+  ([ADR 0026](0026-chess-rules-and-state.md)).
+
 ### 4. Lifecycle
 
 ```
@@ -166,7 +169,8 @@ the client a source of timing, which we refuse.
 current games has a "can't win any more" state that is cheap and certain to detect; chess would
 revisit this (insufficient material). _Amended by [ADR 0024](0024-cap-football-competitive-mode.md):_
 a game whose time control has `timeoutBonusMs` and whose engine defines `timeout` turns a timeout
-into a goal for the opponent instead (Cap Football).
+into a goal for the opponent instead (Cap Football). _And by [ADR 0026](0026-chess-rules-and-state.md):_
+in Chess it is a draw when the opponent can't give mate.
 
 **No pauses.** Hiding the Mini App, losing the connection or closing Telegram doesn't stop the
 clock. That's the point of the mode, and the lobby makes it clear before anyone commits.

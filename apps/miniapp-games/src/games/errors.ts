@@ -22,8 +22,8 @@ export const ERRORS: Record<string, string> = {
   not_started: "The game hasn't started yet.",
   not_in_lobby: 'The lobby is over.',
   flagged: "Time's up.",
-  // Cap Football (ADR 0024): the time ran out, and the other player got a goal.
-  timed_out: "Time's up: a goal for your opponent.",
+  // Where running out of time is a rule of the game (ADR 0024): the screen shows what it did.
+  timed_out: "Time's up.",
 };
 
 export const SESSION_EXPIRED = 'This game session expired. Close and reopen the game.';

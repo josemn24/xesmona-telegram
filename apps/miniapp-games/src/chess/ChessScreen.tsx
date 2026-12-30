@@ -2,11 +2,11 @@
 // under their name (docs/games/chess.md). Its own chunk, loaded from games/screens.ts.
 import type { GameLookup, GameSnapshot } from '@xesmona/games/api';
 import {
-  ENDING_NAMES,
   checkedKing,
   chess,
   colorOf,
   ending,
+  endingText,
   legalMoves,
   type State,
 } from '@xesmona/games/chess';
@@ -26,7 +26,7 @@ const SIDE_COLORS = { w: '#fdfcf8', b: '#0e1013' } as const;
 
 export default function ChessScreen({ snapshot: lookup }: { snapshot: GameLookup }) {
   // The lookup's gameType picked this screen, so the state is chess'.
-  const { snapshot, outcome, notice, channel, sending, play } = useGame(
+  const { snapshot, outcome, notice, channel, sending, play, clock } = useGame(
     chess,
     lookup as GameSnapshot<State>,
     undefined,
@@ -51,7 +51,7 @@ export default function ChessScreen({ snapshot: lookup }: { snapshot: GameLookup
   const [offeringAt, setOfferingAt] = useState<string>();
   const offering = mine && offeringAt === position;
   const detail = end
-    ? ENDING_NAMES[end.reason]
+    ? endingText(end)
     : playing && [check && 'Check!', offerText(state, you, offering)].filter(Boolean).join(' · ');
 
   return (
@@ -61,6 +61,8 @@ export default function ChessScreen({ snapshot: lookup }: { snapshot: GameLookup
       sending={sending}
       notice={notice}
       channel={channel}
+      clock={clock}
+      timeoutText="Running out of time loses, or draws if the other player has only a king, or a king and one bishop or knight."
       seatColor={(seat) => SIDE_COLORS[colorOf(state, seat)]}
       seatBelow={(seat) => <Captured by={colorOf(state, seat)} pieces={pieces} />}
       footer={(line) => (
@@ -97,6 +99,7 @@ export default function ChessScreen({ snapshot: lookup }: { snapshot: GameLookup
         last={state.last}
         ply={ply}
         check={check}
+        clocks={snapshot.clock !== null}
         onTap={tap}
         onMove={(move) => void play(offering ? { ...move, offerDraw: true } : move)}
       />

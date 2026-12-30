@@ -10,7 +10,7 @@ import {
   type MoveRequest,
   type SessionResponse,
 } from '@xesmona/games/api';
-import { runningSeatAfter, timeControlFor } from '@xesmona/games/clock';
+import { runningSeatAfter, timeControlFor, timeoutRuleFor } from '@xesmona/games/clock';
 import type { Page, Route, WebSocketRoute } from 'playwright';
 
 /** How long the ready lobby and the countdown to the first clock last (ADR 0019). */
@@ -68,7 +68,10 @@ export class Backend {
 
   private get outcome(): Outcome {
     // A player who ran out of time has lost, whatever the board says.
-    if (this.clock?.endReason === 'flag') return { winner: this.clock.ms[0] === 0 ? 1 : 0 };
+    // Unless running out of time is a rule of the game, whose state then has the result (ADR 0026).
+    if (this.flagged && this.clock && !timeoutRuleFor(this.match.engine, this.clock.timeControl)) {
+      return { winner: this.clock.ms[0] === 0 ? 1 : 0 };
+    }
     return this.match.engine.outcome(this.state);
   }
 
@@ -176,6 +179,11 @@ export class Backend {
     if (!clock || clock.runningSeat === null || clock.endReason) return;
     if (clock.timeControl.timeoutBonusMs) throw new Error('Time-out goals are not supported');
     if (this.timeLeft(clock, clock.runningSeat, await this.now()) > 0) return;
+    if (timeoutRuleFor(this.match.engine, clock.timeControl)) {
+      const next = this.match.engine.timeout?.(this.state, clock.runningSeat);
+      if (!next?.ok) throw new Error('The time-out was refused');
+      this.state = next.state;
+    }
     const ms: [number, number] = [...clock.ms];
     ms[clock.runningSeat] = 0;
     this.clock = { ...clock, ms, runningSeat: null, since: null, endReason: 'flag' };

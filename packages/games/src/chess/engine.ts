@@ -26,7 +26,7 @@ export interface Action {
 /** A draw offer travels with a move on the board. */
 export type Move = (BoardMove & { offerDraw?: true }) | Action;
 
-/** A result the position doesn't show. Nothing sets `timeout` yet: the clock isn't built. */
+/** A result the position doesn't show. */
 export interface End {
   reason: 'resignation' | 'agreement' | 'timeout';
   /** Null for a draw. */
@@ -100,6 +100,12 @@ export const ENDING_NAMES: Record<Ending['reason'], string> = {
   timeout: 'Out of time',
 };
 
+/** `ENDING_NAMES`, or why running out of time was only a draw. */
+export const endingText = ({ reason, winner }: Ending): string =>
+  reason === 'timeout' && winner === null
+    ? 'Out of time, but too few pieces to give mate'
+    : ENDING_NAMES[reason];
+
 /** `ending`, with the board of `state` already built. */
 export function endingOn(chess: Chess, state: State): Ending | null {
   if (state.end) return state.end;
@@ -154,6 +160,27 @@ const ended = (state: State, end: End): MoveResult<State, MoveError> => ({
   ok: true,
   state: { ...state, offer: null, end },
 });
+
+/**
+ * Whether `color` has more than a king alone or with one bishop or knight. Simpler than the
+ * official rule, which asks whether any sequence of moves gives mate (docs/games/chess.md).
+ */
+function canMate(fen: string, color: Color): boolean {
+  const pieces = (fen.split(' ')[0] ?? '').replace(color === 'w' ? /[^QRBNP]/g : /[^qrbnp]/g, '');
+  return pieces.length > 1 || /[qrp]/i.test(pieces);
+}
+
+/**
+ * `seat`, the seat to move, ran out of time in a competitive game (ADR 0026): it loses, or draws
+ * when the other player can't give mate.
+ */
+export function timeout(state: State, seat: Seat): MoveResult<State, MoveError> {
+  if (ending(state)) return { ok: false, reason: 'finished' };
+  if (seat !== state.turn) return { ok: false, reason: 'not_your_turn' };
+  const rival = other(seat);
+  const winner = canMate(state.fen, colorOf(state, rival)) ? rival : null;
+  return ended(state, { reason: 'timeout', winner });
+}
 
 /** The state once a move on the board has led to `fen`. */
 export function advance(state: State, fen: string, { from, to }: Step): State {

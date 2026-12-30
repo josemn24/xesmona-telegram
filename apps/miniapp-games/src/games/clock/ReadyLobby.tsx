@@ -13,6 +13,8 @@ interface ReadyLobbyProps<State> {
   skewMs: () => number;
   ready: () => Promise<void>;
   readying: boolean;
+  /** What running out of time does in this game. */
+  timeoutText: string;
 }
 
 export function ReadyLobby<State>({
@@ -21,6 +23,7 @@ export function ReadyLobby<State>({
   skewMs,
   ready,
   readying,
+  timeoutText,
 }: ReadyLobbyProps<State>) {
   const readySeats = clock.lobby?.ready ?? [];
   const me = snapshot.you;
@@ -63,8 +66,8 @@ export function ReadyLobby<State>({
         </button>
       )}
       <p className="text-tg-hint text-xs">
-        Once both are ready, each player&apos;s clock runs on their turn and doesn&apos;t stop.
-        Running out of time loses the game.
+        Once both are ready, each player&apos;s clock runs on their turn and doesn&apos;t stop.{' '}
+        {timeoutText}
       </p>
     </section>
   );

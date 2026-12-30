@@ -63,12 +63,13 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
   creator switches the invitation to competitive, both players tap Ready in a 2-minute lobby,
   and each has a Fischer clock; a player whose clock reaches zero loses on time (in Cap
   Football the opponent scores a goal instead and both clocks gain 30 s,
-  [ADR 0024](../adr/0024-cap-football-competitive-mode.md)). No rematch and no turn notices.
+  [ADR 0024](../adr/0024-cap-football-competitive-mode.md); in Chess it is a draw when the opponent
+  can't give mate, [ADR 0026](../adr/0026-chess-rules-and-state.md)). No rematch and no turn notices.
   One preset per game: Dots and boxes and Sink the Fleet 2+2; Four in a row, Walls and Wall
-  Race 3+2; Cap Football 2+3 (`TIME_CONTROLS` in
+  Race 3+2; Cap Football 2+3; Chess 5+3 (`TIME_CONTROLS` in
   [packages/games/src/clock.ts](../../packages/games/src/clock.ts),
   [ADR 0019](../adr/0019-competitive-mode.md)). A new Mini App game gets the mode by adding
-  its preset there; Cap Sumo, Cap Golf and Chess have none yet.
+  its preset there; Cap Sumo and Cap Golf have none yet.
 - **Naming.** Use generic or original names. Avoid trademarks: "Connect Four", "Quoridor",
   "Barricade", "Battleship", "Soccer Stars".
 

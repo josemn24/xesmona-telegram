@@ -83,6 +83,7 @@ export default function Lab() {
   /** Who plays Black: a level of the bot, or a person. */
   const [level, setLevel] = useState<BotLevel | null>(null);
   const [compact, setCompact] = useState(false);
+  const [clocks, setClocks] = useState(false);
   const [side, setSide] = useState(0);
   const holder = useRef<HTMLDivElement>(null);
 
@@ -145,6 +146,7 @@ export default function Lab() {
             last={state.last}
             ply={states.length}
             check={check}
+            clocks={clocks}
             onTap={tap}
             onMove={play}
           />
@@ -199,9 +201,14 @@ export default function Lab() {
             </Choice>
           ))}
         </div>
-        <Choice on={compact} onClick={() => setCompact(!compact)}>
-          Board at the compact sheet&apos;s height
-        </Choice>
+        <div className="flex gap-2">
+          <Choice on={compact} onClick={() => setCompact(!compact)}>
+            Board at the compact sheet&apos;s height
+          </Choice>
+          <Choice on={clocks} onClick={() => setClocks(!clocks)}>
+            Leave room for the clocks
+          </Choice>
+        </div>
       </main>
     </div>
   );

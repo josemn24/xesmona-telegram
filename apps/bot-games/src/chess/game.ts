@@ -1,6 +1,6 @@
 // Chess: invited to in the chat, played in the Mini App (docs/games/chess.md).
 import type { Seat } from '@xesmona/games';
-import { ENDING_NAMES, chess, colorOf, ending, type State } from '@xesmona/games/chess';
+import { chess, colorOf, ending, endingText, type State } from '@xesmona/games/chess';
 import { miniAppGameKeyboard, type ChatGame } from '../games/invitations';
 import type { Game } from '../games/model';
 
@@ -17,7 +17,7 @@ export function gameText(game: Game<State>): string {
   if (game.status === 'expired') return `${header}\n\nThis game expired: nobody played for a week.`;
   if (game.status === 'finished') {
     const end = ending(game.state);
-    const why = end ? `${ENDING_NAMES[end.reason]}\n` : '';
+    const why = end ? `${endingText(end)}\n` : '';
     const result = game.winnerSeat === null ? 'Draw! 🤝' : `${name(game.winnerSeat)} wins! 🎉`;
     return `${header}\n\n${why}${result}`;
   }
