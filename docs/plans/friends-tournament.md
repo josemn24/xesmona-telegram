@@ -9,8 +9,8 @@ playable until the league closes, with 24 hours only as a recommendation, and Ca
 checks and texts follow the new format; the phases below describe the first build, so where they
 say 16 players, 7 rounds or a 24-hour deadline for league matches, the ADR is what holds.
 
-Status: phases A to D built on `feature/friends-tournament` (2026-12-10), with sample data;
-not deployed. Decided: one game per knockout match, the organiser picks each round's game among
+Status: phases A to D built on `feature/friends-tournament` (2026-12-10), with sample data.
+Merged and served at `/apps/tournament/`; the tournament started on 2026-12-27 with 12 players. Decided: one game per knockout match, the organiser picks each round's game among
 the six Mini App games, pairings fixed by the draw, dates proposed with the draw (about 4 or 5
 rounds a week) and changeable by hand during the tournament, and games optional until a round or
 stage starts. Decided 2026-12-23: the last tiebreak is

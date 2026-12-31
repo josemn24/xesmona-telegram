@@ -18,6 +18,7 @@ import { chess } from './chess/index';
 import { LINES_OF_BOX } from './dots-and-boxes/engine';
 import { dotsAndBoxes } from './dots-and-boxes/index';
 import type { Seat } from './engine';
+import { fiveInARow } from './five-in-a-row/index';
 import { fleet, randomFleet, type State as FleetState } from './fleet/index';
 import { fourInARow } from './four-in-a-row/index';
 import { rockPaperScissors } from './rock-paper-scissors/index';
@@ -37,7 +38,16 @@ function seeded(seed: number): () => number {
 
 describe('time controls', () => {
   it('has a preset for every Mini App game but Cap Sumo and Cap Golf, and none for the games played in the chat', () => {
-    for (const engine of [fourInARow, dotsAndBoxes, walls, wallRace, fleet, caps, chess]) {
+    for (const engine of [
+      fourInARow,
+      fiveInARow,
+      dotsAndBoxes,
+      walls,
+      wallRace,
+      fleet,
+      caps,
+      chess,
+    ]) {
       expect(timeControlFor(engine.type), engine.type).toBeDefined();
     }
     // Cap Sumo and Cap Golf are casual only for now.
@@ -45,7 +55,7 @@ describe('time controls', () => {
       expect(timeControlFor(engine.type), engine.type).toBeUndefined();
     }
     expect(timeControlFor('toString')).toBeUndefined();
-    expect(Object.keys(TIME_CONTROLS)).toHaveLength(7);
+    expect(Object.keys(TIME_CONTROLS)).toHaveLength(8);
   });
 
   it('writes them as minutes+seconds', () => {
@@ -96,7 +106,10 @@ describe('timeoutRuleFor', () => {
     // A bonus on an engine without `timeout` would make the database wait for a server that
     // can't apply it (ADR 0024).
     const engines = new Map(
-      [fourInARow, dotsAndBoxes, walls, wallRace, fleet, caps, chess].map((e) => [e.type, e]),
+      [fourInARow, fiveInARow, dotsAndBoxes, walls, wallRace, fleet, caps, chess].map((e) => [
+        e.type,
+        e,
+      ]),
     );
     for (const [type, preset] of Object.entries(TIME_CONTROLS)) {
       if (preset.timeoutBonusMs === undefined) continue;

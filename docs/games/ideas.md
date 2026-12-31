@@ -1,6 +1,7 @@
 # Planned games and ideas
 
-Games not built yet. The **dice game** has a roadmap phase; the rest are proposals. Nothing here is a final rule set: it records intent so decisions aren't lost. When a
+Games not built yet. The **dice game** has a roadmap phase; the rest are proposals, card games
+included. Nothing here is a final rule set: it records intent so decisions aren't lost. When a
 game is started, move it to its own page and mark it in the [catalogue](README.md).
 
 ## Walls
@@ -67,7 +68,7 @@ goes last because it depends on designing good tracks.
 
 ### Cap Sumo
 
-Designed on its own page: [cap-sumo.md](cap-sumo.md), with [its plan](../plans/cap-sumo.md).
+In production, on its own page: [cap-sumo.md](cap-sumo.md), with [its plan](../plans/cap-sumo.md).
 
 ### Cap Golf
 
@@ -135,15 +136,7 @@ planned there.
 
 ## Five in a row
 
-- **Status:** idea
-- **Where:** Mini App. 15×15 is tight on a phone; 13×13 is more comfortable.
-- **Rules:** five stones in a row on a grid (the game is known as gomoku). Minimal rules and a
-  trivial engine; much of Four in a row's board can be reused.
-- **Drawbacks:** another "N in a row" game after Tic-tac-toe and Four in a row. In free-style
-  rules the first player has a large advantage: accept it or add a balancing rule.
-- **Bot:** a decent bot is easy (threat detection); a strong one is hard, since there are many
-  candidate moves.
-- **Cost:** low.
+Designed on its own page: [five-in-a-row.md](five-in-a-row.md), with [its plan](../plans/five-in-a-row.md).
 
 ## Mills
 
@@ -174,6 +167,179 @@ planned there.
 ## Chess
 
 Designed on its own page: [chess.md](chess.md), with [its plan](../plans/chess.md).
+
+## Card and dice games
+
+Assessed on 2026-12-18. They all need **shuffling or rolling on the server**. Since then Cap Golf
+draws a random hole when a round starts and keeps it in the state, which is a precedent for a
+shuffled deck. What the engine still can't do is draw at random in the middle of a round:
+`applyMove` takes no random source, and the dice game has the same open question. Settle it once,
+in an ADR (a seed, or rolls drawn by the server and stored with the move, so the engine stays pure
+and replayable). Hidden hands and decks are already solved by `viewFor`
+([ADR 0016](../adr/0016-per-seat-views.md)).
+
+Suggested order: La Escoba first (shuffling with two seats only), then Dominoes, which reuses
+the same server-drawn pile. For the original dice game in Phase 6, Arriesgar o plantarse is the
+cheap option and Parchís the big one (more seats and dice). The shedding game waits for more
+seats; Blackjack only as a single-player idea.
+
+### La Escoba
+
+- **Status:** idea. The best fit among the card games.
+- **Where:** Mini App.
+- **Why it's worth it:** very well known in Spain, the expected audience. Two players, so it
+  fits the current two seats with no change to the contract.
+- **Rules:** Spanish 40-card deck. Play one card and take table cards that sum 15 with it;
+  clearing the table is an _escoba_. Points per hand (escobas, most cards, most coins, the
+  seven of coins, most sevens) and a match to 21 over several hands.
+- **Engine:** hands and deck hidden through `viewFor`. A move is a compound one: a card plus
+  the set of table cards it takes, and often several sets are possible, so the board must let
+  the player pick. Several hands per match affects the end of the game and the competitive
+  clock.
+- **Bot:** Easy and Normal are simple (greedy, favouring escobas and coins). Hard needs card
+  counting or sampling the unseen hands.
+- **Art:** draw an original Spanish deck; don't copy commercial designs. "Escoba" is a generic
+  name.
+- **Cost:** medium.
+
+### Parchís
+
+- **Status:** idea. Good fit, high cost; belongs with Phase 6.
+- **Where:** Mini App.
+- **Why it's worth it:** very popular in Spain, and the name is generic (the game is known as
+  ludo elsewhere).
+- **Main problem:** it is a 4-player game and `Seat` is `0 | 1`. More seats are already planned
+  for Walls with 4 players (Phase 6). A 2-player version exists but is less fun.
+- **Dice:** overlaps with the original dice game in Phase 6. Decide whether Parchís replaces
+  it or both are built.
+- **Rules to decide first:** Spanish house rules vary: leaving home with a 5, 20 squares for a
+  capture, 10 for reaching home, blockades, three sixes in a row, safe squares. Bonus moves
+  chain several moves in one turn.
+- **Length:** long games, especially with 4 in a group. Turn notices help; competitive mode
+  with clocks fits worse.
+- **Bot:** heuristics are enough for three levels.
+- **Cost:** high.
+
+### Shedding card game
+
+- **Status:** idea.
+- **Where:** Mini App.
+- **Design:** the same mechanics as UNO (match colour or number, action cards, wild cards,
+  first to empty their hand wins) with **a new, custom card design and an original name**.
+  UNO is a Mattel trademark: don't use the name, its logo or the look of its cards. Name to be
+  decided.
+- **Players:** shines with 3 to 6. With 2, "reverse" is just "skip", so it is weaker; a good
+  version depends on more seats, like Parchís.
+- **Calling the last card:** calling "UNO" in time is a real-time mechanic, and the server is
+  turn based. Make it a button within the turn (a penalty if a player ends their turn with one
+  card without calling it) or drop it.
+- **Engine:** hidden hands through `viewFor`, a draw pile (shuffling). Simple rules.
+- **Bot:** easy to write, little depth.
+- **Cost:** low to medium. The risk is the name and the card design, not the code.
+
+### Dominoes
+
+- **Status:** idea.
+- **Where:** Mini App. Hands are hidden, which chat can't do in a group.
+- **Why it's worth it:** very popular in Spain and Latin America, a generic name, and it works
+  well with two players.
+- **Rules:** a double-six set of 28 tiles, each with two halves of 0 to 6 pips. With two
+  players each draws 7 and the rest is the boneyard. Players take turns laying a tile at one
+  end of the line, matching that end's number; a player who can't draws from the boneyard (or
+  passes when it is empty). The first to empty their hand wins the hand; when nobody can play,
+  the lowest pip count in hand wins. A match is played to a points target.
+- **Rules to decide first:** drawing or passing when stuck, who starts each hand (the highest
+  double, or the winner of the last one), how a hand is scored and the match target.
+- **Engine:** hands and boneyard hidden through `viewFor`; shuffling, like the card games. A
+  move is a tile plus the end it goes on. Several hands per match, like La Escoba.
+- **Bot:** heuristics (shed high tiles, keep a variety of numbers, block the opponent's
+  numbers) give Easy and Normal; Hard can sample the unseen tiles.
+- **Cost:** medium, lower if La Escoba already solved shuffling and several hands per match.
+
+### Arriesgar o plantarse
+
+- **Status:** idea. A candidate for the original dice game in Phase 6.
+- **Where:** chat or Mini App. Two buttons fit chat, but a turn has many rolls, and each one is
+  a message edit (rate limits, [ADR 0008](../adr/0008-telegram-rate-limits.md)); the Mini App
+  avoids that and can animate the die.
+- **Rules:** the "pig" family of push-your-luck games. On your turn you roll a die as often as
+  you like and add up the rolls. A 1 loses everything from that turn and passes the turn. After
+  each roll you choose: roll again, or hold and bank the turn's points. The first to 100 wins.
+- **Design:** the plain rules are generic; give it an original name and a twist of its own
+  (two dice, a special face) so it counts as the "original" dice game.
+- **Engine:** two moves, roll and hold. Each roll is drawn on the server and stored with the
+  move, so the engine stays pure and replayable. No hidden information.
+- **Bot:** Easy holds early, Normal holds at 20 points in a turn (a classic, close to optimal
+  rule), Hard follows the optimal policy, which can be computed ahead of time.
+- **Cost:** low once rolling on the server is solved.
+
+### Blackjack
+
+- **Status:** idea. Poor fit for the games bot.
+- **Not a duel:** players play against the dealer, who follows fixed rules, and players at one
+  table don't interact. It doesn't fit two seats, nor a bot with levels (the dealer has none).
+  It fits the single-player bot ([ADR 0011](../adr/0011-separate-bot-for-single-player-games.md))
+  better.
+- **Image:** a casino game. Even without money, chips and rankings look like gambling. Never
+  sell chips or take Telegram Stars for it: that enters Spain's gambling law and the app
+  stores' rules.
+- **Depth:** little; optimal play is a well-known table, so it has little social pull in a
+  group.
+- **Cost:** low in code, low value for the product.
+
+## Quick duels
+
+Cheap games that need nothing new from the engine. Assessed on 2026-12-18.
+
+### Penalty shootout
+
+- **Status:** idea. The cheapest of all.
+- **Where:** chat (inline keyboard).
+- **Rules:** one player shoots, the other keeps goal. Both choose a side at once without seeing
+  the other's choice (left, centre or right). Same side is a save; otherwise a goal. Roles
+  alternate, five shots each, then sudden death. The shootout ends early once one side can't
+  catch up.
+- **Engine:** the simultaneous, hidden moves of rock, paper, scissors
+  ([ADR 0014](../adr/0014-simultaneous-hidden-moves.md)), so most of it is reused. No
+  randomness.
+- **Why it's worth it:** quick in groups and a football theme, like Cap Football. A generic
+  name; give it an original one in the bot.
+- **Bot:** random like rock, paper, scissors; Normal and Hard can read the human's patterns.
+- **Cost:** very low.
+
+### Picas y fijas
+
+- **Status:** idea.
+- **Where:** Mini App. In chat, typing the secret on an inline keyboard would show it to the
+  group as it is entered.
+- **Rules:** the "bulls and cows" family. Each player picks a secret four-digit number with no
+  repeated digits. Players take turns guessing the other's number; each guess gets the number
+  of _fijas_ (right digit, right place) and _picas_ (right digit, wrong place). The first to
+  get four fijas wins. To keep it fair, if the first player hits, the second still gets the
+  rest of the round, and both hitting is a draw.
+- **Engine:** a setup phase where both choose at once, like Sink the Fleet (`awaiting`); the
+  secrets are hidden through `viewFor`. No randomness.
+- **Naming:** generic name; avoid "Mastermind", a trademark.
+- **Bot:** Easy guesses at random; Normal guesses only numbers consistent with the feedback so
+  far; Hard picks the guess that splits the remaining 5,040 numbers best.
+- **Cost:** low.
+
+### Mancala
+
+- **Status:** idea.
+- **Where:** chat. Two rows of six pits plus the two stores fit an inline keyboard; the Mini App
+  could animate the sowing later.
+- **Rules:** an ancient sowing game. Each pit starts with four seeds. On your turn you take all
+  the seeds of one of your pits and sow them one by one into the next pits around the board.
+  Where the last seed lands decides captures. Whoever captures the most seeds wins.
+- **Rules to decide first:** the variant. Kalah (stores, an extra turn when the last seed lands
+  in your store, captures from the opposite pit) or oware (no stores, captures of 2 or 3 in the
+  opponent's row). Kalah's extra turn is the one in Dots and boxes
+  ([ADR 0015](../adr/0015-extra-turns.md)).
+- **Why it's worth it:** no randomness and no hidden information, a cheap engine and a strong
+  minimax bot. Less known in Spain, but explained in a minute.
+- **Bot:** minimax with alpha-beta for three real levels.
+- **Cost:** low.
 
 ## Other ideas
 
@@ -206,6 +372,15 @@ Add one line each; promote to a section when someone commits to it.
 | Mills                 | Phases, compound moves                           |
 | Hex                   | Hexagonal grid, swap rule                        |
 | Chess                 | Large state, rich move encoding, many draw rules |
+| La Escoba             | Shuffling, compound captures, several hands      |
+| Parchís               | More than two seats, dice, chained bonus moves   |
+| Shedding card game    | More than two seats, draw pile, turn order flips |
+| Blackjack             | Not a duel: play against fixed dealer rules      |
+| Dominoes              | Shuffling, hidden hands, drawing from a pile     |
+| Arriesgar o plantarse | A roll per move, drawn on the server             |
+| Penalty shootout      | Simultaneous hidden moves over several rounds    |
+| Picas y fijas         | Simultaneous secret setup, per-guess feedback    |
+| Mancala               | Extra turn, chained sowing in one move           |
 | Cap Football          | Continuous moves, physics, replaying a shot      |
 | Cap Sumo              | Physics shared between games, pieces that leave  |
 | Cap Golf              | Ground types, a ball each, a last shot to draw   |

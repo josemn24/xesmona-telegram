@@ -1,7 +1,7 @@
 # Plan: Cap Sumo
 
-Status: built (2026-12-28) on `feature/cap-sumo`. Still to do: the check in Telegram on phones and the
-release. Step 4 of 4, after the
+Status: released (2026-12-29) and working in production. The full check on both phones isn't recorded.
+Step 4 of 4, after the
 [safety net](cap-football-safety-net.md), the [shared physics](caps-shared-physics.md) and the
 [shared slingshot](caps-shared-slingshot.md).
 

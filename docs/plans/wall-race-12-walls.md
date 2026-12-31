@@ -4,7 +4,8 @@ How to give each Wall Race player 12 walls instead of 10, while Walls keeps 10. 
 [games/wall-race.md](../games/wall-race.md); the layout design in
 [ADR 0013](../adr/0013-walls-board-layouts.md), which this plan amends.
 
-Status: built (2026-12-19) on `feature/wall-race-12-walls`; not merged.
+Status: built (2026-12-19) and merged to `main` the same day
+([PR 28](https://github.com/josemn24/xesmona-telegram/pull/28)).
 
 ## Why
 

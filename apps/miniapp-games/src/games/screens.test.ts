@@ -3,6 +3,7 @@ import { capGolf } from '@xesmona/games/cap-golf';
 import { capSumo } from '@xesmona/games/cap-sumo';
 import { caps } from '@xesmona/games/caps';
 import { chess } from '@xesmona/games/chess';
+import { fiveInARow } from '@xesmona/games/five-in-a-row';
 import { fleet } from '@xesmona/games/fleet';
 import { fourInARow } from '@xesmona/games/four-in-a-row';
 import { wallRace, walls } from '@xesmona/games/walls';
@@ -21,6 +22,7 @@ describe('screens', () => {
       capSumo.type,
       capGolf.type,
       chess.type,
+      fiveInARow.type,
     ]);
   });
 

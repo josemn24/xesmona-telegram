@@ -112,7 +112,7 @@ who sends their command, or types it exactly after `@bot`. Unset or empty shows 
 
 1. In Railway, set it to the games revealed so far, e.g. `rps`, then `rps,three`, then
    `rps,three,four`. Commands: `three`, `four`, `walls`, `wallsrace`, `rps`, `boxes`, `fleet`,
-   `caps`, `sumo`, `golf`, `chess`. An unknown one stops the new deploy at start; the previous one keeps running.
+   `caps`, `sumo`, `golf`, `chess`, `five`. An unknown one stops the new deploy at start; the previous one keeps running.
 2. Apply the change: the service restarts and publishes the new commands menu.
 3. Check the menu Telegram has (it may take a while to show in the apps; reopen the chat):
 

@@ -7,6 +7,7 @@ import { capSumoGame } from './cap-sumo/game';
 import { capsGame } from './caps/game';
 import { chessGame } from './chess/game';
 import { dotsAndBoxesGame } from './dots-and-boxes/game';
+import { fiveInARowGame } from './five-in-a-row/game';
 import { fleetGame } from './fleet/game';
 import { fourInARowGame } from './four-in-a-row/game';
 import { chatView, type ChatGame } from './games/invitations';
@@ -29,6 +30,7 @@ export const CHAT_GAMES: readonly ChatGame<TurnState>[] = [
   capSumoGame,
   capGolfGame,
   chessGame,
+  fiveInARowGame,
 ];
 
 /** The games that can be played here: a Mini App game needs the Mini App URL. */

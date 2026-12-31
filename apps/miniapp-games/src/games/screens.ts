@@ -16,6 +16,7 @@ export const SCREENS: Record<string, () => Promise<{ default: GameScreen }>> = {
   'cap-sumo': () => import('../cap-sumo/CapSumoScreen'),
   'cap-golf': () => import('../cap-golf/CapGolfScreen'),
   chess: () => import('../chess/ChessScreen'),
+  'five-in-a-row': () => import('../five-in-a-row/FiveInARowScreen'),
 };
 
 /** The loader of a game type's screen; undefined for a type this build doesn't know. */
@@ -37,4 +38,5 @@ export const GAME_COMMANDS: Record<string, string> = {
   'cap-sumo': 'sumo',
   'cap-golf': 'golf',
   chess: 'chess',
+  'five-in-a-row': 'five',
 };

@@ -9,6 +9,7 @@ const Lab = import.meta.env.DEV ? lazy(() => import('./caps/Lab')) : null;
 const SumoLab = import.meta.env.DEV ? lazy(() => import('./cap-sumo/Lab')) : null;
 const GolfLab = import.meta.env.DEV ? lazy(() => import('./cap-golf/Lab')) : null;
 const ChessLab = import.meta.env.DEV ? lazy(() => import('./chess/Lab')) : null;
+const FiveLab = import.meta.env.DEV ? lazy(() => import('./five-in-a-row/Lab')) : null;
 
 export function App() {
   const startParam = useSignal(initData.startParam);
@@ -37,6 +38,13 @@ export function App() {
     return (
       <Suspense fallback={null}>
         <ChessLab />
+      </Suspense>
+    );
+  }
+  if (FiveLab && new URLSearchParams(location.search).has('fiveLab')) {
+    return (
+      <Suspense fallback={null}>
+        <FiveLab />
       </Suspense>
     );
   }

@@ -21,12 +21,21 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 | Cap Golf              | Implemented | Mini App          | Outside phases | Easy, Normal, Hard (shot search)    | [cap-golf.md](cap-golf.md)                       |
 | Petanque              | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#petanque)                    |
 | Cap Race              | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#cap-race)                    |
-| Five in a row         | Idea        | Mini App          | Not scheduled  | To be decided                       | [ideas.md](ideas.md#five-in-a-row)               |
+| Five in a row         | In progress | Mini App          | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [five-in-a-row.md](five-in-a-row.md)             |
 | Mills                 | Idea        | Mini App          | Not scheduled  | Minimax                             | [ideas.md](ideas.md#mills)                       |
 | Hex                   | Idea        | Mini App          | Not scheduled  | To be decided (MCTS for Hard)       | [ideas.md](ideas.md#hex)                         |
-| Chess                 | In progress | Mini App          | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [chess.md](chess.md)                             |
+| Chess                 | Implemented | Mini App          | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [chess.md](chess.md)                             |
+| La Escoba             | Idea        | Mini App          | Not scheduled  | Easy, Normal, Hard (card counting)  | [ideas.md](ideas.md#la-escoba)                   |
+| Parchís               | Idea        | Mini App          | Fits 6         | Heuristics                          | [ideas.md](ideas.md#parchís)                     |
+| Shedding card game    | Idea        | Mini App          | Not scheduled  | Simple heuristics                   | [ideas.md](ideas.md#shedding-card-game)          |
+| Blackjack             | Idea        | Single-player bot | Not scheduled  | None (fixed dealer rules)           | [ideas.md](ideas.md#blackjack)                   |
+| Dominoes              | Idea        | Mini App          | Not scheduled  | Heuristics, sampling for Hard       | [ideas.md](ideas.md#dominoes)                    |
+| Arriesgar o plantarse | Idea        | Chat or Mini App  | Fits 6         | Easy, Normal, Hard (optimal policy) | [ideas.md](ideas.md#arriesgar-o-plantarse)       |
+| Penalty shootout      | Idea        | Chat (inline kbd) | Not scheduled  | Random, pattern reading             | [ideas.md](ideas.md#penalty-shootout)            |
+| Picas y fijas         | Idea        | Mini App          | Not scheduled  | Easy, Normal, Hard (best split)     | [ideas.md](ideas.md#picas-y-fijas)               |
+| Mancala               | Idea        | Chat (inline kbd) | Not scheduled  | Easy, Normal, Hard (alpha-beta)     | [ideas.md](ideas.md#mancala)                     |
 
-Status meanings: **Implemented** = playable end to end; **Planned** = has a roadmap phase;
+Status meanings: **Implemented** = playable end to end; **In progress** = being built, with its own plan; **Planned** = has a roadmap phase;
 **Designed** = has its own page, not built yet; **Idea** = worth keeping, no decision yet;
 **Backlog** = accepted but unscheduled.
 
@@ -65,13 +74,13 @@ Status meanings: **Implemented** = playable end to end; **Planned** = has a road
   Football the opponent scores a goal instead and both clocks gain 30 s,
   [ADR 0024](../adr/0024-cap-football-competitive-mode.md); in Chess it is a draw when the opponent
   can't give mate, [ADR 0026](../adr/0026-chess-rules-and-state.md)). No rematch and no turn notices.
-  One preset per game: Dots and boxes and Sink the Fleet 2+2; Four in a row, Walls and Wall
-  Race 3+2; Cap Football 2+3; Chess 5+3 (`TIME_CONTROLS` in
+  One preset per game: Dots and boxes and Sink the Fleet 2+2; Four in a row, Five in a row,
+  Walls and Wall Race 3+2; Cap Football 2+3; Chess 5+3 (`TIME_CONTROLS` in
   [packages/games/src/clock.ts](../../packages/games/src/clock.ts),
   [ADR 0019](../adr/0019-competitive-mode.md)). A new Mini App game gets the mode by adding
   its preset there; Cap Sumo and Cap Golf have none yet.
 - **Naming.** Use generic or original names. Avoid trademarks: "Connect Four", "Quoridor",
-  "Barricade", "Battleship", "Soccer Stars".
+  "Barricade", "Battleship", "Soccer Stars", "UNO".
 
 ## Choosing the delivery for a new game
 

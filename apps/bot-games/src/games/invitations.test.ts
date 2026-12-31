@@ -195,8 +195,13 @@ describe('inline results', () => {
         title: 'Chess',
         description: 'Challenge someone or play vs the bot',
       },
+      {
+        id: 'c5-challenge',
+        title: 'Five in a row',
+        description: 'Challenge someone or play vs the bot',
+      },
     ]);
-    expect(results).toHaveLength(11);
+    expect(results).toHaveLength(12);
   });
 
   it('carry a tip to use the command when asked from a group, for Mini App games only', () => {

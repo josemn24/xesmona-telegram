@@ -1,6 +1,6 @@
 # ADR 0026: Chess rules, state and ending a game
 
-- Status: proposed (2026-12-30)
+- Status: proposed (2026-12-30); built and merged to `main` the same day
 - Builds on: ADR 0012 (`GameEngine` v2), ADR 0014 (simultaneous moves), ADR 0019 (competitive
   mode), ADR 0024 (timeout as a rule of the game)
 

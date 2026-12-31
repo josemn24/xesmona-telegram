@@ -21,6 +21,7 @@ const preset = (minutes: number, seconds: number): TimeControl => ({
  */
 export const TIME_CONTROLS: Readonly<Record<string, TimeControl>> = {
   'four-in-a-row': preset(3, 2),
+  'five-in-a-row': preset(3, 2),
   'dots-and-boxes': preset(2, 2),
   walls: preset(3, 2),
   'wall-race': preset(3, 2),
