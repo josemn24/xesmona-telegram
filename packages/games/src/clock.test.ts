@@ -63,7 +63,7 @@ describe('time controls', () => {
     expect(
       TIME_CONTROLS['four-in-a-row'] && formatTimeControl(TIME_CONTROLS['four-in-a-row']),
     ).toBe('3+2');
-    expect(TIME_CONTROLS.caps && formatTimeControl(TIME_CONTROLS.caps)).toBe('2+3');
+    expect(TIME_CONTROLS.caps && formatTimeControl(TIME_CONTROLS.caps)).toBe('3+2');
     expect(TIME_CONTROLS.chess && formatTimeControl(TIME_CONTROLS.chess)).toBe('5+3');
   });
 });

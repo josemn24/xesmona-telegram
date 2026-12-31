@@ -71,7 +71,7 @@ casual mode stays the default and doesn't change.
   | Wall Race      | 3+2    | As Walls                                 |
   | Sink the Fleet | 2+2    | The fleet setup is its lobby (section 7) |
 
-  Added later: Cap Football 2+3 ([ADR 0024](0024-cap-football-competitive-mode.md)), Chess 5+3
+  Added later: Cap Football 3+2 ([ADR 0024](0024-cap-football-competitive-mode.md)), Chess 5+3
   ([ADR 0026](0026-chess-rules-and-state.md)) and Five in a row 3+2.
 
 ### 4. Lifecycle

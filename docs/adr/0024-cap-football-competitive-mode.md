@@ -38,9 +38,10 @@ running on screen after the server has stopped them, then jump.
 
 ## Decision
 
-### 1. Preset: 2+3
+### 1. Preset: 3+2
 
-`caps` gets the preset **2+3** in `TIME_CONTROLS`: 2 minutes plus 3 seconds per shot. A player
+`caps` gets the preset **3+2** in `TIME_CONTROLS`: 3 minutes plus 2 seconds per shot (changed
+from 2+3 on 2026-12-31). A player
 takes at most 30 shots; aiming takes a few seconds, and replays don't count (point 2). Tuned in
 play tests, like the other presets. A match still ends at 2 goals or after 60 shots, and a level
 score after 60 shots is a draw, as in casual matches.
@@ -81,7 +82,7 @@ goal**, and play goes on.
 - **Both clocks gain 30 seconds.** The seat that ran out restarts from 30 s and the opponent
   gains 30 s on what was left. Refilling only the late player could leave them with more time
   than the opponent, which would reward running out; both gaining the same keeps the difference
-  in the opponent's favour. A full refill (2 minutes) was rejected: it could make letting the
+  in the opponent's favour. A full refill (the base time) was rejected: it could make letting the
   clock run out a way to buy time, and it doubles the wait for a player whose opponent left.
 - **The match can still end.** If that goal is the opponent's second, they win. Every timeout is
   a goal and a match ends by 3 goals at most, so a match has at most 3 timeouts. A player who
@@ -141,7 +142,7 @@ own. ADR 0019's division holds: the database measures time and the server decide
 
 ### 6. In the chat
 
-As ADR 0019: the invitation shows "⏱ Competitive · 2+3", followed by the rule ("Out of time: a
+As ADR 0019: the invitation shows "⏱ Competitive · 3+2", followed by the rule ("Out of time: a
 goal for the opponent, then +30 s each."), and the message is edited at the
 lobby, at the start and at the end, never per shot or per timeout (ADR 0008). The lobby line
 names the formations ("Waiting for both players to choose their formations"). The end message

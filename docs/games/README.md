@@ -75,7 +75,7 @@ Status meanings: **Implemented** = playable end to end; **In progress** = being 
   [ADR 0024](../adr/0024-cap-football-competitive-mode.md); in Chess it is a draw when the opponent
   can't give mate, [ADR 0026](../adr/0026-chess-rules-and-state.md)). No rematch and no turn notices.
   One preset per game: Dots and boxes and Sink the Fleet 2+2; Four in a row, Five in a row,
-  Walls and Wall Race 3+2; Cap Football 2+3; Chess 5+3 (`TIME_CONTROLS` in
+  Walls, Wall Race and Cap Football 3+2; Chess 5+3 (`TIME_CONTROLS` in
   [packages/games/src/clock.ts](../../packages/games/src/clock.ts),
   [ADR 0019](../adr/0019-competitive-mode.md)). A new Mini App game gets the mode by adding
   its preset there; Cap Sumo and Cap Golf have none yet.

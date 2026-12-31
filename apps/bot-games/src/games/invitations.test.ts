@@ -553,7 +553,7 @@ describe('competitive mode (ADR 0019)', () => {
       competitive(capsGame, { status: 'playing', clock: { ...lobby([0]), timeControl } }),
     );
     expect(setup.text).toContain('Waiting for both players to choose their formations · 2 min');
-    expect(setup.text).toContain('⏱ Competitive · 2+3');
+    expect(setup.text).toContain('⏱ Competitive · 3+2');
 
     // The invitation states the rule before anyone joins; other presets have none.
     const invited = caps(
@@ -566,7 +566,7 @@ describe('competitive mode (ADR 0019)', () => {
       }),
     );
     expect(invited.text).toContain(
-      '⏱ Competitive · 2+3\nOut of time: a goal for the opponent, then +30 s each.',
+      '⏱ Competitive · 3+2\nOut of time: a goal for the opponent, then +30 s each.',
     );
     const walled = walls(gameFor(wallsGame, { status: 'waiting', mode: null, clock: clock() }));
     expect(walled.text).not.toContain('Out of time');

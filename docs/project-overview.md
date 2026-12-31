@@ -164,7 +164,7 @@ mode for two-player Mini App games started by command in a group, with a chess c
 player (one preset per game), a 2-minute "Ready" lobby and a loss on time; casual games stay
 the default (designed and built 2026-12-09, checked in Telegram with the test bot, in production;
 presets Dots and boxes and Sink the Fleet 2+2, Four in a row, Walls and Wall Race 3+2, Cap
-Football 2+3, Chess 5+3, Five in a row 3+2,
+Football 3+2, Chess 5+3, Five in a row 3+2,
 [ADR 0019](adr/0019-competitive-mode.md), plan in
 [plans/competitive-mode.md](plans/competitive-mode.md)). Admin metrics: a private Mini App,
 opened with `/admin` from the games bot and limited to the Telegram ids in

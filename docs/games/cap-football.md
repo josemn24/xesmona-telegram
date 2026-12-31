@@ -298,7 +298,7 @@ rules of its own:
   by its creator before anyone joins. Not vs bot, no rematch, no turn notices during play.
 - **Lobby:** the formation setup. Choosing a formation is being ready; both must choose within
   2 minutes or the game is cancelled. The clocks start after a 3-second countdown.
-- **Preset 2+3:** 2 minutes plus 3 seconds per shot. A match still ends at 2 goals or after
+- **Preset 3+2:** 3 minutes plus 2 seconds per shot (2+3 until 2026-12-31). A match still ends at 2 goals or after
   60 shots; a level score after 60 shots is a draw.
 - **Replays are free:** the next clock starts only once the replay of the last shot is over,
   including the goal celebration and the walk back to the formation. The server knows the exact
