@@ -7,18 +7,22 @@ const HOUR = 3_600_000;
 const QF_START = '2027-01-25T20:00:00+01:00';
 const now = Date.parse(QF_START) + 2 * HOUR;
 
-/** Ten players, p1 first, every place distinct unless `shared` says otherwise. */
-const rows = (shared: number[] = []): StandingsRow[] =>
+/**
+ * Ten players, p1 first, on different points except those in `level`, who share the first one's;
+ * with `dice`, nothing else separates them either.
+ */
+const rows = (level: number[] = [], dice = false): StandingsRow[] =>
   Array.from({ length: 10 }, (_, i) => ({
     player: `p${i + 1}`,
     played: 7,
     won: 0,
     drawn: 0,
     lost: 0,
-    points: 20 - i,
+    points: 20 - (level.includes(i + 1) ? level[0]! - 1 : i),
     opponentsPoints: 0,
-    position: shared.includes(i + 1) ? shared[0]! : i + 1,
-    shared: shared.includes(i + 1),
+    position: level.includes(i + 1) ? level[0]! : i + 1,
+    shared: level.includes(i + 1),
+    rank: dice && level.includes(i + 1) ? level[0]! : i + 1,
   }));
 
 const done: Match[] = [{ id: 'm1', round: 1, home: 'p1', away: 'p2', result: 'home' }];
@@ -27,8 +31,10 @@ const pending: Match[] = [...done, { id: 'm2', round: 1, home: 'p3', away: 'p4' 
 const data = (
   ties: Partial<Record<TieId, TieRecord>> = {},
   matches = done,
-): Pick<Tournament, 'matches' | 'knockout' | 'windowHours'> => ({
+  playoff: Tournament['playoff'] = { ties: {} },
+): Pick<Tournament, 'matches' | 'playoff' | 'knockout' | 'windowHours'> => ({
   matches,
+  playoff,
   windowHours: 24,
   knockout: {
     stages: {
@@ -49,7 +55,7 @@ describe('bracket', () => {
     ['the first result', [{ id: 'm1', round: 1, home: 'p1', away: 'p2' }]],
   ] as [string, Match[]][])('names nobody before %s', (_, matches) => {
     const b = bracket(data({}, matches), rows(), now);
-    expect(b).toMatchObject({ provisional: true, leagueOver: false, seeds: [] });
+    expect(b).toMatchObject({ provisional: true, pending: 'league', seeds: [] });
     expect(b.ties.every((t) => t.home === undefined && t.away === undefined)).toBe(true);
     expect(tie(b, 'qf1').status).toEqual({ kind: 'waiting', for: 'league' });
   });
@@ -78,10 +84,33 @@ describe('bracket', () => {
     expect(tie(b, 'qf1').status).toEqual({ kind: 'waiting', for: 'league' });
   });
 
-  it('is provisional while a place in the top 8 or the cut is shared', () => {
-    expect(bracket(data(), rows([4, 5]), now).provisional).toBe(true);
-    expect(bracket(data(), rows([8, 9]), now).provisional).toBe(true);
-    expect(bracket(data(), rows([9, 10]), now).provisional).toBe(false);
+  it('takes a shared place inside the top 8 once the order is known', () => {
+    const b = bracket(data(), rows([4, 5]), now);
+    expect(b.provisional).toBe(false);
+    expect(sides(b, 'qf2')).toEqual(['p4', 'p5']);
+    expect(bracket(data(), rows([9, 10], true), now).provisional).toBe(false);
+  });
+
+  it('waits for the dice when nothing else orders players in the top 8', () => {
+    const b = bracket(data(), rows([4, 5], true), now);
+    expect(b).toMatchObject({ provisional: true, pending: 'dice', dice: [['p4', 'p5']] });
+    expect(tie(b, 'qf1').status).toEqual({ kind: 'waiting', for: 'dice' });
+    expect(bracket(data({}, pending), rows([4, 5], true), now)).toMatchObject({
+      pending: 'league',
+      dice: [],
+    });
+  });
+
+  it('leaves the places at the cut open until the play-off is over', () => {
+    const level = rows([8, 9]);
+    const playing = bracket(data({ qf1: { games: [{ result: 'home' }] } }), level, now);
+    expect(playing).toMatchObject({ provisional: true, pending: 'playoff' });
+    expect(playing.seeds).toHaveLength(7);
+    expect(sides(playing, 'qf1')).toEqual(['p1', undefined]);
+    expect(tie(playing, 'qf1').status).toEqual({ kind: 'waiting', for: 'playoff' });
+    const over = bracket(data({}, done, { ties: { po1: { noShow: 'home' } } }), level, now);
+    expect(over.provisional).toBe(false);
+    expect(sides(over, 'qf1')).toEqual(['p1', 'p9']);
   });
 
   it('replays draws with the other player moving first until one wins', () => {
@@ -103,13 +132,6 @@ describe('bracket', () => {
       decidedBy: 'game',
       status: { kind: 'played' },
     });
-  });
-
-  it('waits for a tiebreak, not the league, when only a shared place is left', () => {
-    const b = bracket(data(), rows([4, 5]), now);
-    expect(b).toMatchObject({ provisional: true, leagueOver: true });
-    expect(tie(b, 'qf1').status).toEqual({ kind: 'waiting', for: 'tiebreak' });
-    expect(bracket(data({}, pending), rows([4, 5]), now).leagueOver).toBe(false);
   });
 
   it('sends a player through after a no-show, or a deadline the organiser confirms', () => {

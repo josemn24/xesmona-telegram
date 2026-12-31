@@ -6,7 +6,11 @@ const now = Date.parse('2027-01-12T12:00:00+01:00');
 const PAST = '2027-01-11T20:00:00+01:00';
 const FUTURE = '2027-01-14T20:00:00+01:00';
 
-const base = (over: Partial<Pick<Tournament, 'rounds' | 'matches' | 'knockout'>> = {}) => ({
+const base = (over: Partial<Tournament> = {}) => ({
+  players: [],
+  tiebreaks: [],
+  windowHours: 24,
+  playoff: { ties: {} },
   rounds: [],
   matches: [],
   knockout: { stages: { quarter: {}, semi: {}, final: {} }, ties: {} },
@@ -71,6 +75,32 @@ describe('missingGames', () => {
   });
 });
 
+describe('missingGames in the play-off', () => {
+  const players = Array.from({ length: 10 }, (_, i) => ({ id: `p${i}`, name: `P${i}` }));
+  const matches = [0, 2, 4, 6, 8].map((i) => ({
+    id: `m${i}`,
+    round: 1,
+    home: `p${i}`,
+    away: `p${i + 1}`,
+    result: 'home' as const,
+  }));
+  const rounds = [{ number: 1, start: PAST, game: 'four' as const }];
+
+  it('needs one only once it starts and is played', () => {
+    const t = (start: string, over: Partial<Tournament> = {}) =>
+      base({ players, matches, rounds, playoff: { start, ties: {} }, ...over });
+    // Five on 3 points, five on 0: 8th and 9th are level.
+    expect(missingGames(t(PAST), now)).toEqual(['play-off']);
+    expect(missingGames(t(FUTURE), now)).toEqual([]);
+    expect(
+      missingGames(t(PAST, { players: players.slice(0, 8), matches: matches.slice(0, 4) }), now),
+    ).toEqual([]);
+    expect(
+      missingGames(t(PAST, { playoff: { game: 'four', start: PAST, ties: {} } }), now),
+    ).toEqual([]);
+  });
+});
+
 describe('GAME_LINK', () => {
   it('takes message links, with or without a topic', () => {
     expect('https://t.me/c/123/567').toMatch(GAME_LINK);
@@ -90,7 +120,6 @@ describe('dateProblems', () => {
   const match = { id: 'a', round: 1, home: 'a', away: 'b' };
   const dated = (over: Partial<Tournament> = {}) => ({
     ...base({ rounds: [{ number: 1, start: PAST }], matches: [match] }),
-    windowHours: 24,
     leagueDeadline: FUTURE,
     ...over,
   });
@@ -113,6 +142,27 @@ describe('dateProblems', () => {
       'round 1 starts after the league closes',
       'a starts after the league closes',
       ...['qf1', 'qf2', 'qf3', 'qf4'].map((id) => `${id} starts before the league closes`),
+    ]);
+  });
+
+  it('flags a play-off that does not fit between the league and the quarter-finals', () => {
+    const problems = (start: string) =>
+      dateProblems(
+        dated({
+          playoff: { start, ties: {} },
+          knockout: {
+            stages: { quarter: { start: '2027-01-15T20:00:00+01:00' }, semi: {}, final: {} },
+            ties: {},
+          },
+        }),
+        now,
+      );
+    expect(problems(FUTURE)).toEqual([]);
+    expect(problems('2027-01-14T19:00:00+01:00')).toEqual([
+      'the play-off starts before the league closes',
+    ]);
+    expect(problems('2027-01-14T21:00:00+01:00')).toEqual([
+      'the play-off ends after the quarter-finals start',
     ]);
   });
 

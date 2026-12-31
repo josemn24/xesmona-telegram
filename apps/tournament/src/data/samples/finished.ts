@@ -2,11 +2,12 @@
 // after a replay, Inés, and wins the final against Gala.
 import { defineTournament } from '../../rules/types';
 import { LEAGUE } from './league';
-import { QUARTERS } from './league-done';
+import { PLAYOFF, QUARTERS } from './league-done';
 import type { Sample } from './sample';
 
 const tournament = defineTournament({
   ...LEAGUE,
+  playoff: PLAYOFF,
   knockout: {
     stages: {
       quarter: { game: 'four', start: '2027-01-25T20:00:00+01:00' },

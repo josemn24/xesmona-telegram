@@ -37,7 +37,8 @@ export type Tone = 'muted' | 'info' | 'live' | 'warning' | 'done';
 
 const WAITING = {
   league: 'Tras la liga',
-  tiebreak: 'Pendiente del desempate',
+  dice: 'Pendiente de los dados',
+  playoff: 'Pendiente de la repesca',
   ties: 'Pendiente de la ronda anterior',
 } as const;
 

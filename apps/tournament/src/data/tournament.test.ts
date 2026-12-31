@@ -1,7 +1,9 @@
 // Checks the real data file, so a hand edit that breaks it fails `pnpm check` before a deploy,
 // and every sample scenario at the moment it describes.
 import { describe, expect, it } from 'vitest';
+import { bracket } from '../rules/bracket';
 import { dateProblems, GAME_LINK, missingGames } from '../rules/checks';
+import { standings } from '../rules/standings';
 import { startOf, toMillis } from '../rules/time';
 import { defineTournament, type TieRecord, type Tournament } from '../rules/types';
 import { SAMPLES } from './samples';
@@ -19,7 +21,7 @@ const cases: [string, Tournament, number][] = [
 ];
 
 describe.each(cases)('%s', (_, tournament, now) => {
-  const { players, rounds, matches, knockout, tiebreaks } = tournament;
+  const { players, rounds, matches, playoff, knockout, tiebreaks } = tournament;
   const ids = new Set<string>(players.map((p) => p.id));
 
   it('has unique player ids and names', () => {
@@ -59,6 +61,8 @@ describe.each(cases)('%s', (_, tournament, now) => {
       ...rounds.map((r) => r.start),
       ...matches.map((m) => m.start),
       ...Object.values(knockout.stages).map((s) => s.start),
+      playoff.start,
+      ...Object.values(playoff.ties).map((t) => t.start),
       ...Object.values(knockout.ties).map((t) => t.start),
       ...matches.map((m) => m.playedAt),
       tournament.leagueDeadline,
@@ -88,13 +92,23 @@ describe.each(cases)('%s', (_, tournament, now) => {
   it('links games with t.me message links', () => {
     const links = [
       ...matches.map((m) => m.link),
-      ...Object.values(knockout.ties).flatMap((t) => (t.games ?? []).map((g) => g.link)),
+      ...[...Object.values(playoff.ties), ...Object.values(knockout.ties)].flatMap((t) =>
+        (t.games ?? []).map((g) => g.link),
+      ),
     ].filter((l) => l !== undefined);
     for (const link of links) expect(link).toMatch(GAME_LINK);
   });
 
-  it('ends each knockout tie at its first decisive game', () => {
-    for (const [id, tie] of Object.entries(knockout.ties) as [string, TieRecord][]) {
+  it('records the play-off only for ties that have been drawn', () => {
+    const drawn = bracket(tournament, standings(tournament), now).playoff.ties.map((t) => t.id);
+    expect(drawn).toEqual(expect.arrayContaining(Object.keys(playoff.ties)));
+  });
+
+  it('ends each tie at its first decisive game', () => {
+    for (const [id, tie] of [...Object.entries(playoff.ties), ...Object.entries(knockout.ties)] as [
+      string,
+      TieRecord,
+    ][]) {
       const games = tie.games ?? [];
       const decisive = games.findIndex((g) => g.result !== 'draw');
       if (decisive !== -1) expect(games.length, id).toBe(decisive + 1);
@@ -105,7 +119,7 @@ describe.each(cases)('%s', (_, tournament, now) => {
     }
   });
 
-  it('names known players, once each, in the tiebreak order', () => {
+  it('names known players, once each, in the order of the dice', () => {
     for (const list of tiebreaks) {
       expect(list.every((id) => ids.has(id))).toBe(true);
       expect(new Set(list).size).toBe(list.length);
@@ -129,6 +143,7 @@ describe('the data file types', () => {
       rounds: [{ number: 1, game: 'three' }],
       // @ts-expect-error: 'zed' isn't a player
       matches: [{ id: 'm', round: 1, home: 'ada', away: 'zed' }],
+      playoff: { ties: {} },
       knockout: { stages, ties: {} },
       tiebreaks: [],
     });

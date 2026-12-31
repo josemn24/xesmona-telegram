@@ -50,13 +50,25 @@ tournaments into the bot.
   makes cheating harder, but both players may agree to play a match casual. Without an agreement
   it is played in competitive.
 - **Tic-tac-toe and rock paper scissors** have no competitive mode, so no round uses them. Rock
-  paper scissors, played casual, decides the league's last tiebreak (below).
+  paper scissors was to decide the league's last tiebreak until 2026-12-31 (below).
 - **Points:** 3 for a win, 1 for a draw, 0 for a loss.
-- **Tiebreakers in the league,** in order: points, head-to-head (when they met), the sum of the
-  opponents' points (Buchholz), wins, then a tiebreak at **rock paper scissors**, which is quick and never ends in a draw: one
-  game between two players, or a mini-league (everyone plays everyone once) between three or more.
-  Players still level after the mini-league play it again among themselves. The organiser writes
-  the final order in the data file.
+- **Level on points is level** (changed 2026-12-31, during round 4, after a poll in the group):
+  players level on points share their place. Before, head-to-head, the sum of the opponents'
+  points (Buchholz), wins and rock paper scissors separated them, in that order; players found it
+  hard to follow, and being knocked out by the opponents' points unfair.
+- **A play-off for the last places,** only when 8th and 9th are level on points, among everyone on
+  those points; whoever has more is already through. **Each tie knocks one player out,** until as
+  many are left as there are places: with 12 players, never more than 4 ties in 3 rounds. In each
+  round the lowest-ranked play, only as many as needed, the best of them against the worst, and
+  the rest go through it. A mini-league was considered and left out: it would take about 11 games
+  on average and could end level again.
+- **Order inside a shared place:** the opponents' points, then dice rolled in the group, whose
+  order the organiser writes in the data file. It sets the play-off's pairings, the seeds in the
+  bracket and who is home, but knocks nobody out by itself.
+- **The play-off's ties** follow the knockouts' rules: one competitive game, the better-placed
+  player home, draws replayed with the other player first, and the better-placed player through if
+  the deadline passes and the organiser confirms it. All its rounds share 24 hours, between the
+  close of the league and the quarter-finals. The organiser announces its game before it starts.
 - **Knockouts:** the top 8 go to quarter-finals (1st v 8th, 2nd v 7th, 3rd v 6th, 4th v 5th),
   then semi-finals (winner of 1v8 v winner of 4v5, and 2v7 v 3v6) and the final. **One game per
   match; the better-placed player is home and moves first.** A draw is replayed with the other
@@ -101,7 +113,7 @@ tournaments into the bot.
   for a match that was moved), and the results.
   Each change is a commit and a deploy, and git keeps the history. There is no backend, no
   database and no login: only whoever can commit can change it.
-- **Only results are entered.** The standings, the tiebreakers, the qualified players and the
+- **Only results are entered.** The standings, the play-off, the qualified players and the
   bracket are computed from them by pure functions with tests, so the table can't be added up
   wrong.
 - **Each player has a short, fixed id** (`ada`) and a display name, the one they show in

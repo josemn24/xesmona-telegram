@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { QUALIFIERS } from '../rules/bracket';
+import { QUALIFIERS } from '../rules/playoff';
 import type { Tournament } from '../rules/types';
 import { formatDateTime } from './format';
 import {
@@ -67,7 +67,9 @@ export function App({ tournament, fixedNow, devBar }: AppProps) {
       ? `Liga · jornada ${view.currentRound ?? 1} de ${view.rounds.length}`
       : view.bracket.ties.find((t) => t.stage === 'final')?.winner
         ? 'Terminado'
-        : 'Eliminatorias';
+        : ['dice', 'playing'].includes(view.bracket.playoff.state)
+          ? 'Repesca'
+          : 'Eliminatorias';
   const champion = view.bracket.ties.find((t) => t.stage === 'final')?.winner;
 
   return (
@@ -113,7 +115,12 @@ export function App({ tournament, fixedNow, devBar }: AppProps) {
 
       {tab === 'table' &&
         (view.drawn ? (
-          <Table table={view.table} ctx={ctx} qualifiers={QUALIFIERS} />
+          <Table
+            table={view.table}
+            playoff={view.bracket.playoff}
+            ctx={ctx}
+            qualifiers={QUALIFIERS}
+          />
         ) : (
           <Participants players={tournament.players} qualifiers={QUALIFIERS} />
         ))}

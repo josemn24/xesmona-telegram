@@ -1,7 +1,9 @@
 // Checks on the data file that depend on the current time (ADR 0021): a game may be announced
 // late, but not after its round or stage has started.
-import { leagueDeadlineOf, matchStatus, startOf, toMillis } from './time';
-import type { Stage, StartTime, TieId, Tournament } from './types';
+import { playoff } from './playoff';
+import { standings } from './standings';
+import { HOUR, leagueDeadlineOf, matchStatus, startOf, toMillis } from './time';
+import type { Stage, StartTime, TieId, TieRecord, Tournament } from './types';
 
 /** A message's link: `t.me/c/<chat>/<message>`, with the topic in between in a group with topics. */
 export const GAME_LINK = /^https:\/\/t\.me\/(c\/\d+|(?!c\/)\w+)(\/\d+)?\/\d+$/;
@@ -16,14 +18,19 @@ const started = (start: StartTime | undefined, now: number) =>
   start !== undefined && toMillis(start) <= now;
 
 /**
- * The rounds and knockout stages without a game that need one by `now`: one of their matches
- * or ties has started, or has a result. Empty when every game is announced in time.
+ * The rounds and stages without a game that need one by `now`: one of their matches or ties has
+ * started, or has a result. The play-off needs one only if it is played. Empty when every game is announced in time.
  */
 export function missingGames(
-  tournament: Pick<Tournament, 'rounds' | 'matches' | 'knockout'>,
+  tournament: Pick<
+    Tournament,
+    'players' | 'rounds' | 'matches' | 'tiebreaks' | 'playoff' | 'knockout' | 'windowHours'
+  >,
   now: number,
 ): string[] {
   const missing: string[] = [];
+  const tieDue = (tie: TieRecord | undefined, start: StartTime | undefined) =>
+    (tie?.games?.length ?? 0) > 0 || tie?.noShow !== undefined || started(tie?.start ?? start, now);
   for (const round of tournament.rounds) {
     if (round.game !== undefined) continue;
     const matches = tournament.matches.filter((match) => match.round === round.number);
@@ -32,17 +39,18 @@ export function missingGames(
     );
     if (due) missing.push(`round ${round.number}`);
   }
+  const { game, start, ties } = tournament.playoff;
+  if (game === undefined) {
+    const due = started(start, now) || Object.values(ties).some((tie) => tieDue(tie, start));
+    if (due) {
+      const { state } = playoff(tournament, standings(tournament), now);
+      if (state !== 'none' && state !== 'provisional') missing.push('play-off');
+    }
+  }
   for (const [stage, ids] of Object.entries(STAGE_TIES) as [Stage, TieId[]][]) {
     const settings = tournament.knockout.stages[stage];
     if (settings.game !== undefined) continue;
-    const due = ids.some((id) => {
-      const tie = tournament.knockout.ties[id];
-      return (
-        (tie?.games?.length ?? 0) > 0 ||
-        tie?.noShow !== undefined ||
-        started(tie?.start ?? settings.start, now)
-      );
-    });
+    const due = ids.some((id) => tieDue(tournament.knockout.ties[id], settings.start));
     if (due) missing.push(`${stage} stage`);
   }
   return missing;
@@ -51,12 +59,12 @@ export function missingGames(
 /**
  * Dates that contradict the format: a league match that starts, or was played, once the league
  * is closed; one played before its start or in the future; the league closing after the
- * quarter-finals start; and a tie closed by its deadline before it has passed.
+ * quarter-finals start; the play-off not fitting between the two; and a tie closed by its deadline before it has passed.
  */
 export function dateProblems(
   tournament: Pick<
     Tournament,
-    'rounds' | 'matches' | 'knockout' | 'leagueDeadline' | 'windowHours'
+    'rounds' | 'matches' | 'playoff' | 'knockout' | 'leagueDeadline' | 'windowHours'
   >,
   now: number,
 ): string[] {
@@ -94,6 +102,22 @@ export function dateProblems(
       if (tie?.deadlinePassed && matchStatus(start, false, now, windowHours).kind !== 'overdue') {
         problems.push(`${id} is closed before its deadline`);
       }
+    }
+  }
+  const quarter = knockout.stages.quarter.start;
+  if (tournament.playoff.start !== undefined) {
+    const start = toMillis(tournament.playoff.start);
+    if (closes !== undefined && start < closes) {
+      problems.push('the play-off starts before the league closes');
+    }
+    if (quarter !== undefined && start + windowHours * HOUR > toMillis(quarter)) {
+      problems.push('the play-off ends after the quarter-finals start');
+    }
+  }
+  for (const [id, tie] of Object.entries(tournament.playoff.ties)) {
+    const start = tie.start ?? tournament.playoff.start;
+    if (tie.deadlinePassed && matchStatus(start, false, now, windowHours).kind !== 'overdue') {
+      problems.push(`${id} is closed before its deadline`);
     }
   }
   return problems;

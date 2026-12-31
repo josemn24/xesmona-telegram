@@ -33,6 +33,7 @@ const t = defineTournament({
     { id: 'r3m1', round: 3, home: 'a', away: 'd' },
     { id: 'r3m2', round: 3, home: 'b', away: 'c' },
   ],
+  playoff: { ties: {} },
   knockout: {
     stages: { quarter: { game: 'four' }, semi: { game: 'four' }, final: { game: 'four' } },
     ties: {},

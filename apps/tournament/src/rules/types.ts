@@ -9,13 +9,13 @@ export const GAMES = {
   boxes: { name: 'Dots and boxes', competitive: true },
   fleet: { name: 'Sink the Fleet', competitive: true },
   caps: { name: 'Cap Football', competitive: true },
-  // In-chat games, with no competitive mode: only for tiebreak games, played casual.
+  // In-chat games, with no competitive mode: the tournament doesn't use them.
   three: { name: 'Tic-tac-toe', competitive: false },
   rps: { name: 'Rock, paper, scissors', competitive: false },
 } as const;
 
 export type GameId = keyof typeof GAMES;
-/** The games league and knockout matches use: the ones with a competitive mode (ADR 0019). */
+/** The games the tournament's matches use: the ones with a competitive mode (ADR 0019). */
 export type CompetitiveGame = {
   [G in GameId]: (typeof GAMES)[G]['competitive'] extends true ? G : never;
 }[GameId];
@@ -68,19 +68,37 @@ export interface Match<P extends string = string> {
 export type Stage = 'quarter' | 'semi' | 'final';
 export type TieId = 'qf1' | 'qf2' | 'qf3' | 'qf4' | 'sf1' | 'sf2' | 'final';
 
+/**
+ * The play-off's ties. Each knocks one player out, so there are at most as many as players
+ * outside the top 8: 4 with 12 players, 10 with the 18 the format allows.
+ */
+export const PLAYOFF_TIES = [
+  'po1',
+  'po2',
+  'po3',
+  'po4',
+  'po5',
+  'po6',
+  'po7',
+  'po8',
+  'po9',
+  'po10',
+] as const;
+export type PlayoffTieId = (typeof PLAYOFF_TIES)[number];
+
 export interface StageSettings {
   /** The game of every tie in the stage; none yet: "game to be announced". */
   game?: CompetitiveGame;
   start?: StartTime;
 }
 
-/** One game of a knockout tie, from the tie's point of view (home is the better-placed). */
+/** One game of a tie, from the tie's point of view (home is the better-placed). */
 export interface TieGame {
   result: Side | 'draw';
   link?: GameLink;
 }
 
-/** What the data file holds about a knockout tie; who plays it comes from the bracket. */
+/** What the data file holds about a tie; who plays it is computed. */
 export interface TieRecord {
   start?: StartTime;
   games?: readonly TieGame[];
@@ -109,13 +127,18 @@ export interface Tournament<P extends string = string> {
   players: readonly Player<P>[];
   rounds: readonly Round[];
   matches: readonly Match<P>[];
+  /**
+   * The play-off for the last places in the top 8, played only if 8th and 9th end level on
+   * points. Its ties are numbered in the order the page shows them, round by round.
+   */
+  playoff: StageSettings & { ties: Partial<Record<PlayoffTieId, TieRecord>> };
   knockout: {
     stages: Record<Stage, StageSettings>;
     ties: Partial<Record<TieId, TieRecord>>;
   };
   /**
-   * The organiser's order for ties the other criteria leave unresolved, set after a tiebreak
-   * game: each list goes from better to worse.
+   * The order the dice gave players level on points and on the opponents' points: each list
+   * goes from better to worse and names all of them. It only sets pairings and who moves first.
    */
   tiebreaks: readonly (readonly P[])[];
 }

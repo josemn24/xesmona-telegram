@@ -12,6 +12,7 @@ const tournament = defineTournament({
     ...(number <= 4 && { start }),
   })),
   matches: LEAGUE.matches.map(({ id, round, home, away }) => ({ id, round, home, away })),
+  playoff: { ties: {} },
   knockout: { stages: { quarter: {}, semi: {}, final: {} }, ties: {} },
   tiebreaks: [],
 });
