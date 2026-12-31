@@ -195,7 +195,16 @@ export const tournament = defineTournament({
       result: 'away',
       link: 'https://t.me/c/5724403287/5644',
     },
-    { id: 'r4m2', round: 4, home: 'jackobo', away: 'palmera' },
+    {
+      id: 'r4m2',
+      round: 4,
+      home: 'jackobo',
+      away: 'palmera',
+      result: 'away',
+      // Played late; the time is approximate and only orders the results.
+      playedAt: '2026-12-31T11:00:00+01:00',
+      link: 'https://t.me/c/5724403287/5852',
+    },
     {
       id: 'r4m3',
       round: 4,
