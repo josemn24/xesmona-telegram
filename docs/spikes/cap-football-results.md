@@ -25,7 +25,7 @@ units in front of the line.
 **Difficulty,** points per 100 for the higher level, from kick-off and mid-game: Normal vs Easy
 72.8 and 74.0, Hard vs Normal 78.5 and 75.7, Hard vs Easy 89.3 and 88.7. All within target.
 
-**Formations. One matchup is just out of range:** Balanced scores 41.5 against Diamond, and the
+**Formations. One matchup is just out of range** (fixed on 2026-12-31, see the next section)**:** Balanced scores 41.5 against Diamond, and the
 criterion is 42. Sampling error is about 1.4 points. This was already so with Tactical physics
 before this change, which had never been measured (Balanced vs Defensive 41.4, Attacking vs
 Diamond 41.5). The formations need another tuning pass.
@@ -42,7 +42,65 @@ Diamond 41.5). The formations need another tuning pass.
 The recorded reference shots changed with the rule, so the device checks below must use a build
 with it.
 
+## Balanced with its defenders further forward
+
+**2026-12-31.** Players found Balanced the most defensive formation. With the keeper, its two
+defenders at (220, 880) and (380, 880) covered x 188–412 of a goal mouth of 200–400, with gaps
+narrower than the ball. It didn't defend best, though: it scored least and conceded most. Each
+row averages the matchups against the other three formations, 1,800 games per matchup, all levels
+and both kick-off orders, with the current physics, goal rule and 46% kick-offs.
+
+| Formation         | Points | Goals for | Goals against |
+| ----------------- | -----: | --------: | ------------: |
+| Diamond           |   55.7 |      1.32 |          1.13 |
+| Defensive         |   50.8 |      1.23 |          1.21 |
+| Attacking         |   49.6 |      1.22 |          1.23 |
+| Balanced (before) |   43.9 |      1.17 |          1.36 |
+
+About 250 layouts were screened, and the best remeasured with new seeds. Defenders further
+forward and wide of x 220 let in direct goals from kick-off. Closer together they don't, but with
+the forwards too wide or too deep the mirror match concedes over 15% of replies in Normal or Hard.
+
+**Result.** Defenders at (250, 845) and (350, 845), forwards at (165, 650) and (435, 650).
+Measured with seeds not used to choose it, 3,600 games per matchup and 600 mirror games per level:
+
+| Balanced against | Before | After |
+| ---------------- | -----: | ----: |
+| Attacking        |   46.2 |  46.2 |
+| Defensive        |   44.2 |  48.1 |
+| Diamond          |   41.5 |  44.3 |
+| Average          |   43.9 |  46.2 |
+
+- **Mirror match, points of the side that kicks off / replies conceded:** Easy 51.1 / 5.3%, Normal
+  46.8 / 10.1%, Hard 50.2 / 7.4%. Replies score more often than before (at most about 6%), within
+  the 15% limit.
+- **Kick-off scan:** no direct goals in any pair with Balanced. The closest a ball stops is 32
+  units in front of its line.
+- **Bot difficulty:** the new layout took Hard vs Normal from kick-off to 84.2 points, over the
+  target of 80, so Hard's aim was retuned ([below](#difficulty-balance)).
+- It is still the weakest of the four, and it gains by conceding less (1.31 goals), not by scoring
+  more (1.18). These are bot results: it needs play tests on phones.
+
 ## Difficulty balance
+
+**2026-12-31 · Hard's direction error goes from ±1.5° to ±1.85°.** With
+[Balanced's defenders further forward](#balanced-with-its-defenders-further-forward) Hard beat
+Normal too often from kick-off. At ±1.75° it still scored 81, and at ±2° the mid-game series fell
+to 65, the edge of the target. Easy and Normal don't change. Same benchmark and seeds as below:
+
+| Higher vs lower | Start    | Before retuning | After |
+| --------------- | -------- | --------------: | ----: |
+| Normal vs Easy  | Kick-off |            69.8 |  69.8 |
+| Normal vs Easy  | Mid-game |            74.8 |  74.8 |
+| Hard vs Normal  | Kick-off |            84.2 |  78.3 |
+| Hard vs Normal  | Mid-game |            78.4 |  73.0 |
+| Hard vs Easy    | Kick-off |            93.8 |  88.3 |
+| Hard vs Easy    | Mid-game |            93.3 |  89.2 |
+
+The formation series and the kick-off scan were run again with the retuned bot. All six matchups
+score 44.9–48.7 for the first formation (Balanced: 46.8 against Attacking, 48.1 against Defensive
+and 44.9 against Diamond). The Balanced mirror concedes 6.5%, 9.5% and 10.5% of replies in Easy,
+Normal and Hard. No direct goals in 646,408 kick-offs.
 
 **2026-12-15 · Balanced mirror, after F3 was removed (ADR 0023, part 4).** The same benchmark
 and seeds as below; a round without setup now places Balanced for both teams. Every pairing is

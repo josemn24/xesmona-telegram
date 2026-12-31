@@ -81,7 +81,7 @@ describe('Cap Football bot', () => {
   it.each([
     ['easy', 650, 960, 4],
     ['normal', 750, 990, 2],
-    ['hard', 975, 975, 1.5],
+    ['hard', 975, 975, 1.85],
   ] as const)(
     'uses the %s power range and angular spread on an open lane',
     (level, min, max, degrees) => {
@@ -217,8 +217,8 @@ describe('Cap Football bot', () => {
 
   it('keeps the original Hard shot when execution error would concede', () => {
     const state = pitch(0, { x: 383, y: 900 }, [{ x: 100, y: 920 }], []);
-    // With a −1.5° error this deflection goes in.
-    expect(play(state, { cap: 2, dx: -224, dy: 949 }).score).toEqual([0, 1]);
+    // With a −1.85° error this deflection goes in.
+    expect(play(state, { cap: 2, dx: -218, dy: 951 }).score).toEqual([0, 1]);
     const move = chooseShot(state, 0, 'hard', () => 0);
     expect(move).toEqual({ cap: 2, dx: -249, dy: 943 });
     expect(play(state, move).score[1]).toBe(0);
