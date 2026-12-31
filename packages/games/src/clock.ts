@@ -27,7 +27,7 @@ export const TIME_CONTROLS: Readonly<Record<string, TimeControl>> = {
   'wall-race': preset(3, 2),
   fleet: preset(2, 2),
   // Running out of time gives the opponent a goal and both players 30 s more (ADR 0024).
-  caps: { ...preset(2, 3), timeoutBonusMs: 30 * SECOND },
+  caps: { ...preset(3, 2), timeoutBonusMs: 30 * SECOND },
   // No time added: the engine ends the game, as a loss or a draw (ADR 0026).
   chess: { ...preset(5, 3), timeoutBonusMs: 0 },
 };
