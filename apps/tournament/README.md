@@ -9,7 +9,7 @@ code, the data file's comments and this README are in English.
 
 Everything the page shows comes from one hand-edited file,
 [`src/data/tournament.ts`](src/data/tournament.ts). It holds only facts and the organiser's
-decisions; the table, the tiebreakers, the statuses and the bracket are computed by the pure
+decisions; the table, the play-off, the statuses and the bracket are computed by the pure
 functions in `src/rules/`.
 
 ## Commands
@@ -58,7 +58,7 @@ Once published, **the pairings and home players don't change**; dates and games 
 ## Editing the data file
 
 Game ids are the commands: `four`, `walls`, `wallsrace`, `boxes`, `fleet`, `caps` (with a competitive
-mode, for every league and knockout match), and `three`, `rps` (tiebreak games only). Start times
+mode: the only ones the tournament uses). Start times
 are written with their offset: `2027-01-11T20:00:00+01:00` in winter, `+02:00` in summer.
 
 **A result.** On the match: `result: 'home'`, `'away'` or `'draw'`, and the link to the game's
@@ -78,7 +78,7 @@ the latest results. Without it, the match counts as played at its start.
 **When the league closes:** `leagueDeadline`, next to `windowHours`. The 24 hours after a match's
 start are only a recommendation: until the league closes the page shows the match as late but
 still playable. Without `leagueDeadline`, the league closes when the quarter-finals start. Leave a
-day or two between the last round and the quarter-finals, for late matches and tiebreak games.
+day or two between the last round and the quarter-finals, for late matches and the play-off.
 
 **A match not played when the league closes** needs a result, or the quarter-finals never start:
 who turned up gets 3 points, and nobody gets any if neither did. `result: { noShow: 'home' }` (home didn't show up: away
@@ -100,14 +100,30 @@ without one shows "game to be announced"; it must have one before it starts, and
 fails if a round has started, or has a result, without a game. Knockout stages work the same
 way, with `game` in `knockout.stages`.
 
-**A tiebreak.** When points, head-to-head, the opponents' points and wins leave players level
-(the page shows a shared place), they play rock, paper, scissors (`/rps`): one game between two, or a mini-league
-(everyone plays everyone once) between three or more, repeated among those still level. Then set
-their order, best first:
+**The play-off.** When the league ends with 8th and 9th level on points, everyone on those points
+plays for the places left. The page computes who plays whom (Eliminatorias tab) and draws each
+round once the one before is over. Announce its game in `playoff.game` before it starts; its
+24 hours count from `playoff.start` and are for all its rounds. Record its ties as `po1`, `po2`…
+in the order the page shows them, round by round, with the same fields as a knockout tie (below):
+
+```ts
+playoff: {
+  game: 'four',
+  start: '2027-01-03T21:00:00+01:00',
+  ties: { po1: { games: [{ result: 'home', link: 'https://t.me/c/…/191' }] } },
+},
+```
+
+**The dice.** Players level on points are ordered by their opponents' points, only for pairings,
+seeds and who is home. When those are level too, and the players are in the top 8 or the play-off,
+the page asks for the dice once the league is over: roll them in the group and set the order, best
+first. Each list must name everyone the page lists together:
 
 ```ts
 tiebreaks: [['ines', 'leo']],
 ```
+
+A single list with every player, rolled before the league ends, settles any such tie in advance.
 
 **More rounds:** run the draw again with the same seed and a larger `--rounds`; rounds 1 to 6 come
 out the same, so paste only the new rounds and matches.

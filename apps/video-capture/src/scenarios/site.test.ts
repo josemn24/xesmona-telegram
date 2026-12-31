@@ -14,9 +14,9 @@ describe('The site clips', () => {
     expect(rounds.map((round) => round.played)).toEqual([8, 8, 8, 8, 8, 8]);
   });
 
-  it('leaves the top eight in order, with no shared place at the cut', () => {
+  it('leaves the top eight in order, with no play-off', () => {
     const { table, bracket } = view({ show: 'table', roundsPlayed: ROUNDS });
-    expect(table.slice(0, 9).some((row) => row.shared)).toBe(false);
+    expect(bracket.playoff.state).toBe('none');
     expect(bracket.provisional).toBe(false);
     expect(bracket.seeds).toEqual(table.slice(0, 8).map((row) => row.player));
   });

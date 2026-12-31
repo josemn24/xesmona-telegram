@@ -2,7 +2,7 @@
 // parameter: nothing here reads the clock.
 import type { Match, Round, StartTime, Tournament } from './types';
 
-const HOUR = 60 * 60 * 1000;
+export const HOUR = 60 * 60 * 1000;
 
 /**
  * A match's start time: its own if it was moved, else its round's. Undefined when neither has

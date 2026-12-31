@@ -1,6 +1,7 @@
 // The page's sections: latest results, the table, the rounds and the bracket (texts in
 // Spanish, ADR 0021).
-import type { Source, Tie } from '../rules/bracket';
+import type { Bracket, Source, Tie } from '../rules/bracket';
+import type { Playoff, PlayoffTie } from '../rules/playoff';
 import type { StandingsRow } from '../rules/standings';
 import { toMillis } from '../rules/time';
 import { GAMES, type Player, type Round, type Side, type Stage } from '../rules/types';
@@ -120,17 +121,25 @@ export function Participants({
 
 export function Table({
   table,
+  playoff,
   ctx,
   qualifiers,
 }: {
   table: StandingsRow[];
+  playoff: Playoff;
   ctx: Context;
   qualifiers: number;
 }) {
   const th = 'px-1.5 py-2 text-right font-medium';
   const td = 'px-1.5 py-2 text-right';
-  // Nobody is in the top places until there is a result.
-  const ranked = table.some((row) => row.played > 0);
+  // In the top 8, in the play-off for it (or in line for it), or neither.
+  const zoneOf = ({ player }: StandingsRow) => {
+    if (playoff.direct.includes(player) || playoff.through.includes(player)) return 'in';
+    if (playoff.state === 'done' || playoff.out.includes(player)) return undefined;
+    return playoff.group.includes(player) ? 'playoff' : undefined;
+  };
+  const zones = table.map(zoneOf);
+  const last = zones.findLastIndex((zone) => zone !== undefined);
   return (
     <section>
       <SectionTitle hint={`Los ${qualifiers} primeros pasan a eliminatorias`}>
@@ -164,16 +173,18 @@ export function Table({
           </thead>
           <tbody>
             {table.map((row, i) => {
-              const qualified = ranked && i < qualifiers;
-              const cut = ranked && i === qualifiers - 1 && table.length > qualifiers;
+              const zone = zones[i];
+              const cut = i === last && i < table.length - 1;
               return (
                 <tr
                   key={row.player}
                   className={`${cut ? 'border-b-2 border-dashed border-stone-300 dark:border-stone-700' : 'border-b border-stone-100 last:border-0 dark:border-stone-800'}`}
                 >
                   <td className="relative py-2 pr-1 pl-3 text-left text-stone-500 dark:text-stone-400">
-                    {qualified && (
-                      <span className="bg-accent absolute inset-y-1 left-0 w-1 rounded-r" />
+                    {zone && (
+                      <span
+                        className={`absolute inset-y-1 left-0 w-1 rounded-r ${zone === 'in' ? 'bg-accent' : 'bg-amber-400'}`}
+                      />
                     )}
                     {row.shared ? `=${row.position}` : row.position}
                   </td>
@@ -195,10 +206,23 @@ export function Table({
         </table>
       </Card>
       <p className="mt-2 px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
-        3 puntos por victoria y 1 por empate. Los empates a puntos se deshacen por los partidos
-        entre los empatados (si se han enfrentado todos), luego por los puntos de los rivales (Riv),
-        luego por victorias y, por último, con un desempate a Rock, paper, scissors: una partida
-        entre dos, o una miniliga si son más. «=» indica un puesto compartido.
+        3 puntos por victoria y 1 por empate. Quienes empatan a puntos comparten puesto («=»). Si no
+        caben todos los empatados entre los {qualifiers} primeros, juegan una repesca por las plazas
+        que queden.
+        {playoff.group.length > 0 && playoff.state !== 'done' && (
+          <>
+            {' '}
+            <span className="mr-1 inline-block h-2.5 w-1 rounded bg-amber-400" />
+            {playoff.state === 'provisional'
+              ? 'Ahora mismo jugarían la repesca.'
+              : 'En la repesca.'}
+          </>
+        )}
+      </p>
+      <p className="mt-2 px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
+        «Riv» es la suma de los puntos de los rivales con los que ha jugado cada uno. Entre
+        empatados decide los cruces y quién empieza (si también coincide, se tiran los dados), pero
+        no elimina a nadie por sí solo.
       </p>
     </section>
   );
@@ -319,16 +343,16 @@ function TieCard({
   ctx,
   seedOf,
 }: {
-  tie: Tie;
+  tie: Tie | PlayoffTie;
   ctx: Context;
-  seedOf: (id: string) => number | undefined;
+  seedOf?: (id: string) => number | undefined;
 }) {
   const side = (s: Side) => {
     const player = tie[s];
-    const from = s === 'home' ? tie.homeFrom : tie.awayFrom;
+    const from = 'stage' in tie ? (s === 'home' ? tie.homeFrom : tie.awayFrom) : undefined;
     const won = tie.winner !== undefined && tie.winner === player;
     const lost = tie.winner !== undefined && !won;
-    const seed = player ? seedOf(player) : undefined;
+    const seed = player ? seedOf?.(player) : undefined;
     return (
       <div
         className={`flex items-center justify-between gap-2 py-1 ${lost ? 'text-stone-400 dark:text-stone-500' : ''}`}
@@ -336,7 +360,7 @@ function TieCard({
         <span
           className={`truncate ${won ? 'font-semibold' : ''} ${player ? '' : 'text-stone-400 italic dark:text-stone-500'}`}
         >
-          {player ? ctx.name(player) : sourceText(from)}
+          {player ? ctx.name(player) : from && sourceText(from)}
         </span>
         <span className="shrink-0 text-xs text-stone-400">
           {won && <span className="text-live mr-1 dark:text-emerald-300">✓</span>}
@@ -384,6 +408,72 @@ function TieCard({
   );
 }
 
+/** "Ada, Leo y Kira". */
+const nameList = (ids: readonly string[], ctx: Context) =>
+  new Intl.ListFormat('es', { type: 'conjunction' }).format(ids.map(ctx.name));
+
+const placesText = (n: number) => (n === 1 ? 'la última plaza' : `las ${n} últimas plazas`);
+
+function PlayoffSection({ playoff, ctx }: { playoff: Playoff; ctx: Context }) {
+  const { state, game, group, places, ties, toDraw, resting, through } = playoff;
+  if (state === 'none') return null;
+  const rounds = [...new Set(ties.map((tie) => tie.round))];
+  const who = nameList(group, ctx);
+  return (
+    <div>
+      <SectionTitle hint={<GameBadge game={game} />}>Repesca</SectionTitle>
+      <p className="mb-2 px-1 text-sm">
+        {state === 'provisional'
+          ? `Si la liga acabara ahora, ${who} jugarían por ${placesText(places)}.`
+          : `${who} empataron a puntos y juegan por ${placesText(places)}.`}
+      </p>
+      {rounds.map((round) => (
+        <div key={round} className="mb-2">
+          {(rounds.length > 1 || toDraw > 0) && (
+            <p className="mb-1 px-1 text-xs font-medium text-stone-500 dark:text-stone-400">
+              Ronda {round}
+            </p>
+          )}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {ties
+              .filter((tie) => tie.round === round)
+              .map((tie) => (
+                <TieCard key={tie.id} tie={tie} ctx={ctx} />
+              ))}
+          </div>
+        </div>
+      ))}
+      {resting.length > 0 && (
+        <p className="px-1 text-sm">
+          {toDraw > 0 ? 'Descansan esta ronda' : 'Ya tienen plaza'}: {nameList(resting, ctx)}.
+        </p>
+      )}
+      {through.length > 0 && (
+        <p className="px-1 text-sm font-medium">Pasan a cuartos: {nameList(through, ctx)}.</p>
+      )}
+      <p className="mt-2 px-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
+        Cada partida elimina a quien pierde, hasta que quedan tantos jugadores como plazas. Juegan
+        primero los empatados con menos «Riv»; el que tiene más es local y empieza. Un empate se
+        repite empezando el otro. Todas las rondas se juegan en el mismo plazo de 24 horas; si vence
+        sin ganador, pasa el que tiene más «Riv».
+      </p>
+    </div>
+  );
+}
+
+function provisionalText({ pending, dice, seeds }: Bracket, ctx: Context): string {
+  if (pending === 'dice') {
+    const groups = dice.map((group) => nameList(group, ctx)).join('; ');
+    return `Provisional: la liga ha terminado, pero faltan los dados para ordenar a los empatados: ${groups}.`;
+  }
+  if (pending === 'playoff') {
+    return 'Provisional: la liga ha terminado, pero falta la repesca para completar los 8 primeros.';
+  }
+  return seeds.length === 0
+    ? 'Los cruces saldrán de la clasificación final de la liga.'
+    : 'Provisional: la liga aún no ha terminado, así que estos son los clasificados de ahora y pueden cambiar.';
+}
+
 export function BracketSection({ view, ctx }: { view: View; ctx: Context }) {
   const { bracket } = view;
   const seedOf = (id: string) => {
@@ -394,13 +484,10 @@ export function BracketSection({ view, ctx }: { view: View; ctx: Context }) {
     <section className="space-y-4">
       {bracket.provisional && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          {bracket.seeds.length === 0
-            ? 'Los cruces saldrán de la clasificación final de la liga.'
-            : bracket.leagueOver
-              ? 'Provisional: la liga ha terminado, pero falta un desempate para fijar los 8 primeros y su orden.'
-              : 'Provisional: la liga aún no ha terminado, así que estos son los 8 primeros de ahora y pueden cambiar.'}
+          {provisionalText(bracket, ctx)}
         </p>
       )}
+      <PlayoffSection playoff={bracket.playoff} ctx={ctx} />
       {STAGES.map(({ stage, title }) => {
         const ties = bracket.ties.filter((t) => t.stage === stage);
         const game = ties[0]?.game;

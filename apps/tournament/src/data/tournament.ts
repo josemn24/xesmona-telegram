@@ -8,6 +8,7 @@ export const tournament = defineTournament({
   name: 'Xes Games',
   timeZone: 'Europe/Madrid',
   windowHours: 24,
+  leagueDeadline: '2027-01-03T21:00:00+01:00',
   // The draw depends on this order as well as on the seed: don't reorder it.
   players: [
     { id: 'carlos', name: 'Carlos' },
@@ -250,6 +251,8 @@ export const tournament = defineTournament({
     { id: 'r6m5', round: 6, home: 'gomez', away: 'diego' },
     { id: 'r6m6', round: 6, home: 'neak', away: 'manuel' },
   ],
+  // Only if 8th and 9th end level on points; its game is still to be announced.
+  playoff: { start: '2027-01-03T21:00:00+01:00', ties: {} },
   knockout: {
     stages: { quarter: { start: '2027-01-04T21:00:00+01:00' }, semi: {}, final: {} },
     ties: {},

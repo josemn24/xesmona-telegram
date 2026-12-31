@@ -1,6 +1,6 @@
 // The full league shared by the samples after it: the draw from 11 January 2027, every match
 // played (a forfeit by one side and one by both included). The table it gives, and any
-// tiebreak order it needs, are set in the samples that use it.
+// play-off it needs, are set in the samples that use it.
 import { PLAYERS } from './sample';
 
 export const LEAGUE = {

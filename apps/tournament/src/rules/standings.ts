@@ -26,9 +26,14 @@ export interface StandingsRow<P extends string = string> {
   points: number;
   /** The sum of the points of the opponents met so far (Buchholz). */
   opponentsPoints: number;
-  /** 1-based; rows the tiebreakers can't separate share it. */
+  /** 1-based; players level on points share it. */
   position: number;
   shared: boolean;
+  /**
+   * 1-based place in the order used for pairings and seeds: points, the opponents' points, then
+   * the dice. Players only the dice can still separate have the same rank.
+   */
+  rank: number;
 }
 
 type Played<P extends string> = Match<P> & { result: Result };
@@ -42,9 +47,9 @@ export function leagueComplete(matches: readonly Match[]): boolean {
 }
 
 /**
- * The table, sorted by the tiebreakers in order: points; points in the matches between the tied
- * players (only if they all met each other); the opponents' points; wins; then the organiser's
- * order from the data file. Players still tied share their place.
+ * The table, best first. Only points give places: players level on them share theirs. Inside a
+ * shared place the rows go by the opponents' points, then by the dice in the data file, which
+ * sets pairings and seeds but knocks nobody out.
  */
 export function standings<P extends string>(
   tournament: Pick<Tournament<P>, 'players' | 'matches' | 'tiebreaks'>,
@@ -63,6 +68,7 @@ export function standings<P extends string>(
         opponentsPoints: 0,
         position: 0,
         shared: false,
+        rank: 0,
       },
     ]),
   );
@@ -86,66 +92,22 @@ export function standings<P extends string>(
     row(match.away).opponentsPoints += row(match.home).points;
   }
 
-  const headToHead = headToHeadPoints(played, [...rows.values()]);
-  const compare = (a: StandingsRow<P>, b: StandingsRow<P>): number =>
-    b.points - a.points ||
-    (headToHead.get(b.player) ?? 0) - (headToHead.get(a.player) ?? 0) ||
-    b.opponentsPoints - a.opponentsPoints ||
-    b.won - a.won ||
-    organiserOrder(tournament.tiebreaks, a.player, b.player);
-
-  const sorted = [...rows.values()].sort(compare);
-  sorted.forEach((current, i) => {
-    const previous = sorted[i - 1];
-    if (previous && compare(previous, current) === 0) {
-      current.position = previous.position;
-      previous.shared = current.shared = true;
-    } else {
-      current.position = i + 1;
-    }
-  });
-  return sorted;
-}
-
-/**
- * For each group of players level on points, the points each took in the matches among them:
- * a mini-table, used only when every pair in the group met. Players outside such a group get
- * nothing, which leaves them to the next tiebreaker.
- */
-function headToHeadPoints<P extends string>(
-  played: readonly Played<P>[],
-  rows: readonly StandingsRow<P>[],
-): Map<P, number> {
-  const result = new Map<P, number>();
-  const groups = new Map<number, P[]>();
-  for (const r of rows) groups.set(r.points, [...(groups.get(r.points) ?? []), r.player]);
-
-  for (const group of groups.values()) {
-    if (group.length < 2) continue;
-    const members = new Set(group);
-    const among = played.filter((m) => members.has(m.home) && members.has(m.away));
-    const met = new Set(among.map((m) => pairKey(m.home, m.away)));
-    const allMet = group.every((a, i) => group.slice(i + 1).every((b) => met.has(pairKey(a, b))));
-    if (!allMet) continue;
-    for (const match of among) {
-      const outcome = outcomes(match.result);
-      for (const side of ['home', 'away'] as const) {
-        const player = match[side];
-        result.set(player, (result.get(player) ?? 0) + POINTS[outcome[side]]);
-      }
-    }
+  const byPoints = (a: StandingsRow<P>, b: StandingsRow<P>) =>
+    b.points - a.points || b.opponentsPoints - a.opponentsPoints;
+  const sorted = [...rows.values()].sort(byPoints);
+  const table: StandingsRow<P>[] = [];
+  while (table.length < sorted.length) {
+    const first = sorted[table.length]!;
+    const level = sorted.filter((r) => byPoints(first, r) === 0);
+    const dice = tournament.tiebreaks.find((list) => level.every((r) => list.includes(r.player)));
+    if (dice) level.sort((a, b) => dice.indexOf(a.player) - dice.indexOf(b.player));
+    const from = table.length + 1;
+    level.forEach((r, i) => (r.rank = dice ? from + i : from));
+    table.push(...level);
   }
-  return result;
-}
-
-const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
-
-/** The organiser's order: negative when a goes above b, 0 when no list names both. */
-function organiserOrder<P extends string>(lists: readonly (readonly P[])[], a: P, b: P): number {
-  for (const list of lists) {
-    const i = list.indexOf(a);
-    const j = list.indexOf(b);
-    if (i !== -1 && j !== -1) return i - j;
+  for (const r of table) {
+    r.position = table.findIndex((other) => other.points === r.points) + 1;
+    r.shared = table.some((other) => other !== r && other.points === r.points);
   }
-  return 0;
+  return table;
 }

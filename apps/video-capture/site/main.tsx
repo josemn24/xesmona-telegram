@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { QUALIFIERS } from '../../tournament/src/rules/bracket';
+import { QUALIFIERS } from '../../tournament/src/rules/playoff';
 import { BracketSection, Table, type Context } from '../../tournament/src/site/sections';
 import { buildView } from '../../tournament/src/site/view';
 import { ROUNDS, sceneData, type Scene } from './scenes';
@@ -87,7 +87,12 @@ function Page({ first }: { first: Scene }) {
         <p className="mt-0.5 text-sm text-stone-500 dark:text-stone-400">{phase}</p>
       </header>
       {scene.show === 'table' ? (
-        <Table table={view.table} ctx={ctx} qualifiers={QUALIFIERS} />
+        <Table
+          table={view.table}
+          playoff={view.bracket.playoff}
+          ctx={ctx}
+          qualifiers={QUALIFIERS}
+        />
       ) : (
         <BracketSection view={view} ctx={ctx} />
       )}

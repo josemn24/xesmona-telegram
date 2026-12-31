@@ -51,8 +51,9 @@ describe('statusLabel', () => {
     expect(statusLabel({ kind: 'late', start }, deadline).text).toBe(
       'Pendiente · aún se puede jugar',
     );
-    expect(statusLabel({ kind: 'waiting', for: 'tiebreak' }, 0).text).toBe(
-      'Pendiente del desempate',
+    expect(statusLabel({ kind: 'waiting', for: 'dice' }, 0).text).toBe('Pendiente de los dados');
+    expect(statusLabel({ kind: 'waiting', for: 'playoff' }, 0).text).toBe(
+      'Pendiente de la repesca',
     );
     expect(statusLabel({ kind: 'overdue', start, deadline }, deadline).tone).toBe('warning');
     expect(statusLabel({ kind: 'played' }, 0)).toEqual({ text: 'Jugado', tone: 'done' });

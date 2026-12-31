@@ -1,5 +1,6 @@
 // What the page shows, computed once per render from the data file and the current time.
 import { bracket, type Bracket } from '../rules/bracket';
+import type { Playoff } from '../rules/playoff';
 import { standings, type StandingsRow } from '../rules/standings';
 import {
   leagueDeadlineOf,
@@ -40,7 +41,8 @@ export interface View<P extends string = string> {
 }
 
 export function buildView<P extends string>(tournament: Tournament<P>, now: number): View<P> {
-  const table = standings(tournament);
+  const standing = standings(tournament);
+  const knockouts = bracket(tournament, standing, now);
   const leagueDeadline = leagueDeadlineOf(tournament);
   const rounds = tournament.rounds.map((round) => {
     const matches = tournament.matches
@@ -70,15 +72,25 @@ export function buildView<P extends string>(tournament: Tournament<P>, now: numb
 
   return {
     drawn: tournament.matches.length > 0,
-    table,
+    table: afterPlayoff(standing, knockouts.playoff),
     rounds,
     currentRound: current?.round.number,
     pending: rounds
       .flatMap((r) => r.matches)
       .filter((m) => m.status.kind === 'late' || m.status.kind === 'overdue'),
     latest: latestResults(rounds, tournament.rounds),
-    bracket: bracket(tournament, table, now),
+    bracket: knockouts,
   };
+}
+
+/** Inside the shared place at the cut, whoever won the play-off goes above whoever lost it. */
+function afterPlayoff<P extends string>(
+  table: StandingsRow<P>[],
+  { state, out }: Playoff<P>,
+): StandingsRow<P>[] {
+  if (state !== 'done') return table;
+  const lost = (row: StandingsRow<P>) => Number(out.includes(row.player));
+  return [...table].sort((a, b) => b.points - a.points || lost(a) - lost(b));
 }
 
 /** The most recent results first, by when they were played, else by start time. */
