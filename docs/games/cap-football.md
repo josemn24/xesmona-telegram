@@ -323,7 +323,7 @@ for one of the bot's five caps. The same rules validate every human and bot shot
 | ------ | --------------: | --------------: | --------------------------------- |
 | Easy   |             ±4° |         650–960 | 80% geometric play, 20% proximity |
 | Normal |             ±2° |         750–990 | Geometric play                    |
-| Hard   |           ±1.5° |             975 | Simulate up to 25 candidates      |
+| Hard   |          ±1.85° |             975 | Simulate up to 25 candidates      |
 
 Power and angle are nominal values before integer rounding. Errors are uniform. All
 levels apply the 460 kick-off limit before evaluating shots. Only the server draws

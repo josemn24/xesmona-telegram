@@ -212,7 +212,7 @@ export function chooseMove(state: State, seat: Seat, level: BotLevel, rng = Math
 export function chooseShot(state: State, seat: Seat, level: BotLevel, rng = Math.random): Move {
   if (level === 'hard') {
     const best = bestShot(state, seat, candidates(state, seat), rng);
-    const direction = Math.atan2(best.dy, best.dx) + aimError(rng, 1.5 * radians);
+    const direction = Math.atan2(best.dy, best.dx) + aimError(rng, 1.85 * radians);
     const actual = limited(state, shot(best.cap, direction, Math.hypot(best.dx, best.dy)));
     if (!concedes(state, seat, actual)) return actual;
     return concedes(state, seat, best) ? tap(state, seat, best.cap) : best;
