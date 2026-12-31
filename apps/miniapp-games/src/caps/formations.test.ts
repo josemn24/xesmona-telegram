@@ -35,10 +35,10 @@ describe('previewCaps', () => {
   it("draws ADR 0023's coordinates for seat 0, keeper first", () => {
     expect(previewCaps('balanced')).toEqual([
       KEEPER,
-      { x: 220, y: 880 },
-      { x: 380, y: 880 },
-      { x: 175, y: 660 },
-      { x: 425, y: 660 },
+      { x: 250, y: 845 },
+      { x: 350, y: 845 },
+      { x: 165, y: 650 },
+      { x: 435, y: 650 },
     ]);
     expect(previewCaps('diamond')).toEqual([
       KEEPER,

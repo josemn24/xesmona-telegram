@@ -24,7 +24,7 @@ export const KEEPER: Point = { x: 300, y: 928 };
 const centre = WIDTH / 2;
 
 const FORMATIONS: Record<FormationId, Formation> = {
-  balanced: { kind: 'pairs', outer: { x: 175, y: 660 }, inner: { x: 220, y: 880 } },
+  balanced: { kind: 'pairs', outer: { x: 165, y: 650 }, inner: { x: 250, y: 845 } },
   attacking: {
     kind: 'central',
     outer: { x: 195, y: 665 },

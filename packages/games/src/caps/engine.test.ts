@@ -22,10 +22,10 @@ describe('Cap Football', () => {
     const base = layout(['balanced', 'balanced']);
     expect(base.caps.slice(0, 5)).toEqual([
       { x: 300, y: 928 },
-      { x: 220, y: 880 },
-      { x: 380, y: 880 },
-      { x: 175, y: 660 },
-      { x: 425, y: 660 },
+      { x: 250, y: 845 },
+      { x: 350, y: 845 },
+      { x: 165, y: 650 },
+      { x: 435, y: 650 },
     ]);
     const positions = new Set<string>();
     for (let i = 1; i <= 100; i++) {

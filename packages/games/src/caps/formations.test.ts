@@ -29,10 +29,10 @@ import type { Seat } from '../engine';
 const BASE: Record<FormationId, Point[]> = {
   balanced: [
     { x: 300, y: 928 },
-    { x: 220, y: 880 },
-    { x: 380, y: 880 },
-    { x: 175, y: 660 },
-    { x: 425, y: 660 },
+    { x: 250, y: 845 },
+    { x: 350, y: 845 },
+    { x: 165, y: 650 },
+    { x: 435, y: 650 },
   ],
   attacking: [
     { x: 300, y: 928 },

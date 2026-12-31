@@ -46,6 +46,8 @@ it('limits the bot reply after a human goal and replays the predicted formation'
   state.ball = { x: 300, y: 120 };
   state.caps[0] = { x: 300, y: 250 };
   state.caps[5] = { x: 60, y: 72 };
+  state.caps[6] = { x: 60, y: 160 };
+  state.caps[7] = { x: 540, y: 160 };
   const move = { cap: 0, dx: 0, dy: -720 };
   const prediction = caps.applyMove(state, 0, move);
   if (!prediction.ok) throw Error(prediction.reason);

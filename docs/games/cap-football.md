@@ -278,7 +278,7 @@ kick-off from before formations.
   "Waiting for Ben to choose…". Until the first shot the footer names the opponent's
   formation. In the Lab (`?capsLab=1`) each team's formation can be chosen and the setup screen
   previewed.
-- **Default:** Balanced. It is the weakest formation against the others (44–46 points per 100
+- **Default:** Balanced. It is the weakest formation against the others (44–48 points per 100
   games), but its mirror match, the most common, stays balanced.
 - **Vs bot:** the bot chooses at random, never from the human's choice, in the same save.
 - **Kick-off limit:** 46%, lowered from 47% with the goal-line rule: at 47% a few straight
@@ -361,9 +361,9 @@ snapshot is public, which is always outside the setup.
 - **Name.** "Cap Football" is a working name; check it before release.
 - **The 60-shot limit and the 2-goal target** are first guesses, to be checked against real game
   lengths.
-- **Balanced's strength:** it scores 44–46 points against each other formation, under 40 in
-  Normal against Attacking and Defensive. Play tests decide whether it needs another nudge
-  (ADR 0023).
+- **Balanced's strength:** it scores 44–48 points against each other formation since its defenders
+  moved forward (2026-12-31). Play tests decide whether it needs another nudge, or Diamond, the
+  strongest, a small cut (ADR 0023).
 
 ## Gameplay profiles in the development lab
 

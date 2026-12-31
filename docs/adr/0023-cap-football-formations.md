@@ -43,14 +43,20 @@ Two properties of the game make the choice harder than in Sink the Fleet:
 
    | Id          | Name      | Shape   | Keeper     | Pieces 1–4                                     |
    | ----------- | --------- | ------- | ---------- | ---------------------------------------------- |
-   | `balanced`  | Balanced  | 1–2–2   | (300, 928) | (220, 880), (380, 880), (175, 660), (425, 660) |
+   | `balanced`  | Balanced  | 1–2–2   | (300, 928) | (250, 845), (350, 845), (165, 650), (435, 650) |
    | `attacking` | Attacking | 1–1–3   | (300, 928) | (300, 815), (195, 665), (405, 665), (300, 665) |
    | `defensive` | Defensive | 1–3–1   | (300, 928) | (300, 795), (150, 795), (450, 795), (300, 700) |
    | `diamond`   | Diamond   | 1–1–2–1 | (300, 928) | (300, 820), (135, 720), (465, 720), (300, 650) |
 
-   Balanced replaces F3, which goes. Its two defenders sit beside the keeper and its two
+   Balanced replaces F3, which goes. Its two defenders stand in front of the keeper and its two
    forwards in front of them. It meets the criteria in point 8 and is the default, though it is
-   the weakest of the four: 44–46 points per 100 games against each of the others.
+   the weakest of the four: 44–48 points per 100 games against each of the others.
+
+   **Revised 2026-12-31.** Until then Balanced had its defenders at (220, 880) and (380, 880),
+   beside the keeper, and its forwards at (175, 660) and (425, 660). The three deep caps covered
+   the whole goal mouth, so players saw it as the most defensive formation, and with the current
+   physics it scored 41.5 against Diamond, under the 42 of point 8
+   ([measurements](../spikes/cap-football-results.md#balanced-with-its-defenders-further-forward)).
 
 2. **The variation stays ±12 and is drawn as today.** Four offsets per restart from the saved
    Park–Miller generator (ADR 0022), shared by both teams. The first two move the left piece of
@@ -129,7 +135,8 @@ Two properties of the game make the choice harder than in Sink the Fleet:
    - **The default formation,** whose mirror match is the most common: in that match, at most
      15% of kick-offs conceded on the reply at each level (F3's figure in Normal) and 45–55
      points for the side that kicks off, over at least 1,200 games.
-   - **Default: Balanced.** Over 1,800 mirror games it concedes on 1–5% of replies, and the side
+   - **Default: Balanced** (as first adopted; for the revised one see the measurements in point
+     1). Over 1,800 mirror games it concedes on 1–5% of replies, and the side
      that kicks off scores 50 points at every level. Its matchups score 44.3–46.1 points over
      all levels, with 0 direct goals. Diamond was the fallback had it failed.
    - **Tests:** the stress scan and the balance series become tests behind `CAPS_BALANCE=1`, as

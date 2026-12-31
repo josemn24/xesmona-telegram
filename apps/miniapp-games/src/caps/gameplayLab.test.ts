@@ -18,8 +18,8 @@ it('reduces cap travel on the bank demo while preserving the first impulse', () 
   state.ball = { x: 445, y: 545 };
   const move = { cap: 0, dx: 950, dy: 0 };
   const rows = profileNames.map((name) => measure(state, move, { ...DEFAULTS, ...profiles[name] }));
-  expect(rows.map((r) => Math.round(r.capTravel))).toEqual([626, 544, 484, 400]);
-  expect(rows.map((r) => r.walls)).toEqual([4, 3, 2, 2]);
+  expect(rows.map((r) => Math.round(r.capTravel))).toEqual([597, 476, 371, 318]);
+  expect(rows.map((r) => r.walls)).toEqual([1, 1, 1, 1]);
   expect(rows[0]!.speed).toBeGreaterThan(0);
   expect(new Set(rows.map((r) => r.speed)).size).toBe(1);
   expect(measure(state, move)).toEqual(rows[2]);
