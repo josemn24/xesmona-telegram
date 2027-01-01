@@ -9,8 +9,9 @@ idea. Product vision and roadmap are in [project-overview.md](../project-overvie
 | --------------------- | ----------- | ----------------- | -------------- | ----------------------------------- | ------------------------------------------------ |
 | Tic-tac-toe           | Implemented | Chat (inline kbd) | 1              | Easy, Normal, Hard (minimax)        | [tic-tac-toe.md](tic-tac-toe.md)                 |
 | Four in a row         | Implemented | Mini App          | 2              | Easy, Normal, Hard (search)         | [four-in-a-row.md](four-in-a-row.md)             |
-| Walls                 | Implemented | Mini App          | 4 (2p), 6 (4p) | Easy, Normal, Hard (Phase 4c)       | [walls.md](walls.md)                             |
+| Walls                 | Implemented | Mini App          | 4              | Easy, Normal, Hard (Phase 4c)       | [walls.md](walls.md)                             |
 | Wall Race             | Implemented | Mini App          | 4b             | Easy, Normal, Hard (Phase 4c)       | [wall-race.md](wall-race.md)                     |
+| Walls Four            | Designed    | Mini App          | 6              | Fills the empty seats, one level    | [walls-four.md](walls-four.md)                   |
 | Rock, paper, scissors | Implemented | Chat (inline kbd) | Outside phases | Single level (random)               | [rock-paper-scissors.md](rock-paper-scissors.md) |
 | Dots and boxes        | Implemented | Mini App          | Outside phases | Easy, Normal, Hard (endgame search) | [dots-and-boxes.md](dots-and-boxes.md)           |
 | Dice game (original)  | Planned     | Mini App          | 6              | To be decided                       | [ideas.md](ideas.md#dice-game)                   |
@@ -47,7 +48,8 @@ Status meanings: **Implemented** = playable end to end; **In progress** = being 
   Supabase. The contract is v2 and is settled for 2-player games
   ([ADR 0012](../adr/0012-second-mini-app-game.md)).
 - **Two seats.** Seat 0 and seat 1. They take turns starting each round, also vs bot, where the
-  person starts the first one ([ADR 0005](../adr/0005-play-vs-bot.md)).
+  person starts the first one ([ADR 0005](../adr/0005-play-vs-bot.md)). Games for four are designed but
+  not built ([ADR 0027](../adr/0027-four-player-games.md)).
 - **Server authority.** Every move is validated, versioned and saved in a transaction. A stale
   version is rejected, which is how simultaneous taps are resolved.
 - **Play vs bot.** The bot is a player of kind `bot`, with levels Easy / Normal / Hard. Vs-bot

@@ -208,8 +208,8 @@ seats; Blackjack only as a single-player idea.
 - **Where:** Mini App.
 - **Why it's worth it:** very popular in Spain, and the name is generic (the game is known as
   ludo elsewhere).
-- **Main problem:** it is a 4-player game and `Seat` is `0 | 1`. More seats are already planned
-  for Walls with 4 players (Phase 6). A 2-player version exists but is less fun.
+- **Main problem:** it is a 4-player game and `Seat` is `0 | 1`. More seats are designed for
+  [Walls Four](walls-four.md) (Phase 6, [ADR 0027](../adr/0027-four-player-games.md)). A 2-player version exists but is less fun.
 - **Dice:** overlaps with the original dice game in Phase 6. Decide whether Parchís replaces
   it or both are built.
 - **Rules to decide first:** Spanish house rules vary: leaving home with a 5, 20 squares for a

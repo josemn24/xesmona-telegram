@@ -1,7 +1,8 @@
 # Walls
 
 - **Status:** implemented for 2 players (Phase 4a, released 2026-12-04); bot built in Phase 4c
-  (in production); 4 players in Phase 6. Variant on a 9×11 board: [Wall Race](wall-race.md)
+  (in production). For 4 players there is a game of its own, [Walls Four](walls-four.md) (Phase 6,
+  designed). Variant on a 9×11 board: [Wall Race](wall-race.md)
   (Phase 4b).
 - **Where:** Mini App, opened from an invitation in the chat, like Four in a row.
 - **Engine:** `packages/games/src/walls/` (built in Phase 4 step E; bot in `ai.ts`, Phase 4c)
@@ -78,8 +79,7 @@ interface State {
 }
 ```
 
-Arrays indexed by seat, so 4 players (Phase 6) means longer arrays and a wider `Seat`, not a new
-shape. The state is under 1 KB, so it travels whole in the Realtime broadcast as today.
+Arrays indexed by seat. [Walls Four](walls-four.md) has its own state. The state is under 1 KB, so it travels whole in the Realtime broadcast as today.
 
 ### Moves
 
@@ -225,4 +225,4 @@ and Android and macOS.
 Phases, refactors before Walls, and the changes per layer are in
 [plans/phase-4-walls.md](../plans/phase-4-walls.md). In short: 4a is 2-player Walls, released
 once the engine, backend and Mini App are done; 4b is the [Wall Race](wall-race.md) variant and 4c adds the bot, for both games. Later: a move list strip above
-the board and 4 players (Phase 6).
+the board.
