@@ -26,7 +26,8 @@ export function screenLoader(gameType: string) {
 
 /**
  * The chat command that starts each game, for the end of a competitive game, which has no rematch
- * (ADR 0019): "Start another with /walls". Must match each game's `command` in apps/bot-games; screens.test.ts checks the keys.
+ * (ADR 0019): "Start another with /walls". Must match each
+ * game's `command` in apps/bot-games; screens.test.ts checks it.
  */
 export const GAME_COMMANDS: Record<string, string> = {
   'four-in-a-row': 'four',

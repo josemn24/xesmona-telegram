@@ -105,7 +105,9 @@ Status meanings: **Implemented** = playable end to end; **In progress** = being 
    come from that list ([games/invitations.ts](../../apps/bot-games/src/games/invitations.ts)).
    If it is a Mini App game, add its board and a `<Game>Screen.tsx` (the shared `useGame` and
    `GameShell` around the board) in `apps/miniapp-games/src/<game>/`, and one entry in
-   `SCREENS` ([games/screens.ts](../../apps/miniapp-games/src/games/screens.ts)). If the game
+   `SCREENS` and one in `GAME_COMMANDS`
+   ([games/screens.ts](../../apps/miniapp-games/src/games/screens.ts)); `screens.test.ts` fails
+   until both match the bot's list. If the game
    has big moments (a capture, a hit) or a setup phase, pass `useGame` a `GameFeedback` with a
    `moment` or `inSetup` (ADR 0017; `dots-and-boxes/moments.ts` is the smallest example).
    In the database, add its type to the `game_type` check in `supabase/schemas/10_games.sql`.
