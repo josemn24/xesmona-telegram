@@ -2,7 +2,7 @@
 // played by Walls' rules: Walls and Wall Race.
 import { BOT_LEVEL_NAMES, startingSeat, type Seat } from '@xesmona/games';
 import type { State } from '@xesmona/games/walls';
-import { miniAppGameKeyboard } from '../games/invitations';
+import { miniAppGameKeyboard } from '../games/keyboards';
 import type { GameView } from '../games/render';
 import type { Game } from '../games/model';
 import { PREFIX } from './keyboard';

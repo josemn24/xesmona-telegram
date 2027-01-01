@@ -5,7 +5,7 @@ import { gameIdToHex } from '@xesmona/games/api';
 import { HANDS, outcome, type Hand, type State } from '@xesmona/games/rock-paper-scissors';
 import { InlineKeyboard } from 'grammy';
 import { callbackData } from '../games/callback';
-import { rematchData } from '../games/invitations';
+import { rematchData } from '../games/keyboards';
 import type { Game } from '../games/model';
 
 /** Starts rock, paper, scissors' callback_data: `rpj`, `rpb`, `rpl`, `rpi`, `rpr`, and `rpm` for hands. */

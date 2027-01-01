@@ -1,4 +1,4 @@
-// Walls' buttons: the invitation's and the started game's are shared (games/invitations.ts).
+// Walls' buttons: the invitation's and the started game's are shared (games/keyboards.ts).
 
 /** Starts Walls' callback_data: `wlj`, `wli`, `wlr` (and `wlb`/`wll` once it has a bot). */
 export const PREFIX = 'wl';

@@ -1,7 +1,8 @@
 // Five in a row: invited to in the chat, played in the Mini App (docs/games/five-in-a-row.md).
 import { BOT_LEVEL_NAMES, other, type Seat } from '@xesmona/games';
 import { blackSeat, fiveInARow, type State } from '@xesmona/games/five-in-a-row';
-import { miniAppGameKeyboard, type ChatGame } from '../games/invitations';
+import type { ChatGame } from '../games/chat-game';
+import { miniAppGameKeyboard } from '../games/keyboards';
 import type { Game } from '../games/model';
 
 const prefix = 'c5';

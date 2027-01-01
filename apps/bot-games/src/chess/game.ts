@@ -1,7 +1,8 @@
 // Chess: invited to in the chat, played in the Mini App (docs/games/chess.md).
 import type { Seat } from '@xesmona/games';
 import { chess, colorOf, ending, endingText, type State } from '@xesmona/games/chess';
-import { miniAppGameKeyboard, type ChatGame } from '../games/invitations';
+import type { ChatGame } from '../games/chat-game';
+import { miniAppGameKeyboard } from '../games/keyboards';
 import type { Game } from '../games/model';
 
 const prefix = 'ch';

@@ -1,6 +1,7 @@
 import { BOT_LEVEL_NAMES, other, startingSeat, type Seat } from '@xesmona/games';
 import { caps, isSetup, type State } from '@xesmona/games/caps';
-import { miniAppGameKeyboard, type ChatGame } from '../games/invitations';
+import type { ChatGame } from '../games/chat-game';
+import { miniAppGameKeyboard } from '../games/keyboards';
 import type { Game } from '../games/model';
 
 const prefix = 'cf';

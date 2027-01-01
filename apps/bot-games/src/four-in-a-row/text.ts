@@ -1,7 +1,7 @@
 // User-facing texts (English for now; i18n will use Telegram's language_code).
 import { BOT_LEVEL_NAMES, startingSeat, type Seat } from '@xesmona/games';
 import type { State } from '@xesmona/games/four-in-a-row';
-import { miniAppGameKeyboard } from '../games/invitations';
+import { miniAppGameKeyboard } from '../games/keyboards';
 import type { GameView } from '../games/render';
 import type { Game } from '../games/model';
 import { PREFIX } from './keyboard';

@@ -4,12 +4,8 @@ import { gamesApi } from './api';
 import { CHAT_GAMES, announcedGames, gameViews } from './catalog';
 import { syncCommands } from './commands';
 import { startClockTicker, tickClocks } from './games/clock';
-import {
-  inlineResults,
-  isCommandQuery,
-  matchesInlineQuery,
-  registerInvitations,
-} from './games/invitations';
+import { inlineResults, isCommandQuery, matchesInlineQuery } from './games/inline';
+import { registerInvitations } from './games/invitations';
 import { startWorker } from './games/render';
 import { processNotices } from './notices/worker';
 import { displayName } from './games/model';

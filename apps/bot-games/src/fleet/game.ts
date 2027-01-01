@@ -1,7 +1,7 @@
 // Sink the Fleet: invited to in the chat, played in the Mini App, where each player sees only
 // their own view of the game (ADR 0007, ADR 0009, ADR 0016). Playable vs bot (phase 2).
 import { fleet, isReady, type State } from '@xesmona/games/fleet';
-import type { ChatGame } from '../games/invitations';
+import type { ChatGame } from '../games/chat-game';
 import { PREFIX } from './keyboard';
 import { gameView } from './text';
 

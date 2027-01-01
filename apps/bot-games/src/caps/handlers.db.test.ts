@@ -13,7 +13,7 @@ import type { Update, UserFromGetMe } from 'grammy/types';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { gamesApi } from '../api';
 import { gamesBot } from '../index';
-import { chatView } from '../games/invitations';
+import { chatView } from '../games/views';
 import { renderGame } from '../games/render';
 import { findGame } from '../games/store';
 import { MESSAGES, ownGameText } from '../games/texts';

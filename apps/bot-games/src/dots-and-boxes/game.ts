@@ -1,6 +1,6 @@
 // Dots and boxes: invited to in the chat, played in the Mini App (ADR 0007, ADR 0009, ADR 0015).
 import { dotsAndBoxes, type State } from '@xesmona/games/dots-and-boxes';
-import type { ChatGame } from '../games/invitations';
+import type { ChatGame } from '../games/chat-game';
 import { PREFIX } from './keyboard';
 import { gameView } from './text';
 
