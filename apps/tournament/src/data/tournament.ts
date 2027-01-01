@@ -239,7 +239,16 @@ export const tournament = defineTournament({
       link: 'https://t.me/c/5724403287/5582',
     },
     { id: 'r5m1', round: 5, home: 'lambda', away: 'palmera' },
-    { id: 'r5m2', round: 5, home: 'dark', away: 'sergio' },
+    {
+      id: 'r5m2',
+      round: 5,
+      home: 'dark',
+      away: 'sergio',
+      // Played before the round's time; the time is approximate.
+      start: '2027-01-01T13:00:00+01:00',
+      result: 'away',
+      link: 'https://t.me/c/5724403287/6450',
+    },
     { id: 'r5m3', round: 5, home: 'javi', away: 'jackobo' },
     { id: 'r5m4', round: 5, home: 'diego', away: 'carlos' },
     { id: 'r5m5', round: 5, home: 'vedas', away: 'neak' },
