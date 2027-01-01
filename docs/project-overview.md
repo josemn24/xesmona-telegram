@@ -30,7 +30,7 @@ Per-game rules, bots and ideas live in [games/](games/README.md); this is the su
 **Walls** (own name and design; don't use "Quoridor", a registered trademark): 9×9 board; each
 player moves their pawn to the opposite side or places two-square walls to slow down the
 opponent. A wall can never cut off a player's last path to their goal (checked with a path
-search on every placement). 2 players first; 4 players later.
+search on every placement). 2 players; 4 players have their own game, [Walls Four](games/walls-four.md).
 
 ## Play vs bot
 
@@ -146,7 +146,9 @@ the message once.
 5. **Second bot or module (e.g. polls, or single-player puzzles in their own bot,
    [ADR 0011](adr/0011-separate-bot-for-single-player-games.md)):** the module SDK is
    extracted.
-6. **Walls for 4 players, original dice game and rankings.**
+6. **Walls for 4 players, original dice game and rankings.** _[Walls Four](games/walls-four.md) is designed
+   (2026-12-31), not built: [ADR 0027](adr/0027-four-player-games.md), plan in
+   [plans/walls-four.md](plans/walls-four.md)._
 
 **Outside the phases:** rock, paper, scissors in the chat (built 2026-12-04, in production),
 the first game with simultaneous, hidden moves ([games/rock-paper-scissors.md](games/rock-paper-scissors.md),
