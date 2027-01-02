@@ -1,6 +1,7 @@
 // The invitation lifecycle of every game in the chat: the command, joining, "Play vs bot" and
 // its levels, the first tap on an inline message and the rematch (ADR 0005, ADR 0006). Each
 // game describes itself with a `ChatGame`; its buttons carry `<prefix><action>:…` (ADR 0006).
+// Who may do what is in ./invitation-rules; here a refusal becomes a toast or an alert.
 import type { Db } from '@xesmona/contracts';
 import { startingSeat, statePublic, type BotLevel, type TurnState } from '@xesmona/games';
 import { gameIdFromHex } from '@xesmona/games/api';
@@ -8,10 +9,16 @@ import { lobbyKind, timeControlFor } from '@xesmona/games/clock';
 import { InlineKeyboard, type Bot } from 'grammy';
 import { LEVEL_BY_CODE, alert, match, onCallback, toast, type CallbackCtx } from './callback';
 import { botLevelsOf, hasBot, singleLevel, type ChatGame } from './chat-game';
+import {
+  checkCreatorAction,
+  checkJoin,
+  checkRematch,
+  type InvitationRefusal,
+} from './invitation-rules';
 import { inlineLevelKeyboard, invitationKeyboard, levelKeyboard } from './keyboards';
 import { answerAfterCommit, attachFromCallback, postInvitation, redrawIfBehind } from './messages';
 import { renderCallbackMessage, renderGame, type GameView } from './render';
-import { BOT_PLAYER_NAME, displayName, humanSeat, type Game } from './model';
+import { BOT_PLAYER_NAME, displayName, type Game } from './model';
 import {
   createGame,
   findGame,
@@ -74,6 +81,26 @@ export function registerInvitations<State extends TurnState>(
     return toast(ctx, MESSAGES.stale);
   }
 
+  /** Tells the player why `current` refused the tap (./invitation-rules). */
+  function refuse(ctx: CallbackCtx, current: Game<State>, reason: InvitationRefusal) {
+    switch (reason) {
+      case 'started':
+        return toast(ctx, MESSAGES.started);
+      case 'only_creator':
+        return alert(ctx, MESSAGES.onlyCreator);
+      case 'own_game':
+        return alert(ctx, ownGameText(game));
+      case 'stale':
+        return stale(ctx, current);
+      case 'not_player':
+        return alert(ctx, MESSAGES.notPlayer);
+      case 'not_over':
+        return toast(ctx, MESSAGES.notOver);
+      case 'no_rematch':
+        return toast(ctx, MESSAGES.noRematch);
+    }
+  }
+
   /** The game of an invitation button, with its message attached if it never was. */
   async function findInvitation(ctx: CallbackCtx) {
     const invitation = await find(gameIdFromHex(match(ctx, 1)));
@@ -123,9 +150,8 @@ export function registerInvitations<State extends TurnState>(
   on(pattern('j', `${ID}:${VERSION}`), async (ctx, show) => {
     const invitation = await findInvitation(ctx);
     if (!invitation) return toast(ctx, MESSAGES.gone);
-    if (invitation.status !== 'waiting') return toast(ctx, MESSAGES.started);
-    if (ctx.from.id === invitation.createdBy) return alert(ctx, ownGameText(game));
-    if (Number(match(ctx, 2)) !== invitation.version) return stale(ctx, invitation);
+    const check = checkJoin(invitation, ctx.from.id, Number(match(ctx, 2)));
+    if (!check.ok) return refuse(ctx, invitation, check.reason);
     await upsertUser(db, ctx.from);
     // Where a competitive game waits for its players (ADR 0019); a casual one starts at once.
     const lobby = lobbyKind(engine) === 'ready' ? 'lobby' : 'playing';
@@ -141,9 +167,8 @@ export function registerInvitations<State extends TurnState>(
     on(pattern('c', `${ID}:${VERSION}`), async (ctx, show) => {
       const invitation = await findInvitation(ctx);
       if (!invitation) return toast(ctx, MESSAGES.gone);
-      if (invitation.status !== 'waiting') return toast(ctx, MESSAGES.started);
-      if (ctx.from.id !== invitation.createdBy) return alert(ctx, MESSAGES.onlyCreator);
-      if (Number(match(ctx, 2)) !== invitation.version) return stale(ctx, invitation);
+      const check = checkCreatorAction(invitation, ctx.from.id, Number(match(ctx, 2)));
+      if (!check.ok) return refuse(ctx, invitation, check.reason);
       const next = invitation.clock ? null : (timeControlFor(engine.type) ?? null);
       const switched = await setTimeControl(db, invitation, ctx.from.id, next);
       if (!switched) return toast(ctx, MESSAGES.stale);
@@ -169,9 +194,8 @@ export function registerInvitations<State extends TurnState>(
     on(pattern('b', `${ID}:${VERSION}`), async (ctx, show) => {
       const invitation = await findInvitation(ctx);
       if (!invitation) return toast(ctx, MESSAGES.gone);
-      if (invitation.status !== 'waiting') return toast(ctx, MESSAGES.started);
-      if (ctx.from.id !== invitation.createdBy) return alert(ctx, MESSAGES.onlyCreator);
-      if (Number(match(ctx, 2)) !== invitation.version) return stale(ctx, invitation);
+      const check = checkCreatorAction(invitation, ctx.from.id, Number(match(ctx, 2)));
+      if (!check.ok) return refuse(ctx, invitation, check.reason);
       const single = singleLevel(game);
       if (single) return startBot(ctx, invitation, single, show);
       await ctx.answerCallbackQuery();
@@ -188,9 +212,8 @@ export function registerInvitations<State extends TurnState>(
       if (!invitation || !level || !botLevelsOf(game).includes(level)) {
         return toast(ctx, MESSAGES.gone);
       }
-      if (invitation.status !== 'waiting') return toast(ctx, MESSAGES.started);
-      if (ctx.from.id !== invitation.createdBy) return alert(ctx, MESSAGES.onlyCreator);
-      if (Number(match(ctx, 3)) !== invitation.version) return stale(ctx, invitation);
+      const check = checkCreatorAction(invitation, ctx.from.id, Number(match(ctx, 3)));
+      if (!check.ok) return refuse(ctx, invitation, check.reason);
       await startBot(ctx, invitation, level, show);
     });
   }
@@ -273,13 +296,8 @@ export function registerInvitations<State extends TurnState>(
   on(pattern('r', `${ID}:${VERSION}`), async (ctx, show) => {
     const current = await find(gameIdFromHex(match(ctx, 1)));
     if (!current) return toast(ctx, MESSAGES.gone);
-    if (humanSeat(current, ctx.from.id) === undefined) return alert(ctx, MESSAGES.notPlayer);
-    if (Number(match(ctx, 2)) !== current.version) return stale(ctx, current);
-    if (current.status !== 'finished' && current.status !== 'expired') {
-      return toast(ctx, MESSAGES.notOver);
-    }
-    // Each competitive game is its own agreement (ADR 0019); `save_game` refuses it too.
-    if (current.clock) return toast(ctx, MESSAGES.noRematch);
+    const check = checkRematch(current, ctx.from.id, Number(match(ctx, 2)));
+    if (!check.ok) return refuse(ctx, current, check.reason);
     const saved = await saveGame(db, current, nextRound(engine, current));
     if (!saved) return toast(ctx, MESSAGES.stale);
     await showGame(ctx, saved, show);
