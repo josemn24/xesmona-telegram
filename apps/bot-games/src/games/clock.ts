@@ -7,7 +7,7 @@
 // database leaves the timeout to the server: each tick applies the ones it lists.
 import type { GameEngine, TurnState } from '@xesmona/games';
 import type { Game } from './model';
-import { clockTick, loadGame, type TickCounts } from './store';
+import { clockTick, loadGame, turnStore, type TickCounts } from './store';
 import { applyTimeout } from './turns';
 
 /** What one tick did: the database's counts, and the timeouts the server applied. */
@@ -39,6 +39,7 @@ export async function tickClocks(
 ): Promise<TickReport> {
   const { timeoutsDue, ...counts } = await clockTick(db);
   const deadline = now() + budgetMs;
+  const store = turnStore(db);
   let timedOut = 0;
   for (const id of timeoutsDue) {
     if (now() >= deadline) break;
@@ -47,7 +48,7 @@ export async function tickClocks(
       const engine = game && engineFor(game.gameType);
       if (!game || !engine) continue;
       // The store keeps states as the engine's JSON, so a game of this type has its State.
-      if (await applyTimeout(db, engine, game as Game<TurnState>)) timedOut++;
+      if (await applyTimeout(store, engine, game as Game<TurnState>)) timedOut++;
     } catch (error) {
       log.error(`[clock] timeout of game ${id} failed; trying again next tick`, error);
     }

@@ -54,6 +54,43 @@ export interface SavedMove {
   move: JsonObject;
 }
 
+/** What a turn or a rematch saves. */
+export interface SaveInput<State> {
+  state: State;
+  /** `statePublic(engine, state)` (ADR 0023). Required, so no caller can forget it. */
+  statePublic: boolean;
+  status: 'playing' | 'finished';
+  round: number;
+  moves: SavedMove[];
+  result?: 'win' | 'draw';
+  winnerSeat?: Seat;
+  /** The seat that moved, whose clock a competitive game charges (ADR 0019). */
+  mover?: Seat;
+  /** The seat whose clock runs after the save, in a competitive game (`runningSeatAfter`). */
+  runningSeat?: Seat | null;
+  /**
+   * How long after the save that clock waits for the move's replay, in a competitive game
+   * (`GameEngine.clockDelayMs`, ADR 0024). 0 when left out.
+   */
+  clockDelayMs?: number;
+}
+
+/** What the server computed for a timeout, to save (ADR 0024). */
+export interface TimeoutInput<State> {
+  /** The seat that ran out of time: the one whose clock runs. */
+  seat: Seat;
+  /** `GameEngine.timeout`'s state. */
+  state: State;
+  statePublic: boolean;
+  status: 'playing' | 'finished';
+  result?: 'win' | 'draw';
+  winnerSeat?: Seat;
+  /** The seat whose clock runs next (`runningSeatAfter`); null once the game is over. */
+  runningSeat: Seat | null;
+  /** How long that clock waits for the timeout's replay (`GameEngine.clockDelayMs`). */
+  clockDelayMs: number;
+}
+
 export function displayName(user: {
   first_name: string;
   username?: string | null | undefined;

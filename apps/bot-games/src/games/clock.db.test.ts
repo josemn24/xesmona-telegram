@@ -26,6 +26,7 @@ import {
   RefusedError,
   saveGame,
   setTimeControl as setGameTimeControl,
+  turnStore,
   upsertUser,
 } from './store';
 import { tickClocks } from './clock';
@@ -965,19 +966,23 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
       await ready(lobby, 0);
       await ready(lobby, 1);
       const counting = await load(lobby.id);
-      expect(await playTurn(db, fourInARow, counting, 0, { column: 3 })).toEqual({
+      expect(await playTurn(turnStore(db), fourInARow, counting, 0, { column: 3 })).toEqual({
         ok: false,
         error: 'not_started',
       });
 
       await shift(lobby.id, { clock_since: -COUNTDOWN_MS });
-      const moved = await playTurn(db, fourInARow, await load(lobby.id), 0, { column: 3 });
+      const moved = await playTurn(turnStore(db), fourInARow, await load(lobby.id), 0, {
+        column: 3,
+      });
       if (!moved.ok) throw new Error(moved.error);
       expect(moved.game.clock?.runningSeat).toBe(1);
       expect(moved.game.clock?.ms[0]).toBeGreaterThan(BASE + INCREMENT - SLACK_MS);
 
       await shift(lobby.id, { clock_since: -(BASE + 1_000) });
-      const late = await playTurn(db, fourInARow, await load(lobby.id), 1, { column: 3 });
+      const late = await playTurn(turnStore(db), fourInARow, await load(lobby.id), 1, {
+        column: 3,
+      });
       expect(late).toMatchObject({
         ok: false,
         error: 'flagged',
@@ -992,7 +997,13 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
 
     it("plays Sink the Fleet's setup lobby through turns", async () => {
       const place = (game: Awaited<ReturnType<typeof load<FleetState>>>, seat: Seat) =>
-        playTurn(db, fleet, game, seat, fleet.encodeMove({ fleet: randomFleet(Math.random) }));
+        playTurn(
+          turnStore(db),
+          fleet,
+          game,
+          seat,
+          fleet.encodeMove({ fleet: randomFleet(Math.random) }),
+        );
 
       const lobby = await join(await competitive({ type: 'fleet' }), 'playing');
       const first = await place(await load<FleetState>(lobby.id, 'fleet'), 1);
@@ -1096,7 +1107,9 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
         'playing',
       );
       for (const seat of [0, 1] as const) {
-        const turn = await playTurn(db, caps, await load(lobby.id), seat, { formation: 'diamond' });
+        const turn = await playTurn(turnStore(db), caps, await load(lobby.id), seat, {
+          formation: 'diamond',
+        });
         if (!turn.ok) throw new Error(turn.error);
       }
       await shift(lobby.id, { clock_since: -COUNTDOWN_MS });
@@ -1120,7 +1133,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
 
     it("starts the next clock once the shot's replay is over", async () => {
       const game = await kickedOff();
-      const turn = await playTurn(db, caps, game, 0, { cap: 4, dx: 0, dy: -400 });
+      const turn = await playTurn(turnStore(db), caps, game, 0, { cap: 4, dx: 0, dy: -400 });
       if (!turn.ok) throw new Error(turn.error);
       const saved = await row(game.id);
       const delay = caps.clockDelayMs(turn.game.state);
@@ -1128,13 +1141,13 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
       expect(at(saved.clock_since) - at(saved.updated_at)).toBe(delay);
       expect(turn.game.clock).toMatchObject({ runningSeat: 1, pause: 'replay' });
       // Seat 1 can't shoot before the replay ends.
-      const early = await playTurn(db, caps, turn.game, 1, { cap: 4, dx: 0, dy: 400 });
+      const early = await playTurn(turnStore(db), caps, turn.game, 1, { cap: 4, dx: 0, dy: 400 });
       expect(early).toMatchObject({ ok: false, error: 'not_started' });
     });
 
     it('applies the timeout for a late shot, which is not saved', async () => {
       const late = await outOfTime((await kickedOff()).id);
-      const turn = await playTurn(db, caps, late, 0, { cap: 4, dx: 0, dy: -400 });
+      const turn = await playTurn(turnStore(db), caps, late, 0, { cap: 4, dx: 0, dy: -400 });
       expect(turn).toMatchObject({ ok: false, error: 'timed_out' });
       if (turn.ok || turn.error !== 'timed_out') throw new Error('not timed out');
       expect(turn.game.state).toMatchObject({ score: [0, 1], timeouts: [0, 1], turn: 0, shots: 0 });
@@ -1158,8 +1171,8 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
     it('applies one timeout when two calls arrive together', async () => {
       const late = await outOfTime((await kickedOff()).id);
       const results = await Promise.all([
-        applyTimeout(db, caps, late),
-        applyTimeout(db, caps, late),
+        applyTimeout(turnStore(db), caps, late),
+        applyTimeout(turnStore(db), caps, late),
       ]);
       expect(results.filter(Boolean)).toHaveLength(1);
       expect(await row(late.id)).toMatchObject({ version: late.version + 1 });
@@ -1168,7 +1181,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
 
     it('does nothing while time is left', async () => {
       const game = await kickedOff();
-      expect(await applyTimeout(db, caps, game)).toBeUndefined();
+      expect(await applyTimeout(turnStore(db), caps, game)).toBeUndefined();
       expect(await row(game.id)).toMatchObject({ version: game.version });
     });
 
@@ -1203,7 +1216,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
         .eq('id', game.id);
       if (error) throw error;
       const late = await outOfTime(game.id);
-      const done = await applyTimeout(db, caps, late);
+      const done = await applyTimeout(turnStore(db), caps, late);
       expect(done).toMatchObject({
         status: 'finished',
         result: 'win',
@@ -1251,7 +1264,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
 
     it('loses on time, with the clocks stopped and no time added', async () => {
       const late = await outOfTime();
-      expect(await applyTimeout(db, chess, late)).toMatchObject({
+      expect(await applyTimeout(turnStore(db), chess, late)).toMatchObject({
         status: 'finished',
         result: 'win',
         winnerSeat: 1,
@@ -1263,7 +1276,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
 
     it("draws for a late move when the other player can't give mate", async () => {
       const late = await outOfTime(BARE_KING);
-      const turn = await playTurn(db, chess, late, 0, { from: 'a1', to: 'a8' });
+      const turn = await playTurn(turnStore(db), chess, late, 0, { from: 'a1', to: 'a8' });
       expect(turn).toMatchObject({
         ok: false,
         error: 'timed_out',
@@ -1289,14 +1302,17 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
 
     it('does nothing while time is left', async () => {
       const game = await running();
-      expect(await applyTimeout(db, chess, game)).toBeUndefined();
+      expect(await applyTimeout(turnStore(db), chess, game)).toBeUndefined();
       expect((await row(game.id)).version).toBe(game.version);
     });
 
     it('charges a draw offer to the player who moves, and accepting it stops the clocks', async () => {
       const game = await running();
       await shift(game.id, { clock_since: -10_000 });
-      const offer = await playTurn(db, chess, await load(game.id), 0, { ...MOVE, offerDraw: true });
+      const offer = await playTurn(turnStore(db), chess, await load(game.id), 0, {
+        ...MOVE,
+        offerDraw: true,
+      });
       if (!offer.ok) throw new Error(offer.error);
       const { ms, runningSeat, pause } = offer.game.clock!;
       expect(ms[0]).toBeLessThanOrEqual(BASE - 10_000 + INCREMENT);
@@ -1306,7 +1322,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
         runningSeat: 1,
         pause: null,
       });
-      const agreed = await playTurn(db, chess, offer.game, 1, { action: 'acceptDraw' });
+      const agreed = await playTurn(turnStore(db), chess, offer.game, 1, { action: 'acceptDraw' });
       expect(agreed).toMatchObject({
         ok: true,
         game: { result: 'draw', clock: { endReason: 'outcome', runningSeat: null } },
@@ -1315,7 +1331,7 @@ describe.skipIf(!url || !key)('competitive mode (local database)', () => {
 
     it("resigns during the other player's turn, stopping the clocks", async () => {
       const game = await running();
-      expect(await playTurn(db, chess, game, 1, { action: 'resign' })).toMatchObject({
+      expect(await playTurn(turnStore(db), chess, game, 1, { action: 'resign' })).toMatchObject({
         ok: true,
         game: {
           status: 'finished',

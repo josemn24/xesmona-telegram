@@ -20,7 +20,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AuthEnv } from '../api/auth';
 import { clearPresence, touchPresence } from '../notices/store';
 import { humanSeat, type Game } from './model';
-import { findGame, flagGame, loadGame, readyGame, RefusedError } from './store';
+import { findGame, flagGame, loadGame, readyGame, RefusedError, turnStore } from './store';
 import { applyTimeout, playTurn, retryStale, type TurnError } from './turns';
 
 const NOT_FOUND = { code: 'not_found' satisfies ApiErrorCode };
@@ -77,6 +77,7 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
   engine: GameEngine<State, Move, MoveError>,
 ) {
   const app = new Hono<AuthEnv>();
+  const store = turnStore(db);
   const load = (id: string) => (isGameId(id) ? findGame<State>(db, engine.type, id) : undefined);
 
   app.get('/:id', async (c) => {
@@ -108,7 +109,7 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
     const turn = await retryStale(async () => {
       // Checked on every try: the round that ended may have a rematch by now.
       if (body.round !== undefined && body.round !== game.round) return 'stale' as const;
-      const played = await playTurn(db, engine, game, seat, body.move);
+      const played = await playTurn(store, engine, game, seat, body.move);
       if (played.ok || played.error !== 'stale' || !simultaneous) return played;
       game = (await load(id)) ?? game;
       return 'stale' as const;
@@ -174,7 +175,7 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
     // Not changed by this call (time left, or a save under way that handles a late move itself):
     // the game as it is now.
     const changed = timeoutRuleFor(engine, game.clock.timeControl)
-      ? await applyTimeout(db, engine, game)
+      ? await applyTimeout(store, engine, game)
       : await flagGame(db, game);
     const current = changed ?? (await load(id)) ?? game;
     return c.json(toSnapshot(current, c.var.user.id, engine));

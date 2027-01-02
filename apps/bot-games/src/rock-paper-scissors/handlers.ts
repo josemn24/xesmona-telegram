@@ -14,7 +14,7 @@ import { alert, match, onCallback, toast } from '../games/callback';
 import { answerAfterCommit } from '../games/messages';
 import { renderGame } from '../games/render';
 import { humanSeat } from '../games/model';
-import { findGame } from '../games/store';
+import { findGame, turnStore } from '../games/store';
 import { MESSAGES as SHARED } from '../games/texts';
 import { playTurn, retryStale } from '../games/turns';
 import { HAND_EMOJI } from './keyboard';
@@ -33,6 +33,8 @@ const MOVE_ERRORS: Record<MoveError, string> = {
 
 /** The hand buttons (`rpm:<game>:<hand>:<attempt>`). */
 export function registerMoves(bot: Bot, db: Db): void {
+  const store = turnStore(db);
+
   onCallback(bot, rockPaperScissors.type, /^rpm:([0-9a-f]{32}):([012]):(\d+)$/, async (ctx) => {
     const id = gameIdFromHex(match(ctx, 1));
     const hand = HANDS[Number(match(ctx, 2))];
@@ -51,7 +53,7 @@ export function registerMoves(bot: Bot, db: Db): void {
 
       // Vs bot, the bot's hand is saved with the player's, so the message is edited once.
       const turn = await playTurn(
-        db,
+        store,
         rockPaperScissors,
         game,
         seat,
