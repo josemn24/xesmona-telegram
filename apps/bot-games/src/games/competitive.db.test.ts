@@ -12,7 +12,8 @@ import { Bot } from 'grammy';
 import type { InlineKeyboardMarkup, Update, UserFromGetMe } from 'grammy/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { wallsGame } from '../walls/game';
-import { chatView, registerInvitations } from './invitations';
+import { registerInvitations } from './invitations';
+import { chatView } from './views';
 import type { Game } from './model';
 import { findGame, flagGame, readyGame, upsertUser } from './store';
 

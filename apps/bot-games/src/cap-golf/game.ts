@@ -1,7 +1,8 @@
 // Cap Golf: invited to in the chat, played in the Mini App (docs/games/cap-golf.md).
 import { BOT_LEVEL_NAMES, other, startingSeat, type Seat } from '@xesmona/games';
 import { SHOT_LIMIT, ballOf, capGolf, isHoled, type State } from '@xesmona/games/cap-golf';
-import { miniAppGameKeyboard, type ChatGame } from '../games/invitations';
+import type { ChatGame } from '../games/chat-game';
+import { miniAppGameKeyboard } from '../games/keyboards';
 import type { Game } from '../games/model';
 
 const prefix = 'cg';

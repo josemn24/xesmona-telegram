@@ -1,7 +1,8 @@
 import { applyMove, capGolf, initialState, outcome, type State } from '@xesmona/games/cap-golf';
 import { expect, it } from 'vitest';
 import { gameOf } from '../games/fixtures';
-import { inlineResults, invitationKeyboard, miniAppGameKeyboard } from '../games/invitations';
+import { inlineResults } from '../games/inline';
+import { invitationKeyboard, miniAppGameKeyboard } from '../games/keyboards';
 import { invitationText } from '../games/texts';
 import { capGolfGame, gameText } from './game';
 

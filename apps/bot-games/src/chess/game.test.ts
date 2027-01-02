@@ -2,14 +2,14 @@ import { chess, initialState, stateAt, timeout, type State } from '@xesmona/game
 import { timeControlFor, type ClockSnapshot } from '@xesmona/games/clock';
 import { describe, expect, it } from 'vitest';
 import { gameOf } from '../games/fixtures';
+import { inlineResults } from '../games/inline';
 import {
-  chatView,
   inlineLevelKeyboard,
-  inlineResults,
   invitationKeyboard,
   levelKeyboard,
   miniAppGameKeyboard,
-} from '../games/invitations';
+} from '../games/keyboards';
+import { chatView } from '../games/views';
 import { invitationText } from '../games/texts';
 import { nextRound, nextTurn } from '../games/turns';
 import { chessGame, gameText } from './game';

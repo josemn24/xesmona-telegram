@@ -8,7 +8,7 @@ import { alert, match, onCallback, toast, type CallbackCtx } from '../games/call
 import { answerAfterCommit, redrawIfBehind } from '../games/messages';
 import { renderGame } from '../games/render';
 import { humanSeat, type Game } from '../games/model';
-import { findGame } from '../games/store';
+import { findGame, turnStore } from '../games/store';
 import { MESSAGES as SHARED } from '../games/texts';
 import { playTurn, type TurnError } from '../games/turns';
 import { boardView } from './text';
@@ -34,6 +34,8 @@ function refusalText(turn: { error: TurnError; reason?: MoveError | undefined })
 
 /** The move buttons (`ttt:<game>:<cell>:<version>`). */
 export function registerMoves(bot: Bot, db: Db): void {
+  const store = turnStore(db);
+
   /** A tap on an old version; redraws the message if it fell behind the game. */
   async function stale(ctx: CallbackCtx, game: Game<State>) {
     await redrawIfBehind(db, game);
@@ -49,7 +51,7 @@ export function registerMoves(bot: Bot, db: Db): void {
     if (Number(match(ctx, 3)) !== game.version) return stale(ctx, game);
 
     // Vs bot, the bot's reply is saved with the move, so the message is edited once (ADR 0005).
-    const turn = await playTurn(db, ticTacToe, game, seat, { cell: Number(match(ctx, 2)) });
+    const turn = await playTurn(store, ticTacToe, game, seat, { cell: Number(match(ctx, 2)) });
     if (!turn.ok) return toast(ctx, refusalText(turn));
     await answerAfterCommit(ctx);
     await renderGame(ctx.api, db, turn.game, boardView(turn.game));

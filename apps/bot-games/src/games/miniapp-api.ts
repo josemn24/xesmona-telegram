@@ -20,8 +20,8 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AuthEnv } from '../api/auth';
 import { clearPresence, touchPresence } from '../notices/store';
 import { humanSeat, type Game } from './model';
-import { findGame, flagGame, loadGame, readyGame, RefusedError } from './store';
-import { applyTimeout, playTurn, retryStale, type TurnError } from './turns';
+import { findGame, flagGame, loadGame, readyGame, RefusedError, turnStore } from './store';
+import { applyTimeout, submitMove, type TurnError } from './turns';
 
 const NOT_FOUND = { code: 'not_found' satisfies ApiErrorCode };
 
@@ -77,6 +77,7 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
   engine: GameEngine<State, Move, MoveError>,
 ) {
   const app = new Hono<AuthEnv>();
+  const store = turnStore(db);
   const load = (id: string) => (isGameId(id) ? findGame<State>(db, engine.type, id) : undefined);
 
   app.get('/:id', async (c) => {
@@ -87,9 +88,8 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
 
   app.post('/:id/moves', async (c) => {
     const id = c.req.param('id');
-    const found = await load(id);
-    if (!found) return c.json(NOT_FOUND, 404);
-    let game = found;
+    const game = await load(id);
+    if (!game) return c.json(NOT_FOUND, 404);
     const seat = humanSeat(game, c.var.user.id);
     if (seat === undefined) return c.json({ code: 'not_player' satisfies ApiErrorCode }, 403);
 
@@ -97,23 +97,12 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
     if (typeof body?.version !== 'number') {
       return c.json({ code: 'invalid_move' satisfies ApiErrorCode }, 422);
     }
-    // A move either seat may make in any order isn't refused for an old version: it can't
-    // conflict with the other seat's move, so a lost race is retried on the fresh game
-    // (ADR 0014). Any other move must have been chosen on the latest version.
-    const move = engine.parseMove(body.move);
-    const simultaneous = move !== undefined && engine.simultaneous?.(move) === true;
-    if (!simultaneous && body.version !== game.version) {
-      return c.json({ code: 'stale' satisfies ApiErrorCode }, 409);
-    }
-    const turn = await retryStale(async () => {
-      // Checked on every try: the round that ended may have a rematch by now.
-      if (body.round !== undefined && body.round !== game.round) return 'stale' as const;
-      const played = await playTurn(db, engine, game, seat, body.move);
-      if (played.ok || played.error !== 'stale' || !simultaneous) return played;
-      game = (await load(id)) ?? game;
-      return 'stale' as const;
+    const turn = await submitMove(store, engine, game, {
+      seat,
+      move: body.move,
+      version: body.version,
+      round: body.round,
     });
-    if (turn === 'stale') return c.json({ code: 'stale' satisfies ApiErrorCode }, 409);
     // Too late: the game ended on time instead, or the timeout was applied (ADR 0024), and the
     // client shows that at once.
     if (!turn.ok && (turn.error === 'flagged' || turn.error === 'timed_out')) {
@@ -174,7 +163,7 @@ export function miniAppGameApi<State extends TurnState, Move, MoveError extends 
     // Not changed by this call (time left, or a save under way that handles a late move itself):
     // the game as it is now.
     const changed = timeoutRuleFor(engine, game.clock.timeControl)
-      ? await applyTimeout(db, engine, game)
+      ? await applyTimeout(store, engine, game)
       : await flagGame(db, game);
     const current = changed ?? (await load(id)) ?? game;
     return c.json(toSnapshot(current, c.var.user.id, engine));

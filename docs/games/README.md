@@ -99,13 +99,15 @@ Status meanings: **Implemented** = playable end to end; **In progress** = being 
 1. Write its page here (rules, state, move format, bot) and add it to the catalogue.
 2. Engine in `packages/games/src/<game>/` with `engine.ts`, `ai.ts` and tests, implementing
    `GameEngine`. No other package may be needed.
-3. In the bot, describe it as a `ChatGame` in `apps/bot-games/src/<game>/game.ts` (engine, name,
+3. In the bot, describe it as a [`ChatGame`](../../apps/bot-games/src/games/chat-game.ts) in `apps/bot-games/src/<game>/game.ts` (engine, name,
    command, callback prefix and the message of a started game) and add it to `CHAT_GAMES` in
    `src/catalog.ts`: the command, invitations, inline results, `/start` line and Mini App routes
    come from that list ([games/invitations.ts](../../apps/bot-games/src/games/invitations.ts)).
    If it is a Mini App game, add its board and a `<Game>Screen.tsx` (the shared `useGame` and
    `GameShell` around the board) in `apps/miniapp-games/src/<game>/`, and one entry in
-   `SCREENS` ([games/screens.ts](../../apps/miniapp-games/src/games/screens.ts)). If the game
+   `SCREENS` and one in `GAME_COMMANDS`
+   ([games/screens.ts](../../apps/miniapp-games/src/games/screens.ts)); `screens.test.ts` fails
+   until both match the bot's list. If the game
    has big moments (a capture, a hit) or a setup phase, pass `useGame` a `GameFeedback` with a
    `moment` or `inSetup` (ADR 0017; `dots-and-boxes/moments.ts` is the smallest example).
    In the database, add its type to the `game_type` check in `supabase/schemas/10_games.sql`.

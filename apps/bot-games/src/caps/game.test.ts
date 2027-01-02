@@ -2,12 +2,9 @@ import { caps, initialState, type LastShot } from '@xesmona/games/caps';
 import { it, expect } from 'vitest';
 import { gameOf } from '../games/fixtures';
 import { nextTurn } from '../games/turns';
-import {
-  hasBot,
-  inlineResults,
-  invitationKeyboard,
-  miniAppGameKeyboard,
-} from '../games/invitations';
+import { hasBot } from '../games/chat-game';
+import { inlineResults } from '../games/inline';
+import { invitationKeyboard, miniAppGameKeyboard } from '../games/keyboards';
 import { capsGame, gameText } from './game';
 
 const link = 'https://t.me/test_bot/games';

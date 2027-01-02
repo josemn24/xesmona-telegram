@@ -1,7 +1,7 @@
 // Rock, paper, scissors in the chat: one throw per game, both players choose at the same time
 // and the hands are revealed together (ADR 0014). A single, random bot level.
 import { rockPaperScissors, type State } from '@xesmona/games/rock-paper-scissors';
-import type { ChatGame } from '../games/invitations';
+import type { ChatGame } from '../games/chat-game';
 import { registerMoves } from './handlers';
 import { PREFIX } from './keyboard';
 import { throwView } from './text';

@@ -12,7 +12,7 @@ import { statePublic } from '@xesmona/games';
 import { caps, initialState as capsState, type State as CapsState } from '@xesmona/games/caps';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHAT_GAMES } from './catalog';
-import { createGame } from './games/store';
+import { createGame, turnStore } from './games/store';
 import { playTurn } from './games/turns';
 
 const envFile = fileURLToPath(new URL('../../../.env', import.meta.url));
@@ -437,7 +437,7 @@ describe.skipIf(!url || !key)('game realtime (local database)', () => {
           [0, { formation: 'balanced' }],
           [0, { cap: 3, dx: 300, dy: -340 }],
         ] as const) {
-          const turn = await playTurn(db, caps, current, seat, move);
+          const turn = await playTurn(turnStore(db), caps, current, seat, move);
           if (!turn.ok) throw new Error(turn.error);
           current = turn.game;
         }

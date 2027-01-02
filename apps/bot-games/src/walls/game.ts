@@ -1,6 +1,6 @@
 // Walls: invited to in the chat, played in the Mini App (ADR 0007, ADR 0009, ADR 0012).
 import { walls, type State } from '@xesmona/games/walls';
-import type { ChatGame } from '../games/invitations';
+import type { ChatGame } from '../games/chat-game';
 import { PREFIX } from './keyboard';
 import { gameView } from './text';
 

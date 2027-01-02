@@ -15,16 +15,15 @@ import { wallRaceGame } from '../wall-race/game';
 import { wallsGame } from '../walls/game';
 import { CALLBACK_DATA_MAX_BYTES } from './callback';
 import { gameOf, ticTacToeWithoutBot } from './fixtures';
+import type { ChatGame } from './chat-game';
+import { inlineResults, matchesInlineQuery } from './inline';
 import {
-  chatView,
   inlineInvitationKeyboard,
   inlineLevelKeyboard,
-  inlineResults,
   invitationKeyboard,
-  matchesInlineQuery,
   levelKeyboard,
-  type ChatGame,
-} from './invitations';
+} from './keyboards';
+import { chatView } from './views';
 import type { Game } from './model';
 import {
   expiredInvitationText,

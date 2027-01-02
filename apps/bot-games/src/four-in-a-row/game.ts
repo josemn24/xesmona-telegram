@@ -1,6 +1,6 @@
 // Four in a row: invited to in the chat, played in the Mini App (ADR 0007, ADR 0009).
 import { fourInARow, type State } from '@xesmona/games/four-in-a-row';
-import type { ChatGame } from '../games/invitations';
+import type { ChatGame } from '../games/chat-game';
 import { PREFIX } from './keyboard';
 import { gameView } from './text';
 

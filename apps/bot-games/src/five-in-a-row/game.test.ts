@@ -2,13 +2,9 @@ import { timeControlFor } from '@xesmona/games/clock';
 import { applyMove, fiveInARow, initialState, type State } from '@xesmona/games/five-in-a-row';
 import { expect, it } from 'vitest';
 import { gameOf } from '../games/fixtures';
-import {
-  chatView,
-  inlineResults,
-  invitationKeyboard,
-  levelKeyboard,
-  miniAppGameKeyboard,
-} from '../games/invitations';
+import { inlineResults } from '../games/inline';
+import { invitationKeyboard, levelKeyboard, miniAppGameKeyboard } from '../games/keyboards';
+import { chatView } from '../games/views';
 import { nextRound, nextTurn } from '../games/turns';
 import { fiveInARowGame, gameText } from './game';
 
