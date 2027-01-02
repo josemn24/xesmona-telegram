@@ -1,9 +1,10 @@
 // The turn logic without a database: the save it builds, the refusals, and the bot's reply.
-// `playTurn` and `applyTimeout` run on a fake store; saving itself is covered by the *.db.test.ts
+// `playTurn`, `submitMove` and `applyTimeout` run on a fake store; saving itself is covered by the *.db.test.ts
 // suites.
 import type { GameEngine, Seat, TurnState } from '@xesmona/games';
 import { capGolf, type State as GolfState } from '@xesmona/games/cap-golf';
 import { capSumo } from '@xesmona/games/cap-sumo';
+import { chess } from '@xesmona/games/chess';
 import { caps, initialState as capsState, type State as CapsState } from '@xesmona/games/caps';
 import type { ClockSnapshot } from '@xesmona/games/api';
 import {
@@ -25,10 +26,12 @@ import { wallRace, walls, type State as WallsState } from '@xesmona/games/walls'
 import { describe, expect, it, vi } from 'vitest';
 import { gameOf, ticTacToeWithoutBot } from './fixtures';
 import {
+  MAX_SAVE_TRIES,
   applyTimeout,
   nextRound,
   nextTurn,
   playTurn,
+  submitMove,
   type SaveResult,
   type TurnStore,
 } from './turns';
@@ -540,6 +543,86 @@ describe('playTurn', () => {
     it('answers the game it had when there is none to load', async () => {
       const { store } = fakeStore({ save: timeUp });
       expect(await shoot(store)).toEqual({ ok: false, error: 'timed_out', game: late });
+    });
+  });
+});
+
+describe('submitMove', () => {
+  const stale = { ok: false, error: 'stale' };
+  const lost = { ok: false, reason: 'stale' } as const;
+
+  describe('a move that depends on the position', () => {
+    const game = gameOf(board('.........', 0));
+    const submit = (
+      store: TurnStore,
+      seen: { version: number; round?: number },
+      move: unknown = { cell: 4 },
+    ) => submitMove(store, ticTacToe, game, { seat: 0, move, ...seen });
+
+    it('is played when chosen on the latest version, with or without a round', async () => {
+      const saved = gameOf(board('....x....', 1), { version: 5 });
+      const { calls, store } = fakeStore({ save: { ok: true, game: saved } });
+      expect(await submit(store, { version: 4, round: 2 })).toEqual({ ok: true, game: saved });
+      expect(await submit(store, { version: 4 })).toEqual({ ok: true, game: saved });
+      expect(calls.save).toHaveBeenCalledTimes(2);
+    });
+
+    it('is stale on an old version or round, and saves nothing', async () => {
+      const { calls, store } = fakeStore();
+      expect(await submit(store, { version: 3, round: 2 })).toEqual(stale);
+      expect(await submit(store, { version: 4, round: 1 })).toEqual(stale);
+      expect(calls.save).not.toHaveBeenCalled();
+    });
+
+    it('is stale before it is malformed', async () => {
+      const { store } = fakeStore();
+      expect(await submit(store, { version: 3 }, 'nonsense')).toEqual(stale);
+      expect(await submit(store, { version: 4 }, 'nonsense')).toMatchObject({
+        error: 'invalid_move',
+      });
+    });
+
+    it('is not retried when it loses the race', async () => {
+      const { calls, store } = fakeStore({ save: lost });
+      expect(await submit(store, { version: 4 })).toEqual(stale);
+      expect(calls.save).toHaveBeenCalledOnce();
+      expect(calls.find).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a move either seat may make in any order (ADR 0014)', () => {
+    const game = gameOf(chess.initialState(0), { gameType: 'chess' });
+    const resign = (store: TurnStore, seen: { version: number; round?: number }) =>
+      submitMove(store, chess, game, { seat: 1, move: { action: 'resign' }, ...seen });
+
+    it('is played from an old version of the same round', async () => {
+      const saved = { ...game, version: 5 };
+      const { store } = fakeStore({ save: { ok: true, game: saved } });
+      expect(await resign(store, { version: 1, round: 2 })).toEqual({ ok: true, game: saved });
+    });
+
+    it('is tried again on the fresh game when it loses the race', async () => {
+      const fresh = { ...game, version: 5 };
+      const saved = { ...game, version: 6 };
+      const { calls, store } = fakeStore({ save: { ok: true, game: saved }, find: fresh });
+      calls.save.mockResolvedValueOnce(lost);
+      expect(await resign(store, { version: 4, round: 2 })).toEqual({ ok: true, game: saved });
+      expect(calls.find).toHaveBeenCalledExactlyOnceWith('chess', game.id);
+      expect(calls.save).toHaveBeenCalledTimes(2);
+      expect(calls.save).toHaveBeenLastCalledWith(fresh, expect.anything());
+    });
+
+    it('does not land in a rematch that started meanwhile', async () => {
+      const rematch = { ...game, version: 6, round: 3 };
+      const { calls, store } = fakeStore({ save: lost, find: rematch });
+      expect(await resign(store, { version: 4, round: 2 })).toEqual(stale);
+      expect(calls.save).toHaveBeenCalledOnce();
+    });
+
+    it('gives up after losing every try', async () => {
+      const { calls, store } = fakeStore({ save: lost, find: game });
+      expect(await resign(store, { version: 4, round: 2 })).toEqual(stale);
+      expect(calls.save).toHaveBeenCalledTimes(MAX_SAVE_TRIES);
     });
   });
 });

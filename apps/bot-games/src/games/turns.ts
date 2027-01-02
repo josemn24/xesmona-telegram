@@ -1,7 +1,8 @@
 // One turn of any game: the player's move and, vs bot, the bot's reply, saved together so the
 // game changes once per turn (ADR 0005). A rematch the bot starts is saved with its first move. The engine decides; the store makes sure only one
-// change per version is saved. Callers check the version first: how they answer a stale one
-// differs (the chat also queues a redraw). In a competitive game the save also runs the clock
+// change per version is saved. `submitMove` checks the version and round the player saw; the chat
+// handlers call `playTurn` and make their own checks, since how they answer a stale tap differs
+// (they also queue a redraw). In a competitive game the save also runs the clock
 // (ADR 0019): this says who moved, whose clock runs next and how long it waits for the move's
 // replay (ADR 0024); the database measures the time. Where running out of time is a rule of the
 // game (ADR 0024), this also applies the timeout, which the database can't compute. It knows the
@@ -254,6 +255,45 @@ export async function playTurn<State extends TurnState, Move, MoveError extends 
     return { ok: false, error: 'flagged', game: saved.game };
   }
   return { ok: true, game: saved.game };
+}
+
+/** A move as a client sends it, with what it saw when it was chosen. */
+export interface MoveSubmission {
+  seat: Seat;
+  /** Untrusted: the engine reads it. */
+  move: unknown;
+  version: number;
+  /** Left out by pages opened before it existed. */
+  round?: number | undefined;
+}
+
+/**
+ * Plays a move chosen on the version and round the player saw. A move either seat may make in any
+ * order isn't refused for an old version: it can't conflict with the other seat's move, so a lost
+ * race is retried on the fresh game (ADR 0014). Any other move must have been chosen on the
+ * latest version.
+ */
+export async function submitMove<State extends TurnState, Move, MoveError extends string>(
+  store: TurnStore,
+  engine: GameEngine<State, Move, MoveError>,
+  game: Game<State>,
+  { seat, move: input, version, round }: MoveSubmission,
+  rng: () => number = Math.random,
+): Promise<TurnResult<State, MoveError>> {
+  const move = engine.parseMove(input);
+  const simultaneous = move !== undefined && engine.simultaneous?.(move) === true;
+  if (!simultaneous && version !== game.version) return { ok: false, error: 'stale' };
+
+  let current = game;
+  const turn = await retryStale(async () => {
+    // Checked on every try: the round that ended may have a rematch by now.
+    if (round !== undefined && round !== current.round) return 'stale';
+    const played = await playTurn(store, engine, current, seat, input, rng);
+    if (played.ok || played.error !== 'stale' || !simultaneous) return played;
+    current = (await store.find<State>(game.gameType, game.id)) ?? current;
+    return 'stale';
+  });
+  return turn === 'stale' ? { ok: false, error: 'stale' } : turn;
 }
 
 /**
