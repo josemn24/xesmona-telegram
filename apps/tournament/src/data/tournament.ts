@@ -33,7 +33,7 @@ export const tournament = defineTournament({
     { number: 3, game: 'wallsrace', start: '2026-12-29T21:00:00+01:00' },
     { number: 4, game: 'boxes', start: '2026-12-30T21:00:00+01:00' },
     { number: 5, game: 'caps', start: '2027-01-01T21:00:00+01:00' },
-    { number: 6, start: '2027-01-02T21:00:00+01:00' },
+    { number: 6, game: 'walls', start: '2027-01-02T21:00:00+01:00' },
   ],
   matches: [
     {
